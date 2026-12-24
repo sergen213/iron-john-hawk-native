@@ -16,7 +16,7 @@ namespace fs = std::filesystem;
 namespace ijh::app {
 using clock = std::chrono::steady_clock;
 
-Display::Display(const Settings& s, const Paths& p) : settings_(s), paths_(p), overlay_on_(s.overlay) {}
+Display::Display(const Settings& s, const Paths& p) : settings_(s), paths_(p), view_(settings_), overlay_on_(s.overlay) {}
 Display::~Display() { close(); }
 void Display::close() {
     release_canvas();
@@ -26,6 +26,7 @@ void Display::close() {
 void Display::release_canvas() {
     if (canvas_) {
         overlay_.release(*canvas_);
+        view_.release(*canvas_);
         if (layer_) canvas_->destroy_layer(layer_);
     }
     layer_ = 0;
@@ -55,8 +56,8 @@ bool Display::create_canvas(std::string& error) {
         SDL_DisplayID* ids = SDL_GetDisplays(&n);
         if (n > 0) SDL_GetDisplayUsableBounds(ids[std::clamp(settings_.display, 0, n - 1)], &area);
         SDL_free(ids);
-        const int k = std::max(1, std::min((area.w - 40) / 640, (area.h - 60) / 480));
-        r.h = 480 * k;
+        const int k = std::max(1, std::min((area.w - 40) / 640, (area.h - 60) / 400));
+        r.h = 400 * k;
         r.w = 640 * k;
     }
     WindowCanvas wc = create_window_and_canvas(r, settings_.renderer);
@@ -66,6 +67,7 @@ bool Display::create_canvas(std::string& error) {
     canvas_ = std::move(wc.canvas);
     SDL_SetWindowMinimumSize(window_, 400, 300);
     SDL_GetWindowSizeInPixels(window_, &win_w_, &win_h_);
+    if (const SDL_DisplayMode* m = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window_)); m && m->refresh_rate > 1) refresh_ = m->refresh_rate;
     SDL_SetWindowRelativeMouseMode(window_, true); // the game draws its own pointer and reads motion only
     log::info(log::Cat::Renderer, "{} window {}x{} px", renderer_name(), win_w_, win_h_);
     return true;
@@ -79,7 +81,33 @@ void Display::wake() {
     e.type = wake_event_;
     SDL_PushEvent(&e);
 }
-void Display::present(const win32::Frame& f) { if (frames_.store(f)) wake(); }
+void Display::present(const win32::Frame& f) {
+    auto s = f.bpp == 16 ? scene::take(f.pixels, f.pitch, f.width, f.height) : nullptr;
+    const bool news = frames_.store(f);
+    bool changed = news;
+    if (settings_.enhanced) {
+        std::lock_guard l(scenes_mutex_);
+        changed |= s != nullptr || scenes_.empty() || scenes_.back() != nullptr;
+        if (s || scenes_.empty() || scenes_.back()) scenes_.push_back(std::move(s));
+        if (scenes_.size() > 8) scenes_.erase(scenes_.begin());       // the window is not drawn at the moment
+    }
+    if (changed) wake();
+}
+void Display::take_scenes() {
+    std::vector<scene::ScenePtr> todo;
+    { std::lock_guard l(scenes_mutex_); todo.swap(scenes_); }
+    for (auto& s : todo) view_.add(std::move(s));
+}
+// Menus, films and dialogs are made for 640 pixels. In a wider picture they stand at its left edge with black beside them.
+void Display::crop_picture() {
+    crop_w_ = picture_.width;
+    if (picture_.bpp != 16 || picture_.width <= 640) return;
+    for (int y = 0; y < picture_.height; ++y) {
+        const auto* row = reinterpret_cast<const uint16_t*>(picture_.pixels.data() + size_t(y) * size_t(picture_.pitch()));
+        if (std::any_of(row + 640, row + picture_.width, [](uint16_t v) { return v != 0; })) return;
+    }
+    crop_w_ = 640;
+}
 int Display::message_box(std::string_view text, std::string_view caption, uint32_t flags) {
     const auto answer = std::make_shared<std::promise<int>>(); // the caller may give up first when the game is told to exit
     auto result = answer->get_future();
@@ -104,7 +132,7 @@ void Display::on_main(std::function<void()> f) { { std::lock_guard l(tasks_mutex
 
 // ---- presentation ----------------------------------------------------------------------------------------------
 Layout Display::layout() const {
-    return Layout::fit(win_w_, win_h_, 0, picture_.width ? picture_.width : 640, picture_.height ? picture_.height : 480, settings_.filter == Filter::Integer);
+    return Layout::fit(win_w_, win_h_, 0, shown_w_, shown_h_, settings_.filter == Filter::Integer);
 }
 void Display::draw() {
     if (canvas_ && canvas_->lost()) {
@@ -119,16 +147,26 @@ void Display::draw() {
     }
     if (!canvas_ || win_w_ <= 0 || win_h_ <= 0) return;
     const bool fresh = frames_.take(picture_);
-    if (fresh) ++stats_.content;
-    if (picture_.width) {
+    if (fresh) { ++stats_.content; crop_picture(); }
+    take_scenes();
+    moving_ = false;
+    LayerId shown = 0;
+    if (view_.active()) {
+        const int64_t now = std::chrono::steady_clock::now().time_since_epoch() / std::chrono::nanoseconds(1);
+        const auto f = view_.draw(*canvas_, now, layout().scale);
+        shown = f.layer; shown_w_ = f.view_w; shown_h_ = f.view_h; moving_ = f.moving;
+    } else if (picture_.width) {
+        shown_w_ = crop_w_; shown_h_ = picture_.height;
         if (layer_ && (layer_w_ != picture_.width || layer_h_ != picture_.height)) { canvas_->destroy_layer(layer_); layer_ = 0; }
         const bool created = !layer_;
         if (created) { layer_ = canvas_->create_layer(picture_.width, picture_.height, 1); layer_w_ = picture_.width; layer_h_ = picture_.height; }
-        if (fresh || created) canvas_->upload_layer(layer_, {0, 0, picture_.width, picture_.height}, picture_.pixels.data(), size_t(picture_.pitch()), PixelFormat::RGB565, false);
+        if (fresh || created || scene_shown_) canvas_->upload_layer(layer_, {0, 0, picture_.width, picture_.height}, picture_.pixels.data(), size_t(picture_.pitch()), PixelFormat::RGB565, false);
+        shown = layer_;
     }
+    scene_shown_ = view_.active();
     const Layout l = layout();
     std::vector<PresentQuad> quads;
-    if (layer_) quads.push_back({layer_, 0, {0, 0, float(l.view_w), float(l.view_h)}, {float(l.x), float(l.y), float(l.view_w * l.scale), float(l.view_h * l.scale)}, settings_.filter, Blend::Opaque});
+    if (shown) quads.push_back({shown, 0, {0, 0, float(l.view_w), float(l.view_h)}, {float(l.x), float(l.y), float(l.view_w * l.scale), float(l.view_h * l.scale)}, scene_shown_ ? Filter::Smooth : settings_.filter, Blend::Opaque});
     if (overlay_on_) {
         const auto s = canvas_->stats();
         const auto& iv = stats_.intervals;
@@ -142,6 +180,7 @@ void Display::draw() {
             std::format("game pictures {}  changed {}", frames_.stored(), frames_.changed()),
             std::format("window {}x{}  view {}x{}  scale {:.3f}", win_w_, win_h_, l.view_w, l.view_h, l.scale),
             std::format("game clock {:.1f}/s", game::rates().ticks),
+            std::format("{}", view_.active() ? "composed picture" : "the game's own picture"),
             std::format("draws {}  upload {} KiB  textures {} MiB", s.draws, s.uploaded_bytes / 1024, s.texture_bytes >> 20)};
         overlay_.update(*canvas_, lines, iv);
         quads.push_back(overlay_.quad(std::max(1.0, std::round(win_h_ / 900.0))));
@@ -227,7 +266,8 @@ void Display::run(const std::function<bool()>& keep_going, bool uncapped) {
         const auto now = clock::now();
         pad_update();
         const int limit = !focused_ ? settings_.background_fps : settings_.fps_limit;
-        const auto due = limit > 0 && !uncapped ? last + std::chrono::nanoseconds(1'000'000'000 / limit) : last;
+        const bool paced = moving_ && settings_.vsync && limit <= 0;  // the monitor sets the pace, unless nobody waits for it
+        const auto due = paced ? last + std::chrono::nanoseconds(int64_t(0.6e9 / refresh_)) : limit > 0 && !uncapped ? last + std::chrono::nanoseconds(1'000'000'000 / limit) : last;
         SDL_Event e;
         // Sleep until something happens: a new guest picture, input, or the frame limiter's slot for a pending picture.
         int timeout = pad_ ? 8 : overlay_on_ ? 100 : 250;
@@ -244,8 +284,8 @@ void Display::run(const std::function<bool()>& keep_going, bool uncapped) {
         for (auto& f : todo) f();
         if (!visible_ && !uncapped) continue;
         if ((!dirty_ || clock::now() < due) && !uncapped) continue;
-        dirty_ = false;
         draw();
+        dirty_ = moving_;
         const auto done = clock::now();
         stats_.intervals.push_back(std::chrono::duration<float, std::milli>(done - last).count());
         if (stats_.intervals.size() > 1'000'000) stats_.intervals.erase(stats_.intervals.begin(), stats_.intervals.begin() + 500'000);

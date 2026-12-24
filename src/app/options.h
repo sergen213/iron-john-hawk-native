@@ -11,6 +11,7 @@ struct CommandLine {
     bool help = false, version = false, launcher = false, self_test = false, benchmark = false, safe_mode = false, headless = false, diagnostics = false;
     std::filesystem::path self_test_json, export_diagnostics, script, output_dir;
     int benchmark_seconds = 20;
+    bool check_scene = false;
     std::string game_arguments;              // passed to the original program
     std::vector<std::string> installer_args; // --import-media and friends, passed on unchanged
     std::string error;

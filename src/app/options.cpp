@@ -1,5 +1,6 @@
 #include "app/options.h"
 #include "core/log.h"
+#include <algorithm>
 #include <charconv>
 #include <cstring>
 
@@ -13,7 +14,8 @@ Start
   --data-dir DIR                imported games and saves (default $XDG_DATA_HOME/ijh-native)
   --save-dir DIR                saved games
   --config-dir DIR              settings (default $XDG_CONFIG_HOME/ijh-native)
-  --classic | --enhanced        original look, or modern presentation
+  --classic | --enhanced        original look, or modern presentation (the same as --preset high)
+  --preset classic|low|medium|high|ultra|deck
   --safe-mode                   OpenGL, windowed, original look; ignores the display settings
 
 Display
@@ -23,7 +25,7 @@ Display
   --windowed | --borderless | --fullscreen
   --vsync on|off
   --fps-limit N                 0 = no limit
-  --aspect original|wide
+  --aspect original|16:9|21:9|32:9|auto
   --filter nearest|smooth|integer
 
 Installation
@@ -43,6 +45,7 @@ Diagnostics
   --debug | --log-level trace|debug|info|warn|error
   --script FILE [--output DIR] [--headless]   run a test script
   --level FILE                  start in this level, e.g. LEVELS\1BEACH\BEACH\LEVEL.TXT
+  --check-scene                 compare the scene captured for the enhanced picture with the original pixels
   --version | --help
 )";
 
@@ -80,8 +83,14 @@ CommandLine parse(int argc, char** argv, Paths& paths, Settings& s) {
         else if (a == "--skip-launcher") c.launcher = false;
         else if (a == "--game-dir") s.game_dir = value(i);
         else if (a == "--save-dir") s.save_dir = value(i);
-        else if (a == "--classic") s.apply_classic();
-        else if (a == "--enhanced") s.apply_enhanced();
+        else if (a == "--classic") s.apply(Settings::Preset::Classic);
+        else if (a == "--enhanced") s.apply(Settings::Preset::High);
+        else if (a == "--preset") {
+            const auto v = value(i);
+            constexpr std::string_view names[] = {"classic", "low", "medium", "high", "ultra", "deck"};
+            const auto n = std::ranges::find(names, v);
+            if (n == std::end(names)) c.error = "unknown preset: " + v; else s.apply(Settings::Preset(n - names));
+        }
         else if (a == "--safe-mode") c.safe_mode = true;
         else if (a == "--renderer") {
             const auto v = value(i);
@@ -100,7 +109,7 @@ CommandLine parse(int argc, char** argv, Paths& paths, Settings& s) {
             const auto v = value(i);
             if (v == "on" || v == "off") s.vsync = v == "on"; else c.error = "--vsync takes on or off";
         } else if (a == "--fps-limit") number(value(i), s.fps_limit);
-        else if (a == "--aspect") { const auto v = value(i); if (v == "original") s.aspect = Aspect::Original; else if (v == "wide") s.aspect = Aspect::Wide; else c.error = "unknown aspect: " + v; }
+        else if (a == "--aspect") { const auto v = value(i); constexpr std::string_view names[] = {"original", "16:9", "21:9", "32:9", "auto"}; const auto n = std::ranges::find(names, v); if (n == std::end(names)) c.error = "unknown aspect: " + v; else s.aspect = Aspect(n - names); }
         else if (a == "--filter") { const auto v = value(i); if (v == "nearest") s.filter = Filter::Nearest; else if (v == "smooth") s.filter = Filter::Smooth; else if (v == "integer") s.filter = Filter::Integer; else c.error = "unknown filter: " + v; }
         else if (a == "--self-test") c.self_test = true;
         else if (a == "--self-test-json") { c.self_test = true; c.self_test_json = value(i); }
@@ -113,12 +122,13 @@ CommandLine parse(int argc, char** argv, Paths& paths, Settings& s) {
         else if (a == "--output") c.output_dir = value(i);
         else if (a == "--headless") c.headless = true;
         else if (a == "--level") c.game_arguments = value(i);
+        else if (a == "--check-scene") c.check_scene = true;
         else c.error = "unknown option: " + a;
     }
     if (!log::set_level(s.log_level)) c.error = "unknown log level: " + s.log_level;
     if (c.safe_mode) {
-        s.apply_classic();
-        s.renderer = Backend::OpenGL; s.window_mode = WindowMode::Windowed; s.width = 800; s.height = 600;
+        s.apply(Settings::Preset::Classic);
+        s.renderer = Backend::OpenGL; s.window_mode = WindowMode::Windowed; s.width = 1280; s.height = 800;
         s.vsync = true; s.fps_limit = 60; s.controller = false;
     }
     return c;

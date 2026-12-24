@@ -8,6 +8,7 @@
 #include "installer/cli.h"
 #include "installer/installer.h"
 #include "runtime/guest.h"
+#include "scene/scene.h"
 #include "version.h"
 #include <SDL3/SDL.h>
 #include <csignal>
@@ -84,7 +85,7 @@ int main(int argc, char** argv) {
     if (!version.supported) return fail("This version of the game is not supported: " + version.label + "\n" + settings.game_dir.string(), !cl.headless);
 
     app::SessionOptions o;
-    o.settings = settings; o.paths = paths; o.arguments = cl.game_arguments;
+    o.settings = settings; o.paths = paths; o.arguments = cl.game_arguments; o.check_scene = cl.check_scene;
     o.save_dir = settings.save_dir.empty() ? paths.saves() : settings.save_dir;
     std::error_code ec;
     const fs::path saves = fs::weakly_canonical(o.save_dir, ec), original = fs::weakly_canonical(settings.game_dir, ec);
@@ -113,6 +114,7 @@ int main(int argc, char** argv) {
         if (!display->open(error)) return fail("The window could not be opened.\n" + error, true);
         host = display.get();
     }
+    o.view_width = game::view_width(settings.aspect, display ? display->window_width() : settings.width, display ? display->window_height() : settings.height);
     if (!app::start_game(o, *host, error)) return fail("The game could not be started.\n" + error, !cl.headless);
 
     app::FrameStore& frames = display ? display->frames() : null_host->frames;
@@ -156,6 +158,11 @@ int main(int argc, char** argv) {
         result = 1;
     }
     log::info(log::Cat::App, "game ended with code {} after {} pictures ({} different)", code, frames.stored(), frames.changed());
+    if (cl.check_scene) {
+        const auto c = scene::check();
+        std::cout << std::format("scene check: {} of {} pictures exact, at worst {} pixels differ\n", c.exact, c.pictures, c.worst);
+        if (!c.pictures || c.exact != c.pictures) script_ok = false;
+    }
     win32::shutdown();
     if (display) display->close();
     display.release();                                // guest and mirror threads may still call it until the process ends

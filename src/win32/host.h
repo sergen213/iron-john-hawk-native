@@ -32,7 +32,10 @@ void set_audio_paused(bool);
 // The game's clock is a 72 Hz Miles timer. While held, game time stands still.
 void hold_clock(bool);
 uint64_t clock_ticks();
+int64_t tick_time();                   // CLOCK_MONOTONIC nanoseconds of the last tick
+void wait_tick();                      // sleeps until the next one; guest threads
 bool film_playing();
+Frame back_buffer();                   // where the next picture is being drawn; guest thread only, null pixels before the first mode
 
 // Input from the application. Safe from any thread. The game reads DirectInput only, so this is all it ever sees.
 void feed_key(uint32_t dik, bool down);                      // DirectInput scan code, 0x80 and up for extended keys

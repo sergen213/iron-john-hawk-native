@@ -81,12 +81,12 @@ int self_test(const Settings& s, const Paths& paths, const fs::path& json) {
     });
     check(t, "resource_archives", [&]() -> std::pair<std::string, std::string> {
         if (!have_game) return {"BLOCKED", "no game directory is configured"};
-        for (const char* n : {"ijh.x13", "resource.x13"}) {
+        for (const char* n : {"MISC.GOB", "Objects.gob", "SCRIPT.GOB"}) {
             const auto p = resolve_nocase(s.game_dir, n);
             if (!p) return {"FAIL", std::string(n) + ": missing"};
             char magic[4]{};
             std::ifstream(*p, std::ios::binary).read(magic, 4);
-            if (std::string_view(magic, 4) != "PACK") return {"FAIL", std::string(n) + ": not a resource archive"};
+            if (std::string_view(magic, 4) != "AGOB") return {"FAIL", std::string(n) + ": not a resource archive"};
         }
         return {"PASS", ""};
     });
@@ -173,7 +173,7 @@ std::string report(const Settings& s, const Paths& paths) {
     r += "\nSettings\n";
     IniFile ini;
     ini.load(paths.config_file());
-    constexpr const char* keys[] = {"display.renderer", "display.window_mode", "display.width", "display.height", "display.aspect", "display.filter", "display.vsync", "display.fps_limit", "audio.master", "input.edge_scroll", "input.controller"};
+    constexpr const char* keys[] = {"display.renderer", "display.window_mode", "display.width", "display.height", "display.aspect", "display.filter", "display.vsync", "display.fps_limit", "audio.master", "graphics.enhanced", "graphics.background_upscaler", "graphics.upscale_factor", "graphics.lighting", "input.controller"};
     for (const char* k : keys) r += std::format("  {} = {}\n", k, ini.get(k, "(default)"));
     r += "\nLast log\n";
     std::ifstream log(paths.log_file());

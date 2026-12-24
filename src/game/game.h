@@ -13,6 +13,10 @@ void write_configuration(const std::filesystem::path& save_dir, const Settings&)
 void install_messages();
 std::string fatal_message();                               // why the game ended itself; empty otherwise
 
+// view.cpp: widens the picture; its height is always 400
+int view_width(Aspect, int window_w, int window_h);        // in game pixels, 640 to 1424
+void install_view(int width);
+
 // timing.cpp
 void install_timing(const Settings&);
 struct Rates { double ticks = 0, frames = 0; };            // clock ticks and pictures per second, over the last second

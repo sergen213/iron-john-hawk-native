@@ -12,6 +12,7 @@
 #include <vector>
 #include "app/frame_store.h"
 #include "app/overlay.h"
+#include "app/scene_view.h"
 #include "core/config.h"
 #include "core/paths.h"
 #include "renderer/canvas.h"
@@ -53,6 +54,8 @@ public:
 
 private:
     Layout layout() const;
+    void take_scenes();
+    void crop_picture();
     void draw();
     bool create_canvas(std::string& error);
     void release_canvas();                            // everything that lives on the GPU
@@ -67,6 +70,13 @@ private:
     LayerId layer_ = 0;
     int layer_w_ = 0, layer_h_ = 0;
     Picture picture_;
+    int shown_w_ = 640, shown_h_ = 400;               // the part of the game's picture, or of the composed one, that is shown
+    int crop_w_ = 640;                                // of the game's own picture
+    SceneView view_;
+    std::mutex scenes_mutex_;
+    std::vector<scene::ScenePtr> scenes_;             // from the guest thread, oldest first; null: no level on the screen
+    bool scene_shown_ = false, moving_ = false;
+    double refresh_ = 60;
     FrameStore frames_;
     Overlay overlay_;
     FrameStats stats_;

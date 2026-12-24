@@ -2,6 +2,7 @@
 #include "core/log.h"
 #include "game/game.h"
 #include "runtime/guest.h"
+#include "scene/scene.h"
 #include "win32/files.h"
 
 namespace fs = std::filesystem;
@@ -27,6 +28,10 @@ bool start_game(const SessionOptions& o, win32::Host& host, std::string& error) 
     const auto game = guest::load_module(*file, false, error);
     if (!game) return false;
     game::install_messages();
+    scene::install();
+    scene::set_enabled(o.settings.enhanced || o.check_scene);
+    scene::set_check(o.check_scene);
+    game::install_view(o.view_width);
     game::install_timing(o.settings);
     return guest::start_main(*game, 0x100000, error);
 }

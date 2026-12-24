@@ -160,6 +160,8 @@ std::condition_variable g_timer_cv;
 Timer g_timer;                                  // the game has one
 std::recursive_mutex g_ail_lock;                // AIL_lock keeps timer callbacks out
 std::atomic<uint64_t> g_timer_ticks{0};
+std::atomic<int64_t> g_tick_time{0};            // monotonic nanoseconds at which the last tick was due
+std::condition_variable g_tick_cv;
 
 int64_t monotonic() { timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1'000'000'000LL + t.tv_nsec; }
 void timer_thread(Call& c) {
@@ -182,9 +184,13 @@ void timer_thread(Call& c) {
         clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &t, nullptr);
         if (has_exited()) break;
         if (g_clock_held.load(std::memory_order_acquire)) { due = 0; continue; }
-        std::lock_guard l(g_ail_lock);
-        call(callback, {0});
-        ++g_timer_ticks;
+        {
+            std::lock_guard l(g_ail_lock);
+            call(callback, {0});
+        }
+        g_tick_time = due;
+        { std::lock_guard l(g_timer_mutex); ++g_timer_ticks; }
+        g_tick_cv.notify_all();
     }
     c.r.eax = 0;
 }
@@ -268,6 +274,12 @@ uint32_t AIL_redbook_set_volume(uint32_t, uint32_t v) { const auto l = g_mixer.l
 std::atomic<bool> g_clock_held{false};
 void hold_clock(bool on) { g_clock_held.store(on, std::memory_order_release); }
 uint64_t clock_ticks() { return g_timer_ticks; }
+int64_t tick_time() { return g_tick_time; }
+void wait_tick() {
+    std::unique_lock l(g_timer_mutex);
+    const uint64_t before = g_timer_ticks;
+    while (g_timer_ticks == before && g_timer.running && !has_exited()) g_tick_cv.wait_for(l, std::chrono::milliseconds(50));
+}
 audio::Mixer& mixer() { return g_mixer; }
 void set_volumes(int master, int music, int effects, int voice) { g_mixer.set_volumes({master, music, effects, voice}); }
 void set_audio_paused(bool p) { g_mixer.set_paused(p); }

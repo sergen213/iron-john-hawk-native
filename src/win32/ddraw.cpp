@@ -3,6 +3,8 @@
 // All surfaces are plain memory with a fixed address and a pitch that equals the width, so locking costs nothing.
 #include "win32/internal.h"
 #include "win32/pixels.h"
+#include <chrono>
+#include <thread>
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -44,6 +46,7 @@ void pixel_format(uint32_t* pf, int bpp) {
     const uint32_t v16[8] = {32, 0x40 /* RGB */, 0, 16, 0xf800, 0x07e0, 0x001f, 0}, v32[8] = {32, 0x40, 0, 32, 0xff0000, 0xff00, 0xff, 0};
     std::memcpy(pf, bpp == 16 ? v16 : v32, sizeof v16);
 }
+Surface* g_back = nullptr;
 void present(const Surface& s) { g_host->present({ptr<uint8_t>(s.pixels), s.w, s.h, s.pitch(), s.bpp}); }
 
 addr new_surface(int w, int h, uint32_t caps, bool primary) {
@@ -56,6 +59,7 @@ addr new_surface(int w, int h, uint32_t caps, bool primary) {
 uint32_t surface_release(ComObject* o) {
     if (--o->refs) return o->refs;
     Surface* s = &surface(o);
+    if (s == g_back) g_back = nullptr;
     if (s->back) surface_release(ptr<ComObject>(s->back));
     if (s->primary || s->bytes() > 1 << 20) free_pages(s->pixels, s->bytes());
     else guest::free(s->pixels);
@@ -115,6 +119,12 @@ uint32_t s_Flip(ComObject* self, ComObject*, uint32_t) {
     if (!front.back) return DDERR_INVALIDPARAMS;
     std::swap(front.pixels, surface(ptr<ComObject>(front.back)).pixels); // like the hardware: the back buffer now holds the older picture
     present(front);
+    // The program waits for the monitor here (70 Hz in this mode). It is the only clock of menus and of the credits.
+    using clock = std::chrono::steady_clock;
+    static clock::time_point last;
+    const auto due = last + std::chrono::nanoseconds(1'000'000'000 / 70);
+    std::this_thread::sleep_until(due);
+    last = std::max(due, clock::now());
     return DD_OK;
 }
 uint32_t s_GetAttachedSurface(ComObject* self, const uint32_t*, addr* out) {
@@ -169,6 +179,7 @@ uint32_t d_CreateSurface(ComObject*, const Desc* d, addr* out, uint32_t) {
         if (!back) return DDERR_OUTOFMEMORY;
         surface(ptr<ComObject>(back)).primary = false;
         surface(ptr<ComObject>(s)).back = back;
+        g_back = &surface(ptr<ComObject>(back));
     }
     if (primary) log::info(Cat::DirectDraw, "primary surface {}x{}x{}{}", w, h, g_bpp.load(), chain ? " with back buffer" : "");
     *out = s;
@@ -213,6 +224,7 @@ template <size_t N> addr table(const char* what, const std::array<uint32_t, N>& 
 }
 } // namespace
 
+Frame back_buffer() { return g_back ? Frame{ptr<uint8_t>(g_back->pixels), g_back->w, g_back->h, g_back->pitch(), 16} : Frame{}; }
 addr create_direct_draw() { return make_com_object(g_dd_vtable, nullptr); }
 
 void register_ddraw() {

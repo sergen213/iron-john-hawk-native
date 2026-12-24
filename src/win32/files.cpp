@@ -52,8 +52,17 @@ bool normalise(std::string_view in, std::string& out) {
     for (const auto& p : parts) { if (!out.empty()) out += '\\'; out += to_utf8(p); }
     return true;
 }
+// A saved game is a folder SAVE\\NNNNN with one file per visited level. The disc ships some. A slot the player saved to
+// replaces the disc's whole folder: mixed file by file, a new game would continue with levels of the disc's save.
+bool own_slot(const std::string& rel) {
+    constexpr size_t kLength = 10; // SAVE\\00000
+    if (rel.size() < kLength || strncasecmp(rel.c_str(), "SAVE\\", 5) != 0 || (rel.size() > kLength && rel[kLength] != '\\')) return false;
+    if (!std::all_of(rel.begin() + 5, rel.begin() + kLength, [](char c) { return c >= '0' && c <= '9'; })) return false;
+    return resolve_nocase(g_options.overlay_dir, rel.substr(0, kLength)).has_value();
+}
 std::optional<fs::path> existing(const std::string& rel) {
     if (auto p = resolve_nocase(g_options.overlay_dir, rel)) return p;
+    if (own_slot(rel)) return std::nullopt;
     return resolve_nocase(g_options.game_dir, rel);
 }
 // Overlay path for writing; creates parents that exist in the merged view.
@@ -349,6 +358,7 @@ uint32_t FindFirstFileA(const char* pattern, FindData* out) {
     std::map<std::string, struct stat, Less> merged; // NTFS lists in name order; the overlay wins
     const bool wild = mask.find_first_of("*?") != mask.npos;
     for (const auto& root : {g_options.overlay_dir, g_options.game_dir}) {
+        if (root == g_options.game_dir && own_slot(dir)) break;
         const auto d = resolve_nocase(root, dir);
         std::error_code ec;
         if (!d) continue;

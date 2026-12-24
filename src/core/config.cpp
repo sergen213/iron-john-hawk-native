@@ -18,9 +18,12 @@ std::string_view trim(std::string_view s) {
 template <class E> struct Names;
 template <> struct Names<Backend> { static constexpr std::string_view v[] = {"auto", "vulkan", "opengl"}; };
 template <> struct Names<WindowMode> { static constexpr std::string_view v[] = {"windowed", "borderless", "fullscreen"}; };
-template <> struct Names<Aspect> { static constexpr std::string_view v[] = {"original", "wide"}; };
+template <> struct Names<Aspect> { static constexpr std::string_view v[] = {"original", "16:9", "21:9", "32:9", "auto"}; };
 template <> struct Names<Filter> { static constexpr std::string_view v[] = {"nearest", "smooth", "integer"}; };
-template <> struct Names<Cursor> { static constexpr std::string_view v[] = {"original", "native"}; };
+template <> struct Names<Upscaler> { static constexpr std::string_view v[] = {"off", "smooth", "sharp", "xbrz"}; };
+template <> struct Names<Camera> { static constexpr std::string_view v[] = {"original", "smooth", "pixel-perfect"}; };
+template <> struct Names<Level> { static constexpr std::string_view v[] = {"off", "low", "medium", "high"}; };
+template <> struct Names<Shadows> { static constexpr std::string_view v[] = {"original", "soft"}; };
 
 struct Reader {
     const IniFile& ini;
@@ -60,13 +63,18 @@ template <class S, class V> void visit(S& s, V&& f) {
     f("game.directory", s.game_dir); f("game.saves", s.save_dir);
     f("display.renderer", s.renderer); f("display.window_mode", s.window_mode);
     f("display.width", s.width, 0, 16384); f("display.height", s.height, 0, 16384); f("display.display", s.display, 0, 64);
-    f("display.aspect", s.aspect); f("display.game_height", s.game_height, 480, 960); f("display.filter", s.filter);
+    f("display.aspect", s.aspect); f("display.filter", s.filter);
     f("display.vsync", s.vsync); f("display.fps_limit", s.fps_limit, 0, 1000); f("display.background_fps", s.background_fps, 1, 1000);
+    f("display.gamma", s.gamma, 0.5, 2); f("display.contrast", s.contrast, 0.5, 2); f("display.saturation", s.saturation, 0.0, 2); f("display.sharpness", s.sharpness, 0, 100);
+    f("graphics.enhanced", s.enhanced); f("graphics.background_upscaler", s.background_upscaler); f("graphics.sprite_upscaler", s.sprite_upscaler);
+    f("graphics.upscale_factor", s.upscale_factor, 2, 4); f("graphics.smooth_edges", s.smooth_edges); f("graphics.smooth_motion", s.smooth_motion);
+    f("graphics.camera", s.camera); f("graphics.camera_smoothing", s.camera_smoothing, 0, 100); f("graphics.lighting", s.lighting);
+    f("graphics.shadows", s.shadows); f("graphics.shadow_opacity", s.shadow_opacity, 0, 100); f("graphics.shadow_softness", s.shadow_softness, 0, 100);
+    f("graphics.contact_shadows", s.contact_shadows, 0, 100);
     f("audio.master", s.master_volume, 0, 100); f("audio.music", s.music_volume, 0, 100); f("audio.effects", s.effects_volume, 0, 100); f("audio.voice", s.voice_volume, 0, 100); f("audio.device", s.audio_device);
-    f("input.cursor", s.cursor); f("input.confine_cursor", s.confine_cursor);
-    f("input.mouse_sensitivity", s.mouse_sensitivity, 0.1, 10); f("input.edge_scroll", s.edge_scroll);
-    f("input.scroll_speed", s.scroll_speed, 10, 1000); f("input.controller", s.controller);
-    f("gameplay.skip_intro", s.skip_intro);
+    f("input.mouse_sensitivity", s.mouse_sensitivity, 0.1, 10); f("input.controller", s.controller);
+    f("input.stick_dead_zone", s.stick_dead_zone, 0, 90); f("input.stick_curve", s.stick_curve, 0.25, 4); f("input.stick_snap", s.stick_snap); f("input.rumble", s.rumble, 0, 100);
+    f("gameplay.skip_intro", s.skip_intro); f("gameplay.autosaves", s.autosaves, 0, 20);
     f("launcher.skip", s.skip_launcher); f("launcher.language", s.launcher_language); f("launcher.theme", s.launcher_theme);
     f("debug.log_level", s.log_level); f("debug.overlay", s.overlay);
 }
@@ -95,6 +103,17 @@ bool IniFile::save(const fs::path& p) const {
     }
     return write_file_atomic(p, out);
 }
+std::map<std::string, std::string> IniFile::section(std::string_view name) const {
+    std::map<std::string, std::string> out;
+    const std::string prefix = std::string(name) + ".";
+    for (const auto& [key, value] : values_) if (key.starts_with(prefix)) out[key.substr(prefix.size())] = value;
+    return out;
+}
+void IniFile::set_section(std::string_view name, const std::map<std::string, std::string>& entries) {
+    const std::string prefix = std::string(name) + ".";
+    std::erase_if(values_, [&](const auto& e) { return e.first.starts_with(prefix); });
+    for (const auto& [key, value] : entries) values_[prefix + key] = value;
+}
 std::string IniFile::get(std::string_view key, std::string_view fallback) const {
     const auto it = values_.find(key);
     return it == values_.end() ? std::string(fallback) : it->second;
@@ -105,17 +124,32 @@ Settings Settings::load(const fs::path& p) {
     ini.load(p);
     Settings s;
     visit(s, Reader{ini});
+    s.keys = ini.section("keys"); s.buttons = ini.section("buttons");
     return s;
 }
 bool Settings::save(const fs::path& p) const {
     IniFile ini;
     ini.load(p);
     visit(*this, Writer{ini});
+    ini.set_section("keys", keys); ini.set_section("buttons", buttons);
     return ini.save(p);
 }
-void Settings::apply_classic() {
-    aspect = Aspect::Original; game_height = 600; filter = Filter::Nearest;
-    cursor = Cursor::Original; edge_scroll = true; scroll_speed = 100;
+void Settings::apply(Preset p) {
+    const Settings d;
+    gamma = contrast = saturation = 1; sharpness = 0;
+    aspect = Aspect::Original; filter = Filter::Nearest; enhanced = p != Preset::Classic;
+    background_upscaler = d.background_upscaler; sprite_upscaler = d.sprite_upscaler; upscale_factor = 4;
+    smooth_edges = smooth_motion = true; camera = Camera::Smooth; camera_smoothing = 0; lighting = Level::Medium;
+    shadows = Shadows::Soft; shadow_opacity = 100; shadow_softness = 50; contact_shadows = 0;
+    if (p == Preset::Classic) return;
+    filter = Filter::Smooth; aspect = Aspect::Auto;
+    switch (p) {
+    case Preset::Low: background_upscaler = sprite_upscaler = Upscaler::Off; upscale_factor = 2; lighting = Level::Off; shadows = Shadows::Original; break;
+    case Preset::SteamDeck: upscale_factor = 2; lighting = Level::Low; contact_shadows = 20; break; // 1280x800 is twice the original in both directions
+    case Preset::Medium: upscale_factor = 2; lighting = Level::Low; contact_shadows = 20; break;
+    case Preset::High: upscale_factor = 3; lighting = Level::Medium; contact_shadows = 30; break;
+    case Preset::Ultra: lighting = Level::High; contact_shadows = 30; break;
+    case Preset::Classic: break;
+    }
 }
-void Settings::apply_enhanced() { aspect = Aspect::Wide; game_height = 720; filter = Filter::Smooth; cursor = Cursor::Native; }
 } // namespace ijh

@@ -35,7 +35,8 @@ hold facts about that game.
 - Never track game executables, archives, art, sound, texts, decompiler output, or anything derived from them. Describe formats and
   addresses in your own words. `packaging/check_repository.py` checks this.
 - Only the disc's executable runs (SHA-256 `6dd5cd80559771e7…df506f`). Never run a patched one or anything else from the media.
-- `.local/original`, `.local/extracted`, `.local/ghidra`, `.local/game` and `.references` are read-only.
+- `.local/original`, `.local/extracted`, `.local/ghidra`, `.local/game` and `.references` are read-only. So are the user's archives (`*.rar`)
+  and `goal.md` in the root. Bulk edits (`sed -i`, renames) only over an explicit list of source files, such as `git ls-files`; never over `.`.
 - Never show a window or play sound on the user's desktop: use `--headless`, `SDL_VIDEODRIVER=dummy`, `SDL_AUDIODRIVER=dummy`, or a
   private session (`scripts/headless.sh`). Never use the default Wine prefix.
 - No fake results. Use PASS, FAIL, SKIPPED, BLOCKED or UNVERIFIED and say what was run.
