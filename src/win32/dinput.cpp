@@ -135,7 +135,7 @@ void register_dinput() {
         std::vector<addr> v(argc.size());
         for (auto [offset, thunk] : known) v[offset / 4] = thunk;
         for (size_t i = 0; i < v.size(); ++i)
-            if (!v[i]) v[i] = make_thunk((new std::string(std::format("{}+{:#x}", what, i * 4)))->c_str(), &unsupported, argc[i] * 4); // lives as long as the table
+            if (!v[i]) v[i] = make_thunk(::strdup(std::format("{}+{:#x}", what, i * 4).c_str()), &unsupported, argc[i] * 4); // lives as long as the table
         return make_vtable(v);
     };
     constexpr uint32_t di[] = {3, 1, 1, 4, 5, 2, 3, 3}, dev[] = {3, 1, 1, 2, 4, 3, 3, 1, 1, 3, 5, 2, 2, 3, 4, 2, 3, 4, 5, 4, 2, 2, 2, 4, 2, 1};

@@ -30,6 +30,16 @@ using namespace ijh::launcher::test;
 using installer::Error;
 
 namespace {
+constexpr int kPatience = 120'000; // ms; only a hang takes that long, however busy the machine is
+template <class F> bool wait_for(F f) { return QTest::qWaitFor(f, kPatience); }
+// Looks of the controller's timer, which is as fast as this one and runs in the same thread.
+void wait_polls(int n = 4) {
+    QTimer timer;
+    int seen = 0;
+    QObject::connect(&timer, &QTimer::timeout, [&] { ++seen; });
+    timer.start(16);
+    EXPECT_TRUE(wait_for([&] { return seen >= n; }));
+}
 struct Ui : testing::Test {
     World world;
     std::unique_ptr<MainWindow> window;
@@ -54,8 +64,8 @@ struct Ui : testing::Test {
         return w;
     }
     void click(const char* name) { QTest::mouseClick(find<QAbstractButton>(name), Qt::LeftButton); }
-    bool on_step(ImportWizard::Step step) { return QTest::qWaitFor([&] { return window->wizard() && window->wizard()->step() == step && !window->context().busy(); }, 5000); }
-    bool idle() { return QTest::qWaitFor([&] { return !window->context().busy(); }, 5000); }
+    bool on_step(ImportWizard::Step step) { return wait_for([&] { return window->wizard() && window->wizard()->step() == step && !window->context().busy(); }); }
+    bool idle() { return wait_for([&] { return !window->context().busy(); }); }
     // Text of the message strips that can be seen.
     QString banners() const {
         QString out;
@@ -170,7 +180,7 @@ TEST_F(Ui, ImportEndsWithPlay) {
     EXPECT_FALSE(find("in_place")->isVisible());
     world.installer.hold = true;
     click("import");
-    ASSERT_TRUE(QTest::qWaitFor([&] { return world.installer.import_running.load(); }));
+    ASSERT_TRUE(wait_for([&] { return world.installer.import_running.load(); }));
     EXPECT_EQ(window->wizard()->step(), ImportWizard::Working);
     world.installer.hold = false;
     ASSERT_TRUE(on_step(ImportWizard::Finished));
@@ -181,7 +191,7 @@ TEST_F(Ui, ImportEndsWithPlay) {
     script(world.binary, "echo \"$@\" > '" + (world.temp.path / "arguments").string() + "'\n");
     QSignalSpy stopped(&window->game(), &GameRunner::stopped);
     click("play");
-    ASSERT_TRUE(stopped.wait(5000));
+    ASSERT_TRUE(stopped.wait(kPatience));
     EXPECT_EQ(slurp(world.temp.path / "arguments"), "--skip-launcher\n");
     EXPECT_FALSE(window->wizard());
 }
@@ -191,7 +201,7 @@ TEST_F(Ui, CancelledImportInstallsNothing) {
     ASSERT_TRUE(on_step(ImportWizard::Check));
     world.installer.hold = true;
     click("import");
-    ASSERT_TRUE(QTest::qWaitFor([&] { return world.installer.import_running.load(); }));
+    ASSERT_TRUE(wait_for([&] { return world.installer.import_running.load(); }));
     click("cancel");
     ASSERT_TRUE(on_step(ImportWizard::Check));
     EXPECT_TRUE(world.installer.saw_cancel);
@@ -354,13 +364,13 @@ TEST_F(Ui, ClosingDuringAnImportAsksFirst) {
     ASSERT_TRUE(on_step(ImportWizard::Check));
     world.installer.hold = true;
     click("import");
-    ASSERT_TRUE(QTest::qWaitFor([&] { return world.installer.import_running.load(); }));
+    ASSERT_TRUE(wait_for([&] { return world.installer.import_running.load(); }));
     window->close();
     EXPECT_TRUE(window->isVisible());
     auto* question = window->findChild<QMessageBox*>("question");
     ASSERT_TRUE(question);
     for (auto* b : question->buttons()) if (question->buttonRole(b) == QMessageBox::AcceptRole) b->click();
-    ASSERT_TRUE(QTest::qWaitFor([&] { return !window->isVisible(); }));
+    ASSERT_TRUE(wait_for([&] { return !window->isVisible(); }));
     EXPECT_TRUE(world.installer.saw_cancel);
 }
 
@@ -419,7 +429,7 @@ TEST_F(Ui, GraphicsControlsNeedTheMasterSwitch) {
 TEST_F(Ui, ControlsWorkFromTheKeyboard) {
     world.install();
     open();
-    ASSERT_TRUE(QTest::qWaitForWindowActive(window.get()));
+    ASSERT_TRUE(QTest::qWaitForWindowActive(window.get(), kPatience));
     QTest::keyClick(window.get(), Qt::Key_6, Qt::ControlModifier);
     ASSERT_EQ(window->page(), SoundPage);
     auto* slider = find<QSlider>("master_volume_slider");
@@ -498,11 +508,11 @@ TEST_F(Ui, LauncherLanguageChangesAtOnce) {
     const QString english = page_info(SavesPage).name;
     for (const char* language : {"de", "tr"}) {
         window->context().settings.change([&](Settings& s) { s.launcher_language = language; });
-        ASSERT_TRUE(QTest::qWaitFor([&] { return page_info(SavesPage).name != english; }));
+        ASSERT_TRUE(wait_for([&] { return page_info(SavesPage).name != english; }));
         window->context().settings.flush();
         EXPECT_EQ(saved().launcher_language, language);
         window->context().settings.change([](Settings& s) { s.launcher_language = "en"; });
-        ASSERT_TRUE(QTest::qWaitFor([&] { return page_info(SavesPage).name == english; }));
+        ASSERT_TRUE(wait_for([&] { return page_info(SavesPage).name == english; }));
     }
 }
 
@@ -658,7 +668,7 @@ TEST_F(Ui, PlayPageNamesTheLastSave) {
     EXPECT_TRUE(find<QLabel>("last_save")->text().contains("At the beach"));
     QSignalSpy stopped(&window->game(), &GameRunner::stopped);
     click("continue");
-    ASSERT_TRUE(stopped.wait(5000));
+    ASSERT_TRUE(stopped.wait(kPatience));
     EXPECT_EQ(slurp(world.temp.path / "arguments"), "--skip-launcher --load 1\n");
     fs::remove_all(world.paths.saves());
     window->open_page(SavesPage);
@@ -686,9 +696,9 @@ TEST_F(Ui, WindowHidesWhileTheGameRunsAndReturns) {
     script(world.binary, "sleep 0.3\n");
     open();
     window->play();
-    ASSERT_TRUE(QTest::qWaitFor([&] { return !window->isVisible(); }));
+    ASSERT_TRUE(wait_for([&] { return !window->isVisible(); }));
     EXPECT_TRUE(window->game().running());
-    ASSERT_TRUE(QTest::qWaitFor([&] { return window->isVisible(); }));
+    ASSERT_TRUE(wait_for([&] { return window->isVisible(); }));
     EXPECT_FALSE(window->findChild<QMessageBox*>("problem"));
 }
 TEST_F(Ui, FailedGameShowsReasonAndLog) {
@@ -699,7 +709,7 @@ TEST_F(Ui, FailedGameShowsReasonAndLog) {
         open();
         window->play();
         QMessageBox* box = nullptr;
-        ASSERT_TRUE(QTest::qWaitFor([&] { return (box = window->findChild<QMessageBox*>("problem")) != nullptr; })) << headline;
+        ASSERT_TRUE(wait_for([&] { return (box = window->findChild<QMessageBox*>("problem")) != nullptr; })) << headline;
         EXPECT_TRUE(window->isVisible());
         EXPECT_TRUE(box->text().contains(headline)) << box->text().toStdString();
         if (box->text().contains('3')) {
@@ -717,7 +727,7 @@ TEST_F(Ui, DirectoryOptionsReachTheGameAndTheTools) {
     open();
     QSignalSpy stopped(&window->game(), &GameRunner::stopped);
     window->play();
-    ASSERT_TRUE(stopped.wait(5000));
+    ASSERT_TRUE(stopped.wait(kPatience));
     EXPECT_EQ(slurp(world.temp.path / "arguments"), "--config-dir\n/a b\n--skip-launcher\n");
     window->open_page(DiagnosticsPage);
     click("self_test");
@@ -731,7 +741,7 @@ TEST_F(Ui, AFingerScrollsAPageAndTapsAControl) {
     open();
     window->resize(1000, 600);
     window->open_page(GraphicsPage);
-    ASSERT_TRUE(QTest::qWaitForWindowActive(window.get()));
+    ASSERT_TRUE(QTest::qWaitForWindowActive(window.get(), kPatience));
     auto* device = QTest::createTouchDevice();
     auto* master = find("enhanced");
     auto* area = qobject_cast<QScrollArea*>(window->centralWidget()->findChildren<QStackedWidget*>().first()->currentWidget());
@@ -740,14 +750,13 @@ TEST_F(Ui, AFingerScrollsAPageAndTapsAControl) {
     QTest::touchEvent(window.get(), device).press(0, on_switch, window.get());
     QTest::qWait(30);
     QTest::touchEvent(window.get(), device).release(0, on_switch, window.get());
-    QTest::qWait(150);
-    EXPECT_NE(window->context().settings.get().enhanced, before);
+    ASSERT_TRUE(wait_for([&] { return window->context().settings.get().enhanced != before; }));
     // A drag that begins on a control moves the page and does not press the control.
     QTest::touchEvent(window.get(), device).press(0, on_switch, window.get());
     for (int i = 1; i <= 10; ++i) { QTest::qWait(16); QTest::touchEvent(window.get(), device).move(0, on_switch - QPoint(0, 8 * i), window.get()); }
     QTest::touchEvent(window.get(), device).release(0, on_switch - QPoint(0, 80), window.get());
-    QTest::qWait(200);
-    EXPECT_GT(area->verticalScrollBar()->value(), 30);
+    EXPECT_TRUE(wait_for([&] { return area->verticalScrollBar()->value() > 30; }));
+    QTest::qWait(200); // time for a press that must not come
     EXPECT_NE(window->context().settings.get().enhanced, before);
 }
 
@@ -760,22 +769,22 @@ TEST_F(Ui, ImageCacheShowsProgressAndCanBeStopped) {
     open();
     window->open_page(CachePage);
     auto* size = find<QLabel>("cache_size");
-    ASSERT_TRUE(QTest::qWaitFor([&] { return size->text() == "Empty"; }));
+    ASSERT_TRUE(wait_for([&] { return size->text() == "Empty"; }));
     EXPECT_FALSE(find("clear")->isEnabled());
     click("generate");
     ASSERT_TRUE(idle());
     EXPECT_TRUE(banners().contains("All images are ready")) << banners().toStdString();
-    ASSERT_TRUE(QTest::qWaitFor([&] { return size->text().contains("1 file"); })) << size->text().toStdString();
+    ASSERT_TRUE(wait_for([&] { return size->text().contains("1 file"); })) << size->text().toStdString();
     click("rebuild");
     auto* step = window->centralWidget()->findChild<QProgressBar*>();
-    ASSERT_TRUE(QTest::qWaitFor([&] { return step->maximum() == 12 && step->value() == 3; }));
+    ASSERT_TRUE(wait_for([&] { return step->maximum() == 12 && step->value() == 3; }));
     click("stop");
     ASSERT_TRUE(idle());
     EXPECT_TRUE(banners().contains("Stopped"));
     click("clear");
     for (auto* b : window->findChild<QMessageBox*>("question")->buttons()) if (b->text() == "Delete") b->click();
     ASSERT_TRUE(idle());
-    ASSERT_TRUE(QTest::qWaitFor([&] { return size->text() == "Empty"; }));
+    ASSERT_TRUE(wait_for([&] { return size->text() == "Empty"; }));
     EXPECT_EQ(slurp(log), "--generate-enhancements\n--rebuild-enhancement-cache\n--clear-enhancement-cache\n");
 }
 
@@ -822,9 +831,9 @@ public:
     ~VirtualPad() { SDL_CloseJoystick(joystick_); SDL_DetachVirtualJoystick(id_); SDL_QuitSubSystem(SDL_INIT_GAMEPAD); }
     void press(SDL_GamepadButton b) {
         SDL_SetJoystickVirtualButton(joystick_, b, true);
-        QTest::qWait(60);
+        wait_polls();
         SDL_SetJoystickVirtualButton(joystick_, b, false);
-        QTest::qWait(60);
+        wait_polls();
     }
 private:
     SDL_JoystickID id_ = 0;
@@ -835,9 +844,9 @@ TEST_F(Ui, ControllerMovesThroughPagesAndControls) {
     auto& pad = const_cast<VirtualPad&>(attached);
     world.install();
     open();
-    ASSERT_TRUE(QTest::qWaitForWindowActive(window.get()));
-    ASSERT_TRUE(QTest::qWaitFor([&] { return window->context().gamepad.connected(); }));
-    QTest::qWait(60); // buttons count from the second look at a new controller
+    ASSERT_TRUE(QTest::qWaitForWindowActive(window.get(), kPatience));
+    ASSERT_TRUE(wait_for([&] { return window->context().gamepad.connected(); }));
+    wait_polls(); // buttons count from the second look at a new controller
     if (window->context().gamepad.name() != "Test pad") GTEST_SKIP() << "a real controller is connected";
     pad.press(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
     EXPECT_EQ(window->page(), InstallationPage);
@@ -872,7 +881,7 @@ TEST_F(Ui, ControllerMovesThroughPagesAndControls) {
 
     window->open_page(ControlsPage);
     click("button_jump");
-    QTest::qWait(60);
+    wait_polls();
     pad.press(SDL_GAMEPAD_BUTTON_NORTH);
     EXPECT_EQ(window->context().settings.get().buttons, (std::map<std::string, std::string>{{"jump", "y"}}));
 }

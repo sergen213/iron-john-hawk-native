@@ -3,7 +3,6 @@
 #include "win32/files.h"
 #include "win32/internal.h"
 #include <algorithm>
-#include <atomic>
 #include <cerrno>
 #include <deque>
 #include <fcntl.h>
@@ -88,69 +87,12 @@ uint32_t win_error(int e) {
 }
 bool fail(uint32_t e) { set_last_error(e); return false; }
 
-std::atomic<CommitCheck> g_commit_check{nullptr};
-
-fs::path partial_name(const fs::path& target) { return target.parent_path() / ("." + target.filename().string() + ".tmp"); }
-// Files whose old generation must survive an interrupted write: saved games and the players' campaign progress.
-bool is_profiles(const std::string& rel) { return strcasecmp(rel.c_str(), "Profiles") == 0; }
-bool is_save(const std::string& rel) { return (rel.size() > 5 && strncasecmp(rel.c_str(), "save\\", 5) == 0) || is_profiles(rel); }
-fs::path backup_name(const fs::path& target) { return target.string() + ".bak"; }
-// The game writes the same slot as Save000001.x13 and SAVE000001.x13, so the backup may be spelled differently.
-bool restore_backup(const fs::path& target) {
-    std::error_code ec;
-    if (fs::exists(target, ec)) return false;
-    const auto backup = resolve_nocase(target.parent_path(), target.filename().string() + ".bak");
-    if (!backup) return false;
-    fs::rename(*backup, target, ec);
-    return !ec;
-}
-
 class FileObject final : public Object {
 public:
-    explicit FileObject(int f, std::string n, fs::path t = {}) : fd(f), name(std::move(n)), target(std::move(t)) {}
-    ~FileObject() override {
-        if (!target.empty()) commit();
-        else if (fd >= 0) ::close(fd);
-    }
-    int fd;
-    std::string name;
-    fs::path target;             // replaced on close by the temporary file behind fd
-    bool failed = false;
-private:
-    void commit() {
-        const fs::path partial = partial_name(target);
-        std::string why;
-        std::error_code ec;
-        bool ok = !failed;
-        if (!ok) why = "writing failed";
-        if (::fsync(fd) != 0 && ok) { ok = false; why = std::strerror(errno); }
-        if (::close(fd) != 0 && ok) { ok = false; why = std::strerror(errno); }
-        // At the first start the game creates an empty Profiles and fills it later: there is no older one to protect.
-        const bool first = is_profiles(name) && !fs::exists(target, ec) && !resolve_nocase(target.parent_path(), target.filename().string() + ".bak");
-        if (const auto check = g_commit_check.load(); ok && check && !first) ok = check(name, partial, why);
-        if (ok) {
-            // The previous generation stays as <name>.bak; the link keeps the old file in place until the rename.
-            const fs::path backup = backup_name(target);
-            if (fs::exists(target, ec)) {
-                fs::remove(backup, ec);
-                fs::create_hard_link(target, backup, ec);
-                if (ec) fs::copy_file(target, backup, fs::copy_options::overwrite_existing, ec); // no links on FAT
-                if (ec) log::warn(Cat::Filesystem, "no backup of {}: {}", target.string(), ec.message());
-            }
-            fs::rename(partial, target, ec);
-            if (ec) { ok = false; why = ec.message(); }
-        }
-        if (!ok) {
-            fs::remove(partial, ec);
-            // The game deletes a save before it writes the new one (ijwin.exe 0x404090); DeleteFileA kept it as the backup.
-            restore_backup(target);
-            log::error(Cat::Filesystem, "{} was not saved: {}", target.string(), why);
-            g_host->message_box("The file could not be saved: " + target.filename().string() + "\n" + why + "\nThe previous version was kept.", "Iron John Hawk: The Shards of Power", 0x10);
-            return;
-        }
-        if (const int d = ::open(target.parent_path().c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC); d >= 0) { ::fsync(d); ::close(d); }
-        log::info(Cat::Filesystem, "saved {}", target.string());
-    }
+    FileObject(int f, std::string n) : fd(f), name(std::move(n)) {}
+    ~FileObject() override { if (fd >= 0) ::close(fd); }
+    const int fd;
+    const std::string name;
 };
 
 uint32_t CreateFileA(const char* name, uint32_t access, uint32_t, uint32_t, uint32_t disposition, uint32_t, uint32_t) {
@@ -165,7 +107,7 @@ uint32_t CreateFileA(const char* name, uint32_t access, uint32_t, uint32_t, uint
     auto real = existing(rel);
     if (real && fs::is_directory(*real)) { set_last_error(5); return kInvalidHandle; }
     int flags = O_CLOEXEC | (access & 0x40000000 ? (access & 0x80000000 ? O_RDWR : O_WRONLY) : O_RDONLY);
-    fs::path path, final_path;
+    fs::path path;
     if (write) {
         // 1 CREATE_NEW, 2 CREATE_ALWAYS, 3 OPEN_EXISTING, 4 OPEN_ALWAYS, 5 TRUNCATE_EXISTING
         if (disposition == 1 && real) { set_last_error(80); return kInvalidHandle; }
@@ -175,13 +117,7 @@ uint32_t CreateFileA(const char* name, uint32_t access, uint32_t, uint32_t, uint
         std::error_code ec;
         if (real && *real != *target && disposition != 2 && disposition != 5) fs::copy_file(*real, *target, ec); // copy up
         path = *target;
-        if (is_save(rel) && (disposition == 2 || disposition == 5)) { final_path = path; path = partial_name(path); }
-        else if (access & 0x40000000 && real && is_profiles(rel)) { // rewritten in place (ijwin.exe 0x41f9e0): work on a copy
-            final_path = path; path = partial_name(path);
-            fs::copy_file(final_path, path, fs::copy_options::overwrite_existing, ec);
-            if (ec) { set_last_error(win_error(ec.value())); return kInvalidHandle; }
-        }
-        flags |= disposition == 3 || (disposition == 5 && final_path.empty()) ? 0 : O_CREAT;
+        flags |= disposition == 3 || disposition == 5 ? 0 : O_CREAT;
         if (disposition == 2 || disposition == 5) flags |= O_TRUNC;
     } else {
         if (!real) { set_last_error(2); log::debug(Cat::Filesystem, "not found: {}", to_utf8(name)); return kInvalidHandle; }
@@ -191,7 +127,7 @@ uint32_t CreateFileA(const char* name, uint32_t access, uint32_t, uint32_t, uint
     if (fd < 0) { set_last_error(win_error(errno)); log::warn(Cat::Filesystem, "cannot open {}: {}", path.string(), std::strerror(errno)); return kInvalidHandle; }
     set_last_error(disposition == 2 || disposition == 4 ? (real ? 183 : 0) : 0);
     log::debug(Cat::Filesystem, "open {} {}", write ? "rw" : "r", path.string());
-    return handles().add(new FileObject(fd, rel, std::move(final_path)));
+    return handles().add(new FileObject(fd, rel));
 }
 uint32_t ReadFile(uint32_t h, void* buffer, uint32_t n, uint32_t* done, uint32_t) {
     auto f = handles().as<FileObject>(h);
@@ -214,7 +150,7 @@ uint32_t WriteFile(uint32_t h, const void* buffer, uint32_t n, uint32_t* done, u
     uint32_t total = 0;
     while (total < n) {
         const ssize_t r = ::write(f->fd, static_cast<const char*>(buffer) + total, n - total);
-        if (r < 0) { if (errno == EINTR) continue; f->failed = true; log::error(Cat::Filesystem, "write {}: {}", f->name, std::strerror(errno)); return fail(win_error(errno)); }
+        if (r < 0) { if (errno == EINTR) continue; log::error(Cat::Filesystem, "write {}: {}", f->name, std::strerror(errno)); return fail(win_error(errno)); }
         total += uint32_t(r);
     }
     if (done) *done = total;
@@ -259,7 +195,7 @@ uint32_t DeleteFileA(const char* name) {
     if (!normalise(name, rel)) return fail(3);
     const auto p = resolve_nocase(g_options.overlay_dir, rel);
     if (!p) return fail(existing(rel) ? 5 : 2);
-    if (is_save(rel) ? ::rename(p->c_str(), backup_name(*p).c_str()) != 0 : ::unlink(p->c_str()) != 0) return fail(win_error(errno));
+    if (::unlink(p->c_str()) != 0) return fail(win_error(errno));
     return 1;
 }
 uint32_t CopyFileA(const char* from, const char* to, uint32_t must_be_new) {
@@ -383,67 +319,46 @@ uint32_t FindNextFileA(uint32_t h, FindData* out) {
     return 1;
 }
 uint32_t FindClose(uint32_t h) { return handles().close(h); }
-uint32_t FileTimeToLocalFileTime(const uint64_t* in, uint64_t* out) {
-    const time_t t = time_t((*in - kUnixEpoch) / 10'000'000);
+// The guest aligns 64-bit numbers to four bytes only.
+uint64_t read_time(const void* p) { uint64_t v; std::memcpy(&v, p, 8); return v; }
+void write_time(void* p, uint64_t v) { std::memcpy(p, &v, 8); }
+uint32_t FileTimeToLocalFileTime(const void* in, void* out) {
+    const time_t t = time_t((read_time(in) - kUnixEpoch) / 10'000'000);
     tm v; localtime_r(&t, &v);
-    *out = *in + uint64_t(int64_t(v.tm_gmtoff) * 10'000'000);
+    write_time(out, read_time(in) + uint64_t(int64_t(v.tm_gmtoff) * 10'000'000));
     return 1;
 }
-uint32_t LocalFileTimeToFileTime(const uint64_t* in, uint64_t* out) {
-    const time_t t = time_t((*in - kUnixEpoch) / 10'000'000);
+uint32_t LocalFileTimeToFileTime(const void* in, void* out) {
+    const time_t t = time_t((read_time(in) - kUnixEpoch) / 10'000'000);
     tm v; localtime_r(&t, &v);
-    *out = *in - uint64_t(int64_t(v.tm_gmtoff) * 10'000'000);
+    write_time(out, read_time(in) - uint64_t(int64_t(v.tm_gmtoff) * 10'000'000));
     return 1;
 }
-uint32_t FileTimeToDosDateTime(const uint64_t* in, uint16_t* date, uint16_t* time) {
-    const time_t t = time_t((*in - kUnixEpoch) / 10'000'000);
+uint32_t FileTimeToDosDateTime(const void* in, uint16_t* date, uint16_t* time) {
+    const time_t t = time_t((read_time(in) - kUnixEpoch) / 10'000'000);
     tm v; gmtime_r(&t, &v);
     if (v.tm_year < 80) return fail(87);
     *date = uint16_t((v.tm_year - 80) << 9 | (v.tm_mon + 1) << 5 | v.tm_mday);
     *time = uint16_t(v.tm_hour << 11 | v.tm_min << 5 | v.tm_sec / 2);
     return 1;
 }
-uint32_t DosDateTimeToFileTime(uint32_t date, uint32_t time, uint64_t* out) {
+uint32_t DosDateTimeToFileTime(uint32_t date, uint32_t time, void* out) {
     tm v{};
     v.tm_year = int(date >> 9 & 127) + 80; v.tm_mon = int(date >> 5 & 15) - 1; v.tm_mday = int(date & 31);
     v.tm_hour = int(time >> 11 & 31); v.tm_min = int(time >> 5 & 63); v.tm_sec = int(time & 31) * 2;
-    *out = kUnixEpoch + uint64_t(timegm(&v)) * 10'000'000;
+    write_time(out, kUnixEpoch + uint64_t(timegm(&v)) * 10'000'000);
     return 1;
 }
-uint32_t FileTimeToSystemTime(const uint64_t* in, SystemTime* s) {
-    const time_t t = time_t((*in - kUnixEpoch) / 10'000'000);
+uint32_t FileTimeToSystemTime(const void* in, SystemTime* s) {
+    const time_t t = time_t((read_time(in) - kUnixEpoch) / 10'000'000);
     tm v; gmtime_r(&t, &v);
-    *s = {uint16_t(v.tm_year + 1900), uint16_t(v.tm_mon + 1), uint16_t(v.tm_wday), uint16_t(v.tm_mday), uint16_t(v.tm_hour), uint16_t(v.tm_min), uint16_t(v.tm_sec), uint16_t(*in / 10'000 % 1000)};
+    *s = {uint16_t(v.tm_year + 1900), uint16_t(v.tm_mon + 1), uint16_t(v.tm_wday), uint16_t(v.tm_mday), uint16_t(v.tm_hour), uint16_t(v.tm_min), uint16_t(v.tm_sec), uint16_t(read_time(in) / 10'000 % 1000)};
     return 1;
 }
 } // namespace
 
 uint32_t file_open(const char* name, uint32_t access, uint32_t disposition) { return CreateFileA(name, access, 0, 0, disposition, 0, 0); }
 int64_t file_read(uint32_t h, void* to, uint32_t n) { uint32_t done; return ReadFile(h, to, n, &done, 0) ? int64_t(done) : -1; }
-int64_t file_write(uint32_t h, const void* from, uint32_t n) { uint32_t done; return WriteFile(h, from, n, &done, 0) ? int64_t(done) : -1; }
-int64_t file_seek(uint32_t h, int32_t to, uint32_t origin) { const uint32_t r = SetFilePointer(h, to, nullptr, origin); return r == ~0u ? -1 : int64_t(r); }
-void set_commit_check(CommitCheck check) { g_commit_check = check; }
-void remove_partial_saves() {
-    std::error_code ec;
-    const auto clean = [&](const fs::path& dir) {
-        std::vector<fs::path> partial;
-        for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
-            const std::string name = it->path().filename().string();
-            if (name.size() > 5 && name.starts_with('.') && name.ends_with(".tmp")) partial.push_back(it->path());
-        }
-        for (const auto& p : partial) {
-            const std::string name = p.filename().string();
-            const fs::path target = dir / name.substr(1, name.size() - 5);
-            log::warn(Cat::Filesystem, "removing unfinished {}", p.string());
-            fs::remove(p, ec);
-            // The unfinished file proves that writing was interrupted, so a missing target was not removed by the player.
-            if (restore_backup(target)) log::warn(Cat::Filesystem, "restored the previous {}", target.string());
-        }
-    };
-    clean(g_options.overlay_dir);
-    if (const auto save = resolve_nocase(g_options.overlay_dir, "save")) clean(*save);
-}
-
 fs::path host_path(std::string_view guest, bool for_write) {
     std::string rel;
     if (!normalise(guest, rel)) return {};

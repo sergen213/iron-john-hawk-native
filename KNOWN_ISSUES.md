@@ -10,7 +10,6 @@
 | Up to a quarter of a hidden figure can shine through where two foreground masks meet along a slanted line | One pixel wide | [docs/sprite-enhancements.md](docs/sprite-enhancements.md) |
 | Films in Enhanced can lose pictures on a slow processor | Less smooth films | reading of the code, not measured |
 | The cache of enlarged pictures has no size limit | Up to 4 GB; can be cleared in the launcher | [docs/enhancement-cache.md](docs/enhancement-cache.md) |
-| The full licence texts of FSR 1 (MIT) and rardecode (BSD) are missing in the packages | Must be added before a release | `packaging/licences/compiled-in` |
 
 ## The original's
 

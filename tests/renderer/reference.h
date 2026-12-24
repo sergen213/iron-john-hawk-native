@@ -117,7 +117,7 @@ inline Color trilinear(const Texture& t, const Mapping& m, double u, double v) {
     return out;
 }
 
-// Runs shade(u, v) -> premultiplied colour over every target pixel whose centre lies in dest.
+// Runs shade(mapping, u, v, centre x, centre y) -> premultiplied colour over every target pixel whose centre lies in dest.
 template <class F> void fill(Picture& target, RectF source, RectF dest, Rect clip, int limit_w, int limit_h, Blend blend, uint32_t tint_rgba, F shade) {
     const double dx = double(source.w) / dest.w, dy = double(source.h) / dest.h;
     Mapping m{source.x - dest.x * dx, source.y - dest.y * dy, dx, dy, 0, 0, 0, 0};
@@ -131,7 +131,7 @@ template <class F> void fill(Picture& target, RectF source, RectF dest, Rect cli
             const double cx = x + 0.5, cy = y + 0.5;
             if (cx < dest.x || cy < dest.y || cx >= double(dest.x) + dest.w || cy >= double(dest.y) + dest.h) continue;
             if (clip.w && (x < clip.x || y < clip.y || x >= clip.x + clip.w || y >= clip.y + clip.h)) continue;
-            Color s = shade(m, m.x + cx * dx, m.y + cy * dy);
+            Color s = shade(m, m.x + cx * dx, m.y + cy * dy, cx, cy);
             const Color d = unpack(target.at(x, y));
             Color out{0, 0, 0, 1};
             const double a = s[3] * tint[3];
@@ -192,7 +192,7 @@ struct Layer {
         const float s = float(src.scale), d = float(scale);
         const RectF from{float(x0) * s, float(y0) * s, float(x1 - x0) * s, float(y1 - y0) * s};
         const RectF to{float(dx + x0 - r.x) * d, float(dy + y0 - r.y) * d, float(x1 - x0) * d, float(y1 - y0) * d};
-        fill(picture, from, to, {}, before.w, before.h, Blend::Opaque, 0xffffffff, [&](const Mapping& m, double u, double v) {
+        fill(picture, from, to, {}, before.w, before.h, Blend::Opaque, 0xffffffff, [&](const Mapping& m, double u, double v, double, double) {
             return src.scale > scale ? area(before, m, u, v) : nearest(before, m, u, v); });
     }
 
@@ -200,15 +200,41 @@ struct Layer {
         const float k = float(scale);
         const RectF dest{s.dest.x * k, s.dest.y * k, s.dest.w * k, s.dest.h * k};
         const Rect clip{s.clip.x * scale, s.clip.y * scale, s.clip.w * scale, s.clip.h * scale};
-        fill(picture, s.source, dest, clip, t ? t->levels[0].w : 0, t ? t->levels[0].h : 0, s.blend, s.color, [&](const Mapping& m, double u, double v) {
-            return !t ? Color{1, 1, 1, 1} : s.linear ? trilinear(*t, m, u, v) : nearest(t->levels[0], m, u, v); });
+        fill(picture, s.source, dest, clip, t ? t->levels[0].w : 0, t ? t->levels[0].h : 0, s.blend, s.color, [&](const Mapping& m, double u, double v, double x, double y) {
+            Color c = !t ? Color{1, 1, 1, 1} : s.linear ? trilinear(*t, m, u, v) : nearest(t->levels[0], m, u, v);
+            if (s.light_range > 0) { // r / (r + d), moved and stretched to reach from 1 at the light to 0 at five times its range
+                const double range = double(s.light_range) * k, d = std::hypot(x - double(s.light_x) * k, y - double(s.light_y) * k);
+                for (double& v2 : c) v2 *= std::max(0.0, range / (range + d) - 1.0 / 6) * 6 / 5;
+            }
+            return c;
+        });
     }
 };
+
+// `sample` gives the picture at a distance of whole window pixels.
+template <class F> Color graded(const Grade& g, F sample) {
+    Color c = sample(0, 0);
+    if (g.sharpness > 0) {
+        const std::array around{sample(1, 0), sample(-1, 0), sample(0, 1), sample(0, -1)};
+        for (size_t i = 0; i < 3; ++i) {
+            double mean = 0, least = c[i], most = c[i];
+            for (const Color& n : around) { mean += n[i] / 4; least = std::min(least, n[i]); most = std::max(most, n[i]); }
+            c[i] = std::clamp(c[i] + (c[i] - mean) * 1.5 * double(g.sharpness), least, most);
+        }
+    }
+    const double grey = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    for (size_t i = 0; i < 3; ++i) {
+        const double v = (grey + (c[i] - grey) * double(g.saturation) - 0.5) * double(g.contrast) + 0.5;
+        c[i] = std::pow(std::clamp(v, 0.0, 1.0), 1 / double(g.gamma));
+    }
+    return c;
+}
 
 inline void present(Picture& window, const PresentQuad& q, const Picture& image, int scale) {
     const float k = float(scale);
     const RectF source{q.source.x * k, q.source.y * k, q.source.w * k, q.source.h * k};
-    fill(window, source, present_rect(q), {}, image.w, image.h, q.blend, 0xffffffff, [&](const Mapping& m, double u, double v) {
-        return q.filter == Filter::Nearest ? nearest(image, m, u, v) : area(image, m, u, v); });
+    fill(window, source, present_rect(q), {}, image.w, image.h, q.blend, 0xffffffff, [&](const Mapping& m, double u, double v, double, double) {
+        const auto sample = [&](int dx, int dy) { return q.filter == Filter::Nearest ? nearest(image, m, u + dx * m.dx, v + dy * m.dy) : area(image, m, u + dx * m.dx, v + dy * m.dy); };
+        return q.grade == Grade{} ? sample(0, 0) : graded(q.grade, sample); });
 }
 } // namespace ijh::test

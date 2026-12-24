@@ -223,7 +223,7 @@ template <size_t N> addr table(const char* what, const std::array<uint32_t, N>& 
     std::array<addr, N> v{};
     for (auto [offset, thunk] : known) v[offset / 4] = thunk;
     for (size_t i = 0; i < N; ++i)
-        if (!v[i]) v[i] = make_thunk((new std::string(std::format("{}+{:#x}", what, i * 4)))->c_str(), &unsupported, arg_counts[i] * 4); // lives as long as the table
+        if (!v[i]) v[i] = make_thunk(::strdup(std::format("{}+{:#x}", what, i * 4).c_str()), &unsupported, arg_counts[i] * 4); // lives as long as the table
     return make_vtable(v);
 }
 } // namespace

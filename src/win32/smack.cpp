@@ -3,7 +3,6 @@
 #include "audio/mixer.h"
 #include "video/smacker.h"
 #include "win32/internal.h"
-#include "win32/pacing.h"
 #include <atomic>
 #include <mutex>
 

@@ -1,16 +1,16 @@
 # From the intro film to the end of the program with nothing but a gamepad: play, equip, save, load page, options, quit.
-screen page 20000
+screen page 60000
 wait 500
 pad plug xbox
 wait 300
-pad button a 120
-screen dialog 20000
+pad button a 400
+screen dialog 60000
 stable 700 5000
-pad button a 120
-screen level 20000
+pad button a 400
+screen level 60000
 stable 2500 60000
 window 00-loading.png
-pad button a 120
+pad button a 400
 steps 15
 window 01-start.png
 mark walk
@@ -41,74 +41,80 @@ pad trigger left 1
 pad stick left 0 -1 800
 pad trigger left 0
 mark help
-pad button back 120
+pad button back 400
+screen page 60000
 wait 500
 window 07-help.png
-pad button b 120
-screen level 5000
+pad button b 400
+screen level 60000
 steps 5
 mark inventory
-pad button y 120
-screen inventory 5000
+pad button y 1000
+screen inventory 60000
 wait 500
 window 09-inventory.png
 pad button dpright 120
 wait 300
 pad button dpleft 120
 wait 200
-pad button x 120
+pad button x 400
 wait 400
 window 11-equipped.png
-pad button x 120
+pad button x 400
 wait 300
 mark save
-pad button rightshoulder 120
-screen dialog 5000
+pad button rightshoulder 400
+screen dialog 60000
 wait 700
 window 12-save.png
 pad button dpdown 120
 wait 200
-pad button a 120
+pad button a 400
 wait 1500
 window 13-name.png
-pad button a 120
-screen level 5000
+pad button a 400
+screen level 60000
 steps 4
-pad button y 120
-screen inventory 5000
+pad button y 1000
+screen inventory 60000
 wait 400
 mark load page
-pad button leftshoulder 120
+pad button leftshoulder 400
+screen dialog 60000
 wait 1000
 window 15-load.png
-pad button b 120
+pad button b 400
+screen inventory 60000
 wait 500
 mark options
-pad trigger left 1 120
+pad trigger left 1 400
+screen dialog 60000
 wait 800
 window 16-options.png
-pad button b 120
+pad button b 400
+screen inventory 60000
 wait 500
 mark close
-pad button b 120
-screen level 5000
+pad button b 400
+screen level 60000
 steps 5
 mark quit with the pointer
-pad button start 120
-screen inventory 5000
+pad button start 1000
+screen inventory 60000
 wait 500
-pad stick right -1 0 1700
-pad stick right 0 -1 1000
+# To the corner at the lower left, however slowly that goes, and from there with a small push to the button for the end.
+pad stick right -1 0 3500
+pad stick right 0 1 2500
 wait 100
-pad stick right 0 1 890
-pad stick right 1 0 100
+pad stick right 0 -0.4 1100
+pad stick right 0.4 0 1700
 wait 100
 window 19-pointer.png
 pad button a 150
-screen dialog 20000
+screen dialog 60000
 wait 1000
 window 20-menu.png
 pad button dpup 120
 wait 300
-pad button a 120
-wait_exit 10
+pad button a 400
+wait_exit 120

@@ -67,7 +67,7 @@ Object* HandleTable::get(uint32_t h) {
     slots_[i]->retain();
     return slots_[i];
 }
-HandleTable& handles() { static HandleTable t; return t; }
+HandleTable& handles() { static HandleTable& t = *new HandleTable; return t; } // guest threads may outlive main()
 
 uint32_t wait_objects(std::span<const uint32_t> hs, bool all, uint32_t timeout_ms) {
     std::vector<std::unique_ptr<Object, void (*)(Object*)>> objects;

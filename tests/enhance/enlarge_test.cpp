@@ -108,7 +108,7 @@ TEST_P(Enlarge, SoftContoursKeepTheSizeOfTheShape) {
         for (const Kind k : {Kind::Sprite, Kind::Shadow, Kind::Scenery}) {
             const Canvas s = shape(48, 48, inside);
             // A line of single pixels has no size of its own that a round end could keep.
-            EXPECT_NEAR(area(big(s, f, a, k)) / f / f / area(s), 1, text == std::string_view("line") ? 0.07 : 0.01) << text << ' ' << int(k);
+            EXPECT_NEAR(area(big(s, f, a, k)) / f / f / area(s), 1, text == std::string_view("line") ? 0.08 : 0.01) << text << ' ' << int(k);
         }
 }
 

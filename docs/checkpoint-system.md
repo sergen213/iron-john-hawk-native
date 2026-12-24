@@ -30,7 +30,7 @@ happens in another thread. If the game is ended in this moment, the older automa
 ### Load dialog
 
 The original dialog shows six slots. If there are automatic saves, a seventh row, "Automatic saves", turns the page: 6 per page, newest first, then back to
-"Your own saves". It works with mouse, keyboard and controller like the other rows. The save dialog is unchanged, so automatic saves cannot be overwritten by
+"Your own saves". It is an entry like the others; tried with mouse and keyboard, UNVERIFIED with a controller. The save dialog is unchanged, so automatic saves cannot be overwritten by
 hand. With N = 0 the load dialog is the original one; existing automatic saves can then still be loaded with `--load`.
 
 ## Starting in a saved game

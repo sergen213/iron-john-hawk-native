@@ -1,0 +1,23 @@
+add_executable(ijh_app_tests options_test.cpp program_test.cpp scene_view_test.cpp)
+target_include_directories(ijh_app_tests PRIVATE ${CMAKE_SOURCE_DIR}/tests)
+target_link_libraries(ijh_app_tests PRIVATE ijh_app GTest::gtest_main)
+target_compile_options(ijh_app_tests PRIVATE -Wno-missing-field-initializers) # {.x = …} zeroes the rest
+ijh_discover_tests(ijh_app_tests app)
+
+# The user's own game, without a window; see the head of the script.
+function(ijh_game_test name) # ijh_game_test(name case [argument])
+    add_test(NAME app.game.${name} COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/game_test.sh $<TARGET_FILE:ijh-native> ${ARGN})
+    set_tests_properties(app.game.${name} PROPERTIES LABELS game SKIP_RETURN_CODE 77 TIMEOUT 1800 PROCESSORS 2)
+endfunction()
+foreach(level 101 302 402 602 801)
+    ijh_game_test(scene_${level} scene ${level})
+endforeach()
+foreach(scenario walk shoot)
+    ijh_game_test(views_${scenario} views ${scenario})
+endforeach()
+ijh_game_test(restarts restarts 8)
+ijh_game_test(soak soak 60)
+ijh_game_test(startups startups 6)
+foreach(case no-audio no-display no-memory full-disk missing damaged killed)
+    ijh_game_test(${case} ${case})
+endforeach()

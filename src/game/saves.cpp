@@ -228,7 +228,7 @@ struct GuestMemory {
 SaveOptions g_options;
 win32::Host* g_host = nullptr;
 GuestMemory* g_memory = nullptr;
-addr g_save = 0, g_list = 0, g_load = 0, g_enter = 0, g_step = 0, g_load_dialog = 0, g_run_dialog = 0, g_draw_dialog = 0, g_film = 0;
+addr g_save = 0, g_load = 0, g_enter = 0, g_step = 0, g_load_dialog = 0, g_run_dialog = 0, g_draw_dialog = 0, g_film = 0;
 int g_start_slot = -1;                                      // until the program has taken it
 bool g_entered = false, g_told = false;                     // a level was entered and not saved yet; a failure was shown
 int g_steps = 0;                                            // since then
@@ -454,7 +454,7 @@ bool install_saves(const SaveOptions& options, win32::Host& host, std::string& e
     g_memory = ptr<GuestMemory>(alloc(sizeof(GuestMemory)));
     g_save = hook(0x4298c0, "save game", &on_save, 0, 10);
     g_load = hook(0x429ad8, "load game", &on_load, 0, 6);
-    g_list = hook(0x429558, "list saved games", &on_list, 0, 5);
+    hook(0x429558, "list saved games", &on_list, 0, 5);
     g_load_dialog = hook(0x408884, "load dialog", &on_load_dialog, 0, 5);
     g_run_dialog = hook(0x40940c, "run dialog", &on_dialog, 0, 6);
     if (g_options.autosaves) {

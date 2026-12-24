@@ -1,36 +1,17 @@
 // Machine code below is written by hand for these tests; nothing comes from the game.
-#include "runtime/guest.h"
-#include "runtime/internal.h"
-#include "runtime/sync.h"
+#include "support/guest_thread.h"
 #include <chrono>
-#include <gtest/gtest.h>
 #include <thread>
-#include <vector>
-using namespace ijh::guest;
+using namespace ijh::test;
 namespace {
-uint32_t run(std::initializer_list<uint8_t> code, uint32_t param = 0) {
-    init_memory(); init_thunks(); install_signal_handlers();
-    const addr f = alloc_code(code.size());
-    std::copy(code.begin(), code.end(), ptr<uint8_t>(f));
-    const uint32_t h = create_thread(f, param, 0, false, nullptr);
-    const uint32_t hs[] = {h};
-    EXPECT_EQ(wait_objects(hs, false, 5000), 0u);
-    const uint32_t code_out = handles().as<ThreadObject>(h)->exit_code();
-    handles().close(h);
-    return code_out;
+uint32_t run(const std::vector<uint8_t>& text, uint32_t param = 0) {
+    prepare_guest();
+    const addr f = alloc_code(text.size());
+    std::copy(text.begin(), text.end(), ptr<uint8_t>(f));
+    return exit_code_of(create_thread(f, param, 0, false, nullptr));
 }
+uint32_t run(std::initializer_list<uint8_t> text, uint32_t param = 0) { return run(std::vector(text), param); }
 void put(std::vector<uint8_t>& v, uint32_t x) { for (int i = 0; i < 4; ++i) v.push_back(uint8_t(x >> (8 * i))); }
-uint32_t run(const std::vector<uint8_t>& code, uint32_t param = 0) {
-    init_memory(); init_thunks(); install_signal_handlers();
-    const addr f = alloc_code(code.size());
-    std::copy(code.begin(), code.end(), ptr<uint8_t>(f));
-    const uint32_t h = create_thread(f, param, 0, false, nullptr);
-    const uint32_t hs[] = {h};
-    EXPECT_EQ(wait_objects(hs, false, 5000), 0u);
-    const uint32_t r = handles().as<ThreadObject>(h)->exit_code();
-    handles().close(h);
-    return r;
-}
 int32_t mix(int32_t a, uint64_t b, double c, const char* s) { return a + int32_t(b >> 32) + int32_t(c * 2) + s[0]; }
 uint32_t callback_twice(uint32_t fn, uint32_t v) { return call(fn, {call(fn, {v})}); }
 void quit(uint32_t code) { exit_thread(code); }
@@ -116,7 +97,7 @@ TEST(Runtime, WaitMultipleAndAutoReset) {
     EXPECT_EQ(wait_objects(hs, false, 0), 1u);
     EXPECT_EQ(wait_objects(hs, true, 10), kWaitTimeout);
     std::thread later([&] { std::this_thread::sleep_for(std::chrono::milliseconds(20)); handles().as<EventObject>(a)->set(); });
-    EXPECT_EQ(wait_objects(hs, true, 2000), 0u);
+    EXPECT_EQ(wait_objects(hs, true, kPatience), 0u);
     later.join();
     const uint32_t only[] = {a};
     EXPECT_EQ(wait_objects(only, false, 0), kWaitTimeout); // consumed

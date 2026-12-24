@@ -13,8 +13,9 @@ std::mutex g_mutex;
 bool g_ready = false;
 addr g_code_next = kCodeBase;
 
-// Page allocator: free ranges keyed by start, coalesced on release.
-std::map<addr, uint32_t> g_free_pages;
+// Page allocator: free ranges keyed by start, coalesced on release. Never destroyed: guest threads are detached, and the last ones
+// may still give their stacks back while the process exits.
+std::map<addr, uint32_t>& g_free_pages = *new std::map<addr, uint32_t>;
 
 // Heap: a 16-byte header before every block, free lists per size class. Blocks above kLarge get their own pages.
 struct Header { uint32_t size, cls; uint32_t magic; uint32_t next; };

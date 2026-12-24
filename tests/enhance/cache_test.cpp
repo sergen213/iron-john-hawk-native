@@ -38,6 +38,27 @@ TEST(Cache, GivesBackWhatWasStored) {
     EXPECT_FALSE(cache.store(8, kSprite, {4, 4, {1, 2, 3}}));
 }
 
+TEST(Cache, TheSamePictureIsTheSameFile) {
+    const Folder f, g;
+    const Cache one(f.path), two(g.path);
+    for (const auto& cache : {one, two}) ASSERT_TRUE(cache.store(5, kSprite, sprite()));
+    EXPECT_EQ(bytes_of(one.path(5, kSprite)), bytes_of(two.path(5, kSprite)));
+}
+
+TEST(Cache, KeepsEveryValue) { // all widths of the packing, and lengths around its groups
+    const Folder f;
+    const Cache cache(f.path);
+    std::mt19937 random(3);
+    for (int w = 1; w < 140; w += w < 20 ? 1 : 13) for (int bits = 0; bits <= 8; bits += 4) {
+        Picture p{w, 7, std::vector<uint32_t>(size_t(w) * 7)};
+        for (auto& v : p.pixels) v = uint32_t(random()) & uint32_t((1u << bits) - 1) * 0x01010101u;
+        ASSERT_TRUE(cache.store(9, kSprite, p));
+        const auto back = cache.load(9, kSprite);
+        ASSERT_TRUE(back) << w << ' ' << bits;
+        ASSERT_EQ(back->pixels, p.pixels) << w << ' ' << bits;
+    }
+}
+
 TEST(Cache, EverySettingHasItsOwnFile) {
     const Cache cache("x");
     std::set<fs::path> names;

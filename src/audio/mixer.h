@@ -1,6 +1,7 @@
 #pragma once
 // Mixes PCM voices whose sample memory belongs to the caller.
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -57,6 +58,6 @@ private:
     uint32_t device_ = 0;                             // chosen physical device; 0 = SDL follows the default itself
     bool paused_ = false;
     std::array<float, 3> volumes_{1, 1, 1}, guest_volumes_{1, 1, 1};
-    uint64_t mixed_ = 0;
+    std::atomic<uint64_t> mixed_{0};
 };
 } // namespace ijh::audio

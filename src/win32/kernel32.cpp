@@ -1,5 +1,4 @@
 #include "win32/internal.h"
-#include "win32/pacing.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -229,10 +228,11 @@ uint32_t TlsFree(uint32_t) { return 1; }
 
 // ---- time ------------------------------------------------------------------------------------------------
 constexpr int64_t kFrequency = 3'579'545; // the ACPI timer every contemporary machine reported
-uint32_t QueryPerformanceFrequency(int64_t* f) { *f = kFrequency; return 1; }
-uint32_t QueryPerformanceCounter(int64_t* c) {
+uint32_t QueryPerformanceFrequency(void* f) { std::memcpy(f, &kFrequency, 8); return 1; } // aligned to four bytes only
+uint32_t QueryPerformanceCounter(void* c) {
     const int64_t ns = monotonic_ns() - g_epoch + 60'000'000'000LL;
-    *c = ns / 1'000'000'000 * kFrequency + ns % 1'000'000'000 * kFrequency / 1'000'000'000;
+    const int64_t v = ns / 1'000'000'000 * kFrequency + ns % 1'000'000'000 * kFrequency / 1'000'000'000;
+    std::memcpy(c, &v, 8);
     return 1;
 }
 struct SystemTime { uint16_t year, month, weekday, day, hour, minute, second, ms; };
@@ -419,16 +419,6 @@ std::span<const uint8_t> find_resource(uint32_t module, const char* name, const 
     return r ? std::span<const uint8_t>(ptr<uint8_t>(LoadResource(module, r)), SizeofResource(module, r)) : std::span<const uint8_t>{};
 }
 uint32_t now_ms() { return uint32_t((monotonic_ns() - g_epoch) / 1'000'000 + 60'000); }
-uint32_t clock_ms() { return now_ms(); }
-void sleep_until_ms(uint32_t due) {
-    while (!has_exited()) {
-        const int64_t left = int32_t(due - now_ms());
-        if (left <= 0) return;
-        const int64_t target = left > 50 ? monotonic_ns() + 50'000'000 : g_epoch + (int64_t((monotonic_ns() - g_epoch) / 1'000'000) + left) * 1'000'000;
-        const timespec t{time_t(target / 1'000'000'000), long(target % 1'000'000'000)};
-        clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &t, nullptr);
-    }
-}
 
 void register_kernel32() {
     constexpr const char* k = "kernel32";

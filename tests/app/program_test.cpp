@@ -1,0 +1,101 @@
+// The smaller parts around the program: its settings file, the width of the view, the window layout, and test scripts.
+#include "app/frame_store.h"
+#include "app/layout.h"
+#include "app/script.h"
+#include "formats/png.h"
+#include "game/game.h"
+#include "support/folder.h"
+#include <gtest/gtest.h>
+#include <thread>
+
+using namespace ijh;
+
+TEST(Configuration, KeepsWhatTheProgramWrote) {
+    const test::Folder folder;
+    game::write_configuration(folder, {});
+    IniFile ini;
+    ASSERT_TRUE(ini.load(folder / "IronJohn.INI"));
+    EXPECT_EQ(ini.get("Paths.CDDPath"), "D:\\");
+    EXPECT_TRUE(std::filesystem::exists(folder / "IRONJOHN.ICO"));
+    folder.put("IronJohn.INI", "[Paths]\nCDDPath=E:\\\n[Options]\nSoundVolume=77\nMaxDiskUsed=200\n[Other]\na=b\n");
+    folder.put("IRONJOHN.ICO", "icon");
+    game::write_configuration(folder, {});
+    IniFile again;
+    ASSERT_TRUE(again.load(folder / "IronJohn.INI"));
+    EXPECT_EQ(again.get("Paths.CDDPath"), "D:\\"); EXPECT_EQ(again.get("Options.SoundVolume"), "77"); EXPECT_EQ(again.get("Options.MaxDiskUsed"), "0"); EXPECT_EQ(again.get("Other.a"), "b");
+    EXPECT_EQ(test::contents(folder / "IRONJOHN.ICO"), "icon");
+}
+TEST(View, WidthFollowsTheWindow) {
+    using game::view_width;
+    EXPECT_EQ(view_width(Aspect::Original, 3840, 1080), 640);
+    EXPECT_EQ(view_width(Aspect::Wide16x9, 0, 0), 712); EXPECT_EQ(view_width(Aspect::Wide21x9, 0, 0), 952); EXPECT_EQ(view_width(Aspect::Wide32x9, 0, 0), 1424);
+    EXPECT_EQ(view_width(Aspect::Auto, 1280, 800), 640); EXPECT_EQ(view_width(Aspect::Auto, 1920, 1080), 712); EXPECT_EQ(view_width(Aspect::Auto, 5120, 1440), 1424);
+    EXPECT_EQ(view_width(Aspect::Auto, 800, 600), 640);               // never less than the original
+    EXPECT_EQ(view_width(Aspect::Auto, 10000, 100), 1424);
+    EXPECT_EQ(view_width(Aspect::Auto, 0, 0), 640);
+    for (int w = 300; w < 6000; w += 7) EXPECT_EQ(view_width(Aspect::Auto, w, 900) % 8, 0);
+}
+TEST(View, LevelNumbers) {
+    EXPECT_EQ(game::level_file(101), "LEVELS\\1BEACH\\BEACH\\LEVEL.TXT");
+    EXPECT_EQ(game::level_file(803), "LEVELS\\8KEEP\\EBEACH\\LEVEL.TXT");
+    for (const int none : {0, -1, 100, 105, 804}) EXPECT_EQ(game::level_file(none), "");
+}
+TEST(Layout, PictureIsCentredAndMapsBothWays) {
+    using app::Layout;
+    for (const bool whole : {false, true}) for (const auto& [w, h, view] : {std::tuple{1920, 1080, 712}, {1280, 800, 640}, {3440, 1440, 952}, {500, 900, 640}}) {
+        const Layout l = Layout::fit(w, h, 0, view, 400, whole);
+        EXPECT_GE(l.x, 0); EXPECT_GE(l.y, 0);
+        EXPECT_NEAR(l.x * 2 + view * l.scale, w, 1.01); EXPECT_NEAR(l.y * 2 + 400 * l.scale, h, 1.01);
+        EXPECT_TRUE(!whole || l.scale < 1 || l.scale == std::floor(l.scale));
+        for (const double x : {0.0, 17.0, 639.5}) { EXPECT_NEAR(l.guest_x(l.window_x(x)), x, 1e-9); EXPECT_NEAR(l.guest_y(l.window_y(x)), x, 1e-9); }
+    }
+}
+TEST(FrameStore, CountsOnlyNewPictures) {
+    std::vector<uint8_t> px(3 * 10 * 4);                              // rows of 10 bytes for 4 pixels
+    const win32::Frame f{px.data(), 4, 12, 10, 16};
+    app::FrameStore store;
+    app::Picture p;
+    EXPECT_FALSE(store.take(p));
+    EXPECT_TRUE(store.store(f)); EXPECT_FALSE(store.store(f));
+    px[8] = 1;                                                        // behind the row
+    EXPECT_FALSE(store.store(f));
+    px[117] = 5;                                                      // the last pixel of the last row
+    EXPECT_TRUE(store.store(f));
+    EXPECT_EQ(store.stored(), 4u); EXPECT_EQ(store.changed(), 2u);
+    ASSERT_TRUE(store.take(p)); EXPECT_FALSE(store.take(p));
+    EXPECT_EQ(p.width, 4); EXPECT_EQ(p.height, 12); EXPECT_EQ(p.pixels.size(), 96u); EXPECT_EQ(p.pixels[95], 5);
+    EXPECT_FALSE(store.wait_change(2, std::chrono::milliseconds(1)));
+    std::thread later([&] { px[0] = 9; store.store(f); });
+    EXPECT_TRUE(store.wait_change(2, std::chrono::minutes(2)));
+    later.join();
+}
+
+namespace {
+class Script : public testing::Test {
+protected:
+    test::Folder folder;
+    app::FrameStore frames;
+    std::string run(std::string_view text) { // the error, or "ok"
+        const auto r = app::run_script(folder.put("script.txt", text), folder / "out", frames, {});
+        return r.ok ? "ok" : r.error;
+    }
+};
+} // namespace
+TEST_F(Script, MistakesNameTheirLine) {
+    EXPECT_EQ(run("# comment\n\n   \nmark begin\n"), "ok");
+    EXPECT_EQ(run("mark a\nfly away\n"), "line 2: unknown command fly");
+    EXPECT_NE(run("key Nothing\n").find("line 1: unknown key"), std::string::npos);
+    EXPECT_EQ(run("shot a.png\n"), "line 1: no picture yet");
+    EXPECT_NE(run("screen cellar 1\n").find("cellar"), std::string::npos);
+    EXPECT_EQ(run("change 1\n"), "line 1: the picture did not change");
+    EXPECT_FALSE(app::run_script(folder / "none.txt", folder / "out", frames, {}).ok);
+}
+TEST_F(Script, ShotsAreExact) {
+    std::vector<uint16_t> px;
+    for (uint32_t i = 0; i < 64; ++i) px.push_back(uint16_t(i * 1023));
+    frames.store({reinterpret_cast<const uint8_t*>(px.data()), 8, 8, 16, 16});
+    ASSERT_EQ(run("shot a.png\nshot b.png\n"), "ok");
+    const std::string a = test::contents(folder / "out/a.png");
+    EXPECT_EQ(a.substr(1, 3), "PNG"); EXPECT_EQ(a, test::contents(folder / "out/b.png"));
+    EXPECT_NE(run("shot no/such/folder/a.png\n").find("cannot write"), std::string::npos);
+}

@@ -105,7 +105,7 @@ setsid env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u QT_QPA_PLATFORM "${ses
     --no-lockscreen --no-global-shortcuts --no-kactivities --exit-with-session "$dir/session.sh" \
     > "$dir/kwin.log" 2>&1 < /dev/null &
 kwin=$!
-for _ in {1..300}; do
+for _ in {1..2400}; do # two minutes: a busy graphics card slows the start down
     [ -f "$dir/env" ] && break
     kill -0 "$kwin" 2>/dev/null || break
     sleep 0.05

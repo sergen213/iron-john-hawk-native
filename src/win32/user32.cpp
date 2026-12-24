@@ -1,7 +1,6 @@
 // One real window, per-thread message queues, and the messages the game's window procedure reacts to.
 #include "win32/internal.h"
 #include "win32/pixels.h"
-#include "win32/pacing.h"
 #include <array>
 #include <atomic>
 #include <condition_variable>

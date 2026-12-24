@@ -44,6 +44,8 @@ ScriptResult run_script(const fs::path& file, const fs::path& out, FrameStore& f
         const auto end = clock::now() + std::chrono::milliseconds(ms);
         while (clock::now() < end && !guest::has_exited()) std::this_thread::sleep_for(std::min<std::chrono::nanoseconds>(10ms, end - clock::now()));
     };
+    // The program looks at the keys once per step or picture. On a busy machine that can take longer than the key is held.
+    const auto seen = [&](uint32_t k, bool down) { for (const auto end = clock::now() + 5s; !input::game_has_seen(input::Code(k), down) && clock::now() < end && !guest::has_exited();) std::this_thread::sleep_for(1ms); };
     while (std::getline(in, line)) {
         ++number;
         std::istringstream s(line);
@@ -62,8 +64,8 @@ ScriptResult run_script(const fs::path& file, const fs::path& out, FrameStore& f
             const auto k = key();
             if (!k) return wrong("unknown key in: " + line);
             if (op != "let") win32::feed_key(*k, true);
-            if (op == "key") { if (!(s >> x)) x = 100; sleep(x); }
-            if (op != "hold") { win32::feed_key(*k, false); sleep(40); }
+            if (op == "key") { if (!(s >> x)) x = 100; sleep(x); seen(*k, true); }
+            if (op != "hold") { win32::feed_key(*k, false); sleep(40); seen(*k, false); }
         }
         else if (op == "keyboard") {
             s >> a;

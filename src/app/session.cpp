@@ -5,7 +5,6 @@
 #include "input/game_view.h"
 #include "runtime/guest.h"
 #include "scene/scene.h"
-#include "win32/files.h"
 
 namespace fs = std::filesystem;
 namespace ijh::app {
@@ -23,7 +22,6 @@ bool start_game(const SessionOptions& o, win32::Host& host, std::string& error) 
     w.skip_intro = o.settings.skip_intro;
     w.audio_device = o.settings.audio_device;
     win32::install(w, host);
-    win32::remove_partial_saves();
     game::write_configuration(o.save_dir, o.settings);
 
     const auto file = resolve_nocase(o.settings.game_dir, "ijwin.exe");
