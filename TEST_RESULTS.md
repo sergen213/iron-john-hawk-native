@@ -11,8 +11,8 @@ PASS, FAIL, SKIPPED, BLOCKED (cannot be run here), UNVERIFIED (not run). How to 
 | File formats, 34 tests, GCC, and Clang with sanitizers | PASS |
 | 780,000 damaged files given to the format readers, with sanitizers | PASS |
 | Input, 23 tests, GCC, and Clang with sanitizers | PASS |
-| All 550 tests in one build with GCC, 540 of them without a graphics card, 10 with one | 549 PASS, 1 SKIPPED (needs the Turkish locale) |
-| The 540 tests without a graphics card with Clang | 539 PASS, 1 SKIPPED |
+| All 555 tests of 0.1.2 in one build with GCC, 545 of them without a graphics card, 10 with one | 554 PASS, 1 SKIPPED (needs the Turkish locale) |
+| The 545 tests without a graphics card with Clang | 544 PASS, 1 SKIPPED |
 | The tests with a graphics card with Clang | UNVERIFIED on the final code; 9 of 10 passed in an earlier run, the tenth has been corrected since |
 | 422 tests with address and undefined-behaviour sanitizers | PASS |
 
