@@ -78,9 +78,8 @@ void vary(std::mt19937& random, guest::Regs&) {
     const int x = in(0, w), y = in(0, h);
     ref<uint16_t>(0x51246e) = uint16_t(std::max(followed, 1));
     for (int n = 0; n < 4; ++n) {
-        const addr place = 0x47d6e8 + addr(n) * addr(sizeof(Object));
-        ref<addr>(0x512458 + addr(n) * 4) = n < followed && (!n || in(0, 5)) ? place : 0;
-        Object& o = ref<Object>(place);
+        Object& o = object(n);
+        ref<addr>(0x512458 + addr(n) * 4) = n < followed && (!n || in(0, 5)) ? guest::to_guest(&o) : 0;
         o.x = x + in(-spread, spread) + in(0, 999) / 1000.0; o.y = y + in(-spread, spread) + in(0, 999) / 1000.0; o.z = in(0, 3) ? 0 : in(0, 90000) / 1000.0;
     }
     Map& changed = ref<Map>(0x50ed20);

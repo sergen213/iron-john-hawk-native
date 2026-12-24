@@ -7,16 +7,18 @@ The goal is the whole game as our own C++ source, without the original program (
 | | Functions | Bytes of original code | Share |
 |---|---|---|---|
 | In scope: the game itself | 487 | 177660 | 100.0 % |
-| Rewritten | 2 | 2305 | 1.3 % |
-| Proven equal | 2 | 2305 | 1.3 % |
-| Still original | 485 | 175355 | 98.7 % |
+| Rewritten | 4 | 4191 | 2.4 % |
+| Proven equal | 4 | 4191 | 2.4 % |
+| Still original | 483 | 173469 | 97.6 % |
 
 The 309 functions of the C runtime are not rewritten; our own libraries take their place.
 
 | Address | Function | Source | Comparisons | Different |
 |---|---|---|---|---|
-| `0x40fa94` | light palette | `src/port/light.cpp` | 15467 | 0 |
-| `0x42a910` | camera | `src/port/camera.cpp` | 15419 | 0 |
+| `0x40e20c` | point inside an area | `src/port/collision.cpp` | 8285 | 0 |
+| `0x40fa94` | light palette | `src/port/light.cpp` | 5118 | 0 |
+| `0x4164c0` | contact of two objects | `src/port/collision.cpp` | 7006 | 0 |
+| `0x42a910` | camera | `src/port/camera.cpp` | 5139 | 0 |
 <!-- end of counts -->
 
 ## How a function is proven

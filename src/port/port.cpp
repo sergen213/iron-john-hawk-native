@@ -19,7 +19,6 @@ struct Range { addr from, to; };
 constexpr Range kOtherThreads[] = {{0x50e8d4, 0x50e8dc}, {0x468c50, 0x468dd0}, {0x468eea, 0x468eec}, {0x468ff4, 0x4690f8}};
 constexpr size_t kSlots = 512;
 constexpr uint64_t kAlways = 2000, kThen = 64;                    // every call at first, later each 64th
-constexpr int kVariations = 5000;
 
 struct Slot {
     Function f{};
@@ -59,43 +58,66 @@ template <class F> void differences(const State& other, F f) {
 }
 void restore(const State& from) { differences(from, [&](size_t i) { ref<uint8_t>(kData + addr(i)) = from[i]; }); }
 
+// Inside the run of the original, its own parts are original too, and are compared by themselves on the way.
+enum class Phase { Outside, Native, Original };
+thread_local Phase t_phase = Phase::Outside;
+constexpr size_t kDepth = 6;
+thread_local size_t t_depth = 0;
+
 // Runs both from the present state and leaves what the original has made of it.
 void check(Slot& s, Call& c) {
-    static thread_local State before, ours;
+    struct Buffers { State before, ours; std::vector<uint8_t> output_before, output_ours; };
+    static thread_local std::array<Buffers, kDepth> buffers;
+    auto& [before, ours, output_before, output_ours] = buffers[t_depth];
     const Regs entry = c.r;
-    save(before);
+    const auto output = s.f.output ? s.f.output(c) : Function::Output{};
+    const auto keep = [&](std::vector<uint8_t>& to) { to.assign(ptr<uint8_t>(output.where), ptr<uint8_t>(output.where) + output.bytes); };
+    save(before); keep(output_before);
+    const Phase phase = std::exchange(t_phase, Phase::Native);
     s.f.run(c);
     const uint32_t result = c.r.eax;
-    save(ours);
+    save(ours); keep(output_ours);
     restore(before);
+    std::ranges::copy(output_before, ptr<uint8_t>(output.where));
     c.r = entry;
+    t_phase = Phase::Original;
+    ++t_depth;
     const uint32_t expected = c.r.eax = run_original(s, c);
+    --t_depth;
+    t_phase = phase;
     ++s.compared;
     std::string where;
     int count = 0;
     differences(ours, [&](size_t i) { if (count++ < 6) where += std::format(" {:#x}: {:02x} instead of {:02x}", kData + addr(i), ours[i], ref<uint8_t>(kData + addr(i))); });
+    for (uint32_t i = 0; i < output.bytes; ++i)
+        if (const uint8_t v = ref<uint8_t>(output.where + i); v != output_ours[i] && count++ < 6) where += std::format(" output+{:#x}: {:02x} instead of {:02x}", i, output_ours[i], v);
     const bool result_differs = (result ^ expected) & s.f.result;
     if ((count || result_differs) && s.different++ < 10)
         log::error(log::Cat::Simulation, "{} ({:#x}) differs in comparison {}: result {:#x} instead of {:#x}, {} bytes{}", s.f.name, s.f.where, s.compared.load(), result, expected, count, where);
 }
 void compare(Slot& s, Call& c) {
-    thread_local bool inside = false;                             // functions called by a compared one are part of it
-    if (inside) { s.f.run(c); return; }
-    inside = true;
     if (s.f.vary && !std::exchange(s.varied, true)) {
         State real;
         save(real);
         const Regs entry = c.r;
+        const auto output = s.f.output ? s.f.output(c) : Function::Output{};
+        const std::vector<uint8_t> written(ptr<uint8_t>(output.where), ptr<uint8_t>(output.where) + output.bytes);
         std::mt19937 random(1998);
-        for (int n = 0; n < kVariations; ++n) { s.f.vary(random, c.r); check(s, c); restore(real); c.r = entry; }
+        for (int n = 0; n < s.f.variations; ++n) {
+            s.f.vary(random, c.r);
+            check(s, c);
+            restore(real);
+            std::ranges::copy(written, ptr<uint8_t>(output.where));
+            c.r = entry;
+        }
     }
     check(s, c);
-    inside = false;
 }
 template <size_t I> void enter(Call& c) {
     Slot& s = g_slots[I];
     const uint64_t n = s.calls++;
-    if (g_mode == Mode::Compare && (n < kAlways || n % kThen == 0)) compare(s, c);
+    if (g_mode == Mode::Compare && t_phase != Phase::Native && t_depth < kDepth && (n < kAlways || n % kThen == 0)) compare(s, c);
+    else if (t_phase == Phase::Original) c.r.eax = run_original(s, c);
     else s.f.run(c);
 }
 template <size_t... I> constexpr std::array<Handler, sizeof...(I)> handlers(std::index_sequence<I...>) { return {&enter<I>...}; }
@@ -110,7 +132,7 @@ Mode mode_from_environment() {
 void install(Mode mode) {
     g_mode = mode;
     if (mode == Mode::Original) return;
-    for (const auto list : {camera(), light()}) for (const Function& f : list) {
+    for (const auto list : {camera(), collision(), light(), physics()}) for (const Function& f : list) {
         if (g_used == kSlots) { log::error(log::Cat::Simulation, "too many rewritten functions"); return; }
         Slot& s = g_slots[g_used];
         s.f = f;
