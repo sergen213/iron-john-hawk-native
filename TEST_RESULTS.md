@@ -1,6 +1,6 @@
 # Test results
 
-**Draft.** State of 2026-12-23, on CachyOS, Ryzen 7 5700X3D, GTX 1080 Ti. The source was commit `a74fc6d` with changes that were not committed yet, so everything has to be run again for a release.
+State of 2026-12-24, on CachyOS, Ryzen 7 5700X3D, GTX 1080 Ti, on a machine that was busy with other work.
 PASS, FAIL, SKIPPED, BLOCKED (cannot be run here), UNVERIFIED (not run). How to run the tests: [docs/testing.md](docs/testing.md).
 
 ## Without the game
@@ -11,7 +11,10 @@ PASS, FAIL, SKIPPED, BLOCKED (cannot be run here), UNVERIFIED (not run). How to 
 | File formats, 34 tests, GCC, and Clang with sanitizers | PASS |
 | 780,000 damaged files given to the format readers, with sanitizers | PASS |
 | Input, 23 tests, GCC, and Clang with sanitizers | PASS |
-| All tests together in one build | UNVERIFIED |
+| All 550 tests in one build with GCC, 540 of them without a graphics card, 10 with one | 549 PASS, 1 SKIPPED (needs the Turkish locale) |
+| The 540 tests without a graphics card with Clang | 539 PASS, 1 SKIPPED |
+| The tests with a graphics card with Clang | UNVERIFIED on the final code; 9 of 10 passed in an earlier run, the tenth has been corrected since |
+| 422 tests with address and undefined-behaviour sanitizers | PASS |
 
 ## With the game
 
@@ -27,7 +30,8 @@ PASS, FAIL, SKIPPED, BLOCKED (cannot be run here), UNVERIFIED (not run). How to 
 | From the intro to the end of the program with a virtual gamepad only | PASS |
 | Comparison with the original under Wine 11.23, 28 level scenarios, menu, credits, film, saving: 191 comparisons of pictures, game state and saved games | PASS, 191 of 191 ([docs/reference-baseline.md](docs/reference-baseline.md)) |
 | Saved games: 28 tests with the real menus, automatic saves, killed process, full disk, damaged slots | PASS ([docs/save-compatibility.md](docs/save-compatibility.md)) |
-| AppImage in a clean Ubuntu 24.04 | UNVERIFIED for the present state |
+| AppImages in a clean Ubuntu 24.04: start, import, check, play, start again (`packaging/smoke-test.sh`) | PASS, without a graphics card |
+| 30 minutes of game time with 180 level starts: memory, files and threads stay level | PASS, before the last corrections |
 | All levels played to the end, final scene, credits | UNVERIFIED |
 | Sound compared by ear | UNVERIFIED |
 
@@ -38,7 +42,7 @@ last row and the rectangles of shadows and added images ([docs/rendering-analysi
 
 | Test | Result |
 |---|---|
-| NVIDIA with Vulkan and OpenGL | PASS |
+| NVIDIA with Vulkan and OpenGL | PASS. The driver reset several times on 2026-12-24 while programs of several projects used the card; the cause is not known |
 | AMD, Intel | BLOCKED |
 | Steam Deck | BLOCKED |
 | Controllers | BLOCKED; only a virtual one |
