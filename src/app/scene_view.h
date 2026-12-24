@@ -12,7 +12,7 @@
 #include "scene/scene.h"
 
 namespace ijh::app {
-struct SceneFrame { LayerId layer = 0; int view_w = 0, view_h = 0; int offset_x = 0; bool moving = false; }; // offset_x: view inside the game's picture
+struct SceneFrame { LayerId layer = 0; int view_w = 0, view_h = 0; bool moving = false; };
 
 class SceneView {
 public:

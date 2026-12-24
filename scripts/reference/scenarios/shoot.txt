@@ -1,0 +1,16 @@
+about Fires until the pistol is empty, with the ammunition display
+level LEVELS\1BEACH\BEACH\LEVEL.TXT
+begin
+idle 20
+tap LCtrl 2
+idle 2
+shot shot1
+idle 15
+tap LCtrl 2
+idle 15
+shot shot2
+hold LCtrl 80
+shot shot3
+idle 20
+shot end
+idle 5

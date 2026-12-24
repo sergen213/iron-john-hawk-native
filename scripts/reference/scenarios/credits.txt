@@ -1,0 +1,20 @@
+about The credits, which move one line per picture
+idle 3
+tap Escape 1
+idle 20
+tap Down 2
+idle 5
+tap Down 2
+idle 5
+tap Down 2
+idle 5
+tap Return 2
+idle 100
+shot credits100
+idle 200
+shot credits300
+idle 20
+tap Escape 2
+idle 20
+shot menu
+idle 10

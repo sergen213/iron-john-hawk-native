@@ -1,0 +1,32 @@
+about Walks, turns, rolls, runs and jumps
+level LEVELS\1BEACH\BEACH\LEVEL.TXT
+begin
+idle 5
+hold Up 24
+shot forward
+hold Right 10
+shot turned-right
+hold Up 16
+shot forward2
+hold Down 12
+shot backward
+hold Left 14
+shot turned-left
+down LShift
+hold Up 16
+shot run
+up LShift
+tap End 3
+idle 6
+shot roll-left
+idle 12
+tap PageDown 3
+idle 6
+shot roll-right
+idle 12
+tap PageUp 3
+idle 3
+shot jump
+idle 15
+shot end
+idle 5

@@ -1,0 +1,19 @@
+about Start of a level: stands, walks, turns, fires, jumps. "level-302" fills in the folder from recording.py
+level $LEVEL
+begin
+idle 12
+shot start
+hold Up 14
+hold Right 8
+hold Up 14
+shot walked
+tap LCtrl 2
+idle 10
+shot fired
+tap PageUp 3
+hold Down 20
+shot back
+idle 40
+shot end
+ends
+idle 5

@@ -10,26 +10,38 @@ DirectDraw 2 through COM, DirectInput 5, Miles 3.6 (`mss32`) and Smacker (`smack
 canvas, presentation and input run on the main thread through SDL3 (`src/app`, `src/renderer`). The game's only clock is a 72 Hz
 Miles timer (`src/win32/miles.cpp`), so the picture rate does not change its speed.
 
-The program draws RGB565 pictures by locking surfaces. Its content is data: GOB archives with TGA tiles, GAV sprites, text level
-files and text scripts that contain the game logic.
+The program draws RGB565 pictures by locking surfaces, one per game step, 14.4 a second. Its content is data: GOB archives with
+TGA tiles, GAV sprites, compiled levels and compiled scripts that contain the game logic.
+
+Two pictures: the original look shows the program's own pixels. The enhanced look is composed on the GPU from the draw calls of the
+program (`src/scene` records them, `src/app/scene_view.cpp` draws them) with enlarged images from `src/enhance`, positions between two
+steps, soft shadows and lights. Nothing of that may reach the simulation: scripts, sounds and saves always see the program's own
+640 pixel wide camera (`src/game/view.cpp`).
 
 | Path | Purpose |
 |---|---|
 | `src/core` | Log, XDG folders, case-insensitive lookup, settings (`config.h` is the only place for options) |
 | `src/runtime` | Guest memory, PE loader, calls between 32 and 64 bit, threads, hooks (`guest.h`) |
 | `src/win32` | Native versions of the imported functions; `host.h` is the border to the application |
-| `src/game` | What is special to this program: settings file, hooks, timing (`game.h`) |
+| `src/game` | What is special to this program: settings file, hooks, timing, wide view, automatic saves (`game.h`) |
+| `src/scene` | Records what the program draws in a picture; `--check-scene` compares a replay with its own pixels |
+| `src/enhance` | Enlarges images, keeps them on disk, prepares a whole installation |
+| `src/input` | Actions, key and controller mapping |
 | `src/renderer` | `canvas.h` with Vulkan and OpenGL behind it |
 | `src/audio`, `src/video` | SDL3 mixer; Smacker decoder on FFmpeg |
 | `src/formats` | Readers of the game's file formats |
 | `src/installer` | Import, manifest, validation, repair |
-| `src/launcher` | Qt 6 launcher and import wizard |
+| `src/launcher` | Qt 6 launcher and import wizard; `look.cmake` is the style shared with the inspector |
+| `src/inspector`, `tools/ijh-resources` | Viewer and command-line tool for the game's resources |
 | `src/app` | Program `ijh-native`: presentation, input, test scripts, diagnostics. `layout.h` is the only mapping between window and game picture |
 | `tests/<module>` | GoogleTest, synthetic data only |
 | `.local/`, `.references/` | **Ignored.** Media, extracted files, captures, decompiler output; read-only clones |
 
-The tree was seeded from the sibling project hooligans-native (GPL-3.0, same owner). Files that nobody has adapted yet can still
-hold facts about that game.
+Useful checks on the real program, all without a window: `--level 302 --check-scene --script FILE` (commands in `src/app/script.h`), and
+`--replay FILE --state-log FILE` with a recording from `scripts/reference/recording.py`: two runs with different presentation settings
+must write the same state log.
+
+The tree was seeded from the sibling project hooligans-native (GPL-3.0, same owner).
 
 ## Hard rules
 - Never track game executables, archives, art, sound, texts, decompiler output, or anything derived from them. Describe formats and

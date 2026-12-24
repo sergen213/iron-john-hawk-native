@@ -1,0 +1,42 @@
+about The inventory, saving under a name, then loading that game again
+level LEVELS\1BEACH\BEACH\LEVEL.TXT
+begin
+idle 5
+hold Up 20
+idle 5
+tap Escape 2
+idle 40
+shot inventory
+idle 20
+tap S 3
+idle 40
+shot save-dialog
+idle 20
+tap Return 3
+idle 20
+tap T 2
+idle 5
+tap E 2
+idle 5
+tap S 2
+idle 5
+tap T 2
+idle 20
+shot save-name
+idle 20
+tap Return 3
+idle 20
+shot saved
+hold Down 10
+shot went-back
+tap Escape 2
+idle 40
+tap L 3
+idle 40
+shot load-dialog
+idle 20
+tap Return 3
+idle 20
+shot loaded
+idle 20
+keep SAVE/00000

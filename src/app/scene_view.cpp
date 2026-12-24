@@ -190,9 +190,7 @@ SceneFrame SceneView::draw(Canvas& c, int64_t now, double scale) {
     if (const int64_t step = b.time - a.time; interpolate && &a != &b && step > 0 && step < kLongestStep) t = std::clamp(double(now - b.time - kReady) / double(step), 0.0, 1.0);
     out.moving = interpolate && (t < 1 || n + 1 < history_.size());
 
-    // A map narrower than the view is shown whole, in the middle of the window.
-    out.view_w = std::min(b.width, b.map_w); out.view_h = std::min(b.height, b.map_h);
-    out.offset_x = 0;
+    out.view_w = b.width; out.view_h = b.height;
     const int k = std::clamp(int(std::ceil(scale - 0.01)), 1, 8);
     if (layer_ && (layer_w_ != out.view_w || layer_h_ != out.view_h || layer_scale_ != k)) { c.destroy_layer(layer_); layer_ = 0; }
     if (!layer_) { layer_ = c.create_layer(out.view_w, out.view_h, k); layer_w_ = out.view_w; layer_h_ = out.view_h; layer_scale_ = k; }
@@ -215,6 +213,7 @@ SceneFrame SceneView::draw(Canvas& c, int64_t now, double scale) {
         out.moving |= std::abs(eased_.x - camera.x) > 0.05 || std::abs(eased_.y - camera.y) > 0.05;
         camera = {snap(eased_.x), snap(eased_.y)};
     }
+    if (b.map_w < b.width) camera.x = -(b.width - b.map_w) / 2;           // a map narrower than the view stands in the middle
     const Point view{b.camera_x - camera.x, b.camera_y - camera.y};       // from b's screen coordinates to the ones shown
 
     draws_.clear();

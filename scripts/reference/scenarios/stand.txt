@@ -1,0 +1,14 @@
+about The first level without any input
+level LEVELS\1BEACH\BEACH\LEVEL.TXT
+begin
+idle 1
+shot step0
+idle 9
+shot step9
+idle 20
+shot step29
+idle 70
+shot step99
+idle 200
+shot step299
+idle 60

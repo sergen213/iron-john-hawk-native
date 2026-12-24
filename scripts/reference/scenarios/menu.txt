@@ -1,0 +1,30 @@
+about Skips the intro film, then the main menu, its marked entries and the options page
+idle 3
+tap Escape 1
+idle 30
+shot menu
+idle 20
+tap Down 2
+idle 20
+shot menu-load
+idle 20
+tap Down 2
+idle 20
+shot menu-options
+idle 20
+tap Return 2
+idle 30
+shot options
+idle 20
+tap Down 2
+idle 20
+shot options-music
+idle 20
+tap Left 2
+idle 20
+shot options-quieter
+idle 20
+tap Escape 2
+idle 30
+shot menu-again
+idle 20

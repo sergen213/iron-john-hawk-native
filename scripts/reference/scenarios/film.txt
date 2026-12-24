@@ -1,0 +1,12 @@
+about The intro film; every poll is one film picture
+idle 1
+shot film1
+idle 30
+shot film31
+idle 60
+shot film91
+idle 100
+shot film191
+idle 200
+shot film391
+idle 10

@@ -1,0 +1,24 @@
+about Walks among the crabs, is hurt and dies; the program ends with the level
+level LEVELS\1BEACH\BEACH\LEVEL.TXT
+begin
+idle 20
+hold Up 40
+shot forward
+idle 10
+hold Right 12
+hold Up 40
+shot first-crab
+idle 5
+hold Down 30
+shot second-crab
+idle 5
+hold Left 24
+shot hurt
+idle 10
+shot badly-hurt
+idle 10
+shot dying
+idle 5
+shot dead
+ends
+idle 200

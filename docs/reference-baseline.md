@@ -23,8 +23,8 @@ its sound ends in a null sink. The program file is never changed.
 ## Method
 
 **Same input.** The program has a recorder: `-W FILE` writes the input, `-R FILE` replays it. It counts keyboard polls, and a level polls exactly
-once per step (inventory and dialogs: once per picture), so a recording puts each key on an exact step. `scripts/reference/recording.py` makes such recordings from the text files in
-`scripts/reference/scenarios/`.
+once per step (inventory and dialogs: once per picture), so a recording puts each key on an exact step. `scripts/reference/recording.py` makes such
+recordings from the text files in `scripts/reference/scenarios/`.
 
 **Same moment.** `scripts/reference/ijhref.py` sets a hardware breakpoint on the poll (`0x40add4`) in either program. The game stops there after each
 step. The driver then reads the state, and takes a picture where the scenario asks for one.

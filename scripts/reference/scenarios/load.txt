@@ -1,0 +1,23 @@
+about The page of the saved games, then the last saved game of the disc
+idle 3
+tap Escape 1
+idle 20
+tap Down 2
+idle 10
+tap Return 2
+idle 30
+shot load-page
+idle 20
+tap Up 2
+idle 20
+shot load-last
+idle 20
+tap Return 2
+play
+idle 10
+shot loaded
+hold Up 15
+shot loaded-forward
+idle 30
+shot loaded-end
+idle 5

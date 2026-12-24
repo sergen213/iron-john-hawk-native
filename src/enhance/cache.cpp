@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <format>
 #include <sys/stat.h>
+#include <type_traits>
 #include <unistd.h>
 #include <utility>
 
@@ -25,11 +26,11 @@ struct Header {
     uint64_t key = 0;
     uint8_t kind = 0, algorithm = 0, factor = 0, soft_edges = 0;
     int32_t w = 0, h = 0;
-    uint32_t planes = 0, unused = 0;
+    uint32_t planes = 0, unused[2] = {};
     uint64_t length = 0;     // of what follows
     uint64_t checksum = 0;   // of everything, with this field 0
 };
-static_assert(sizeof(Header) == 56);
+static_assert(sizeof(Header) == 56 && std::has_unique_object_representations_v<Header>); // no padding: the checksum covers it
 
 class File {
 public:

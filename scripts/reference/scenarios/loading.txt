@@ -1,0 +1,5 @@
+about The loading screen of the first level, which waits for Space
+level LEVELS\1BEACH\BEACH\LEVEL.TXT
+idle 1
+shot loading
+endless
