@@ -39,8 +39,8 @@ def required(inventory):
     return result
 
 
-def pinned(name, version):
-    entry = PINNED.get(name)
+def pinned(name, version, origin):
+    entry = None if origin.startswith(("arch ", "fedora ")) else PINNED.get(name)
     if entry and entry["version"] != version:
         raise SystemExit(f"sources.json has {name} {entry['version']}, the image has {version}")
     return entry and entry["files"]
@@ -53,7 +53,7 @@ def document(inventory):
     for name, (version, licence, origin) in required(inventory).items():
         lines.append(f"## {name} {version}\n\nLicence: {licence}\n")
         kind, _, rest = origin.partition(" ")
-        if files := pinned(name, version):
+        if files := pinned(name, version, origin):
             lines += [f"- <{f['url']}>  \n  SHA-256 `{f['sha256']}`" for f in files]
         elif kind == "ubuntu":
             package, source_version = rest.split()
@@ -64,7 +64,7 @@ def document(inventory):
     lines += ["## Offer", "",
               "Every published image is accompanied by `<image name>-sources.tar`, which contains all files listed above,",
               "in the same place and free of charge. If you received the image without it, take it from the release page of",
-              "<https://github.com/sergen213/ijh-native>. If it is no longer there, ask in the issue tracker of that",
+              "<https://github.com/sergen213/iron-john-hawk-native>. If it is no longer there, ask in the issue tracker of that",
               "project: for at least three years after the release of this image the source code will be provided to anyone",
               "who asks, for no more than the cost of the transfer. The source code of ijh-native itself is the tag of the",
               "release in the same repository.", "",
@@ -120,7 +120,7 @@ def collect(target, output):
     partial = output.with_name(output.name + ".part")
     with tarfile.open(partial, "w") as tar:
         for name, (version, licence, origin) in required(inventory).items():
-            files = pinned(name, version)
+            files = pinned(name, version, origin)
             if not files:
                 kind, _, rest = origin.partition(" ")
                 if kind != "ubuntu":

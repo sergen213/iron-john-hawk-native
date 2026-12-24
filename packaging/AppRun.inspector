@@ -1,0 +1,3 @@
+#!/bin/sh
+# AppImage entry point of the inspector: passes all arguments on.
+exec "$(dirname "$(readlink -f "$0")")/usr/bin/ijh-inspector" "$@"

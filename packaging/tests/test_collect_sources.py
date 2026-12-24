@@ -48,6 +48,10 @@ class CollectSources(unittest.TestCase):
     def test_damaged_file(self):
         self.assertEqual(len(self.archive({"libglib": "2.80-6", "appimage-runtime": "20251108"}, damaged=True)), 2)
 
+    def test_local_build_with_another_version_of_a_pinned_component(self):
+        inventory = {"ffmpeg": {"version": "2:9.1-4", "licence": "GPL-3.0-only", "source": "arch ffmpeg 2:9.1-4"}}
+        self.assertIn("not meant for distribution", collect_sources.document(inventory))
+
     def test_document_links_the_exact_source_package(self):
         self.assertIn("https://launchpad.net/ubuntu/+source/glib2.0/2.80-6>", collect_sources.document(INVENTORY))
 

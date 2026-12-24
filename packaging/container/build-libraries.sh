@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the two libraries that the distribution compiles with far more than we use:
-#   FFmpeg      LGPL parts only: AVI files with Indeo 5, uncompressed video or 16-bit PCM. Three small libraries, no others.
+#   FFmpeg      LGPL parts only: Smacker films and WAV files with 16-bit PCM. Three small libraries, no others.
 #   libarchive  ZIP, 7z, RAR and ISO 9660 with zlib, bzip2, xz and zstd; no libxml2 (and so no ICU), ACLs or encryption.
 #
 # Usage: build-libraries.sh PREFIX LICENCE_DIR [DOWNLOAD_DIR]
@@ -35,13 +35,14 @@ unpack https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz \
     8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac ffmpeg
 ffmpeg_options=(--disable-everything --disable-autodetect --disable-programs --disable-doc --disable-network
     --disable-avdevice --disable-avfilter --disable-swscale --disable-swresample --disable-x86asm --disable-debug
-    --enable-shared --disable-static --enable-pic --enable-demuxer=avi --enable-protocol=file
-    '--enable-decoder=indeo5,pcm_s16le,rawvideo')
+    --enable-shared --disable-static --enable-pic '--enable-demuxer=smacker,wav' --enable-protocol=file
+    '--enable-decoder=smacker,smackaud,pcm_s16le') # configure calls the decoder "smackvid" smacker
 (
     cd ffmpeg
     ./configure --prefix="$prefix" --cc="${CC:-cc}" "${ffmpeg_options[@]}" >configure.log 2>&1 ||
         { tail -20 configure.log ffbuild/config.log >&2; exit 1; }
     grep -q '^License: LGPL version 2.1 or later' configure.log
+    if grep 'did not match anything' configure.log >&2; then exit 1; fi # a wrong name is only a warning there
     make -j"$(nproc)" >make.log 2>&1 || { tail -30 make.log >&2; exit 1; }
     make install >/dev/null
 )

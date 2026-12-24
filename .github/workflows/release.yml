@@ -48,19 +48,24 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: ijh-native
+          name: iron-john-hawk-native
           path: dist
       - name: Check the files again
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           chmod +x dist/*.AppImage
-          (cd dist && sha256sum --check ./*.sha256)
-          [ "$(find dist -name '*.AppImage' | wc -l)" = 1 ]
-          image=$(echo dist/*.AppImage)
+          (cd dist && sha256sum --check --strict SHA256SUMS)
           python3 packaging/check_repository.py
-          python3 packaging/content_gate.py "$image"
-          python3 packaging/collect_sources.py --check "$image" "${image%.AppImage}-sources.tar"
+          version=${TAG#v}
+          for program in iron-john-hawk-native ijh-inspector; do
+            image=dist/$program-linux-x86_64-$version.AppImage
+            grep -qF "$(basename "$image")" dist/SHA256SUMS || { echo "$image is missing or not listed"; exit 1; }
+            python3 packaging/content_gate.py "$image"
+            python3 packaging/collect_sources.py --check "$image" "${image%.AppImage}-sources.tar"
+          done
       - name: Create a draft release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
-        run: gh release create "$TAG" dist/*.AppImage dist/*-sources.tar dist/*.sha256 --verify-tag --draft --title "$TAG" --notes-file "docs/release-notes/$TAG.md"
+        run: gh release create "$TAG" dist/*.AppImage dist/*-sources.tar dist/SHA256SUMS --verify-tag --draft --title "$TAG" --notes-file "docs/release-notes/$TAG.md"

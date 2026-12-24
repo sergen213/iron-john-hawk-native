@@ -51,7 +51,6 @@ Qt 6 SVG: qt6-svg
 Qt 6 translations: qt6-tools
 OpenSSL: openssl
 zlib: zlib|zlib-ng-compat
-PNG: libpng
 JSON: nlohmann-json
 Vulkan headers: vulkan-headers
 Vulkan memory allocator: vulkan-memory-allocator
@@ -83,7 +82,6 @@ Qt 6 translations: qt6-tools-dev
 Qt 6 on Wayland: qt6-wayland
 OpenSSL: libssl-dev
 zlib: zlib1g-dev
-PNG: libpng-dev
 JSON: nlohmann-json3-dev
 Vulkan headers: libvulkan-dev
 Vulkan memory allocator: libvulkan-memory-allocator-dev
@@ -119,7 +117,6 @@ Qt 6 translations: qt6-qttools-devel
 Qt 6 on Wayland: qt6-qtwayland
 OpenSSL: openssl-devel
 zlib: zlib-ng-compat-devel|zlib-devel
-PNG: libpng-devel
 JSON: json-devel
 Vulkan headers: vulkan-headers
 Vulkan memory allocator: VulkanMemoryAllocator-devel

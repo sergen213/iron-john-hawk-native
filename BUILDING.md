@@ -8,11 +8,11 @@ build/linux-release/src/launcher/ijh-launcher
 
 No game files are needed. Presets, options, distribution notes and what was tested: [docs/building.md](docs/building.md).
 
-An AppImage that runs on glibc 2.38 and newer (needs podman, docker or bubblewrap):
+AppImages that run on glibc 2.38 and newer (needs podman, docker or bubblewrap):
 
 ```sh
 packaging/build-in-container.sh
-packaging/smoke-test.sh dist/ijh-native-*-x86_64.AppImage
+packaging/smoke-test.sh dist/iron-john-hawk-native-linux-x86_64-*.AppImage
 ```
 
 Contents, checks, licences and source code: [docs/packaging.md](docs/packaging.md).

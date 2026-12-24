@@ -2,13 +2,14 @@
 """Refuses a package that contains anything except this project's own files and reviewed runtime libraries.
 
     content_gate.py [--originals DIR]... APPDIR|IMAGE.AppImage
-    content_gate.py --write-hashes PATH...      refresh original-files.sha256 from media, extracted discs and archives
+    content_gate.py --write-hashes PATH...      refresh original-files.sha256 from media, extracted discs and archives;
+                                                the members of GOB archives are included
 
 The licence texts and the source list for the bundled libraries must be complete.
 
 A file must pass every rule: its path is on the allow list, its content matches its type (ELF, text, icon), it is not
 an original game file (SHA-256), its extension is not a game or media format, and it is below the size limits. No
-program or library may contain a 32-bit Windows program, a film, CD sound, a disc image or a game archive.
+program or library may contain a 32-bit Windows program, a film, sound, a disc image, a game archive or a game sprite.
 original-files.sha256 holds only hashes, so CI can check without owning the game. With --originals (media or an
 extracted game) our own files are also searched for pieces of those files.
 """
@@ -25,27 +26,29 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 HASHES = HERE / "original-files.sha256"
-APP_ID = "io.github.sergen213.IronJohnHawkNative"
+APP_IDS = r"io\.github\.sergen213\.IronJohnHawk(Native|Inspector)"
+PROGRAMS = "ijh-(native|inspector)"  # the two images; also the names of their desktop files and icons
 MAX_FILE = 48 << 20
 MAX_TOTAL = 320 << 20
 
 # path pattern -> kind of content
 ALLOWED = [(re.compile(p), kind) for p, kind in [
     (r"AppRun", "script"),
-    (r"usr/bin/(ijh-native|ijh-launcher)", "elf"),
+    (r"usr/bin/ijh-(native|launcher|inspector)", "elf"),
     (r"usr/bin/qt\.conf", "text"),
     (r"usr/lib/[A-Za-z0-9_+.-]+\.so(\.[0-9]+)*", "elf"),
     (r"usr/lib/qt6/plugins/[a-z-]+/[A-Za-z0-9_-]+\.so", "elf"),
-    (r"(usr/share/applications/)?ijh-native\.desktop", "text"),
-    (rf"usr/share/metainfo/{re.escape(APP_ID)}\.(metainfo|appdata)\.xml", "text"),
-    (r"(\.DirIcon|ijh-native\.(svg|png)|usr/share/icons/hicolor/[a-z0-9]+/apps/ijh-native\.(svg|png))", "icon"),
+    (rf"(usr/share/applications/)?{PROGRAMS}\.desktop", "text"),
+    (rf"usr/share/metainfo/{APP_IDS}\.(metainfo|appdata)\.xml", "text"),
+    (rf"(\.DirIcon|{PROGRAMS}\.(svg|png)|usr/share/icons/hicolor/[a-z0-9]+/apps/{PROGRAMS}\.(svg|png))", "icon"),
     (r"usr/share/licenses/[A-Za-z0-9_+./-]+", "text"),
     (r"usr/share/doc/ijh-native/[A-Za-z0-9_-]+\.(md|txt|json)", "text"),
 ]]
 GAME_EXTENSIONS = frozenset(
-    ".x13 .m13 .pal .shl .256 .016 .exe .ex_ .dll .sys .bat .inf .inx .hdr .cab .msi .iso .bin .cue .img .sub .ccd .mdf .mds .nrg"
-    " .chd .zip .7z .rar .dat .avi .mpg .mp4 .wav .cda .flac .ogg .mp3 .mid .tga .pcx .bmp .ico .jpg .jpeg .gif .webp .ttf .otf .reg"
-    " .dmp .sav".split())
+    ".gob .gav .smk .yaf .fnt .lvl .sav .arm .siz .rle .scr .csp .acv .mdi .dig .drv .vxd .opl .ad .mpd .tag"
+    " .exe .ex_ .dll .sys .bat .inf .inx .hdr .cab .isu .msi .hlp .nfo .iso .bin .cue .img .sub .ccd .mdf .mds .nrg .chd"
+    " .zip .7z .rar .dat .avi .mpg .mp4 .wav .cda .flac .ogg .mp3 .mid .tga .pcx .bmp .ico .jpg .jpeg .gif .webp .ttf .otf .reg"
+    " .dmp".split())
 
 
 def sha256(path):
@@ -66,7 +69,7 @@ def content_error(path, kind):
     elif kind == "icon":
         if len(data) > 512 << 10:
             return "icon larger than 512 KiB"
-        if data[:8] != b"\x89PNG\r\n\x1a\n" and data != (HERE / "icon/ijh-native.svg").read_bytes():
+        if data[:8] != b"\x89PNG\r\n\x1a\n" and data not in (p.read_bytes() for p in (HERE / "icon").glob("*.svg")):
             return "not the project icon"
     else:
         if len(data) > 2 << 20 or b"\0" in data:
@@ -90,20 +93,50 @@ def is_riff(data, at):
 
 
 def is_game_archive(data, at):
-    """X13: the magic, then position and size of a directory of 64-byte entries: name, position and size of a member."""
-    directory, size = number(data, at + 4), number(data, at + 8)
-    entry = data[at + directory:at + directory + 64]
-    return size > 0 and size % 64 == 0 and len(entry) == 64 and entry[55] == 0 and 12 <= number(entry, 56) < directory
+    """GOB: position of the directory at 16; it starts with its own size and the number of its 288-byte entries."""
+    directory = at + number(data, at + 16, 8)
+    return directory >= at + 24 and 16 + 288 * number(data, directory + 8, 8) == number(data, directory, 8)
+
+
+def members(path):
+    """The files inside a GOB archive, which stores them unchanged. Tiny ones could equal something harmless."""
+    data = path.read_bytes()
+    if data[:4] != b"AGOB" or not is_game_archive(data, 0):
+        return
+    directory = number(data, 16, 8)
+    for entry in range(directory + 16, directory + number(data, directory, 8), 288):
+        start, size = number(data, entry + 4, 8), number(data, entry + 12, 8)
+        if size >= 64:
+            yield data[start:start + size]
+
+
+def original_hashes(path):
+    inside = (hashlib.sha256(m).hexdigest() for m in members(path)) if path.suffix.lower() == ".gob" else ()
+    return [sha256(path), *inside]
+
+
+def is_raw_sector(data, at):
+    """The sync pattern, the time of the sector and its mode; then the next sector, with another time."""
+    after = at + 2352
+    return data[after:after + 12] == data[at:at + 12] and data[at + 15] in (1, 2) and data[after + 12:after + 15] != data[at + 12:at + 15]
+
+
+def is_smacker(data, at):
+    width, height, frames = (number(data, at + n) for n in (4, 8, 12))
+    return 0 < width <= 2048 and 0 < height <= 2048 and 0 < frames <= 1 << 16
 
 
 # magic -> (what it is, function that tells a real one from the same letters by chance)
 EMBEDDED = {
     b"MZ": ("a 32-bit Windows program", is_windows_program),
     b"RIFF": ("a film or a sound", is_riff),
-    b"PACK": ("a game archive", is_game_archive),
+    b"SMK2": ("a Smacker film", is_smacker),
+    b"SMK4": ("a Smacker film", is_smacker),
+    b"AGOB": ("a game archive", is_game_archive),
+    b"GAVF": ("a game sprite", lambda data, at: data[at + 16:at + 20] == b"FRAM"),
     b"ISc(": ("an InstallShield cabinet", lambda data, at: number(data, at + 12) == 512),
     b"\1CD001\1": ("a disc image", lambda data, at: b"\xffCD001\1" in data[at:at + 65536]),
-    b"\0" + b"\xff" * 10 + b"\0": ("raw disc sectors", lambda data, at: data[at + 2352:at + 2364] == data[at:at + 12]),
+    b"\0" + b"\xff" * 10 + b"\0": ("raw disc sectors", is_raw_sector),
 }
 
 
@@ -209,7 +242,7 @@ def main():
     args = parser.parse_args()
     if args.write_hashes:
         with ThreadPoolExecutor() as pool:
-            found = sorted(set(pool.map(sha256, originals_in(*args.write_hashes))))
+            found = sorted({h for hashes in pool.map(original_hashes, originals_in(*args.write_hashes)) for h in hashes})
         HASHES.write_text("\n".join(found) + "\n")
         print(f"{HASHES}: {len(found)} hashes")
         return 0

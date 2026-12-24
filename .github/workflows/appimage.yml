@@ -1,4 +1,4 @@
-# Test AppImage for every push to main and on request, uploaded as a workflow artifact. Nothing is published:
+# Test AppImages for every push to main and on request, uploaded as a workflow artifact. Nothing is published:
 # release.yml does that, by hand and behind an approval.
 name: AppImage
 
@@ -19,18 +19,22 @@ jobs:
         with:
           fetch-depth: 0 # the version in the file name comes from git describe
       - run: packaging/build-in-container.sh --engine docker
-      - run: packaging/smoke-test.sh --engine docker dist/ijh-native-*-x86_64.AppImage
+      - name: Start each image in a clean Ubuntu
+        run: |
+          for image in dist/*.AppImage; do
+            packaging/smoke-test.sh --engine docker --out "build/smoke-test/$(basename "$image")" "$image"
+          done
       - name: Pack the sources of the bundled LGPL components
         run: |
           for image in dist/*.AppImage; do
             python3 packaging/collect_sources.py "$image" "${image%.AppImage}-sources.tar"
-            (cd dist && sha256sum "$(basename "${image%.AppImage}-sources.tar")" >"$(basename "${image%.AppImage}-sources.tar").sha256")
           done
+          cd dist && sha256sum ./*.AppImage ./*-sources.tar >SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
-          name: ijh-native
+          name: iron-john-hawk-native
           path: |
             dist/*.AppImage
             dist/*-sources.tar
-            dist/*.sha256
+            dist/SHA256SUMS
           if-no-files-found: error

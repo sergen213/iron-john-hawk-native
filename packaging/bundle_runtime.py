@@ -114,7 +114,7 @@ def common_licences(notices):
 def main():
     appdir = Path(sys.argv[1]).resolve(strict=True)
     patchelf = os.environ.get("PATCHELF", "patchelf")
-    binaries = [appdir / "usr/bin" / name for name in ("ijh-native", "ijh-launcher")]
+    binaries = sorted((appdir / "usr/bin").iterdir())
     library_dir, plugin_dir = appdir / "usr/lib", appdir / "usr/lib/qt6/plugins"
     library_dir.mkdir(parents=True, exist_ok=True)
 
@@ -166,7 +166,9 @@ def main():
             if text.is_file():
                 shutil.copyfile(text, folder / re.sub(r"[^A-Za-z0-9_+.-]", "_", text.name))
         if not any(folder.iterdir()):
-            raise SystemExit(f"no licence text for {package} ({licence})")
+            if not origin.startswith(("arch ", "fedora ")):  # images from those are for local use; see collect_sources.py
+                raise SystemExit(f"no licence text for {package} ({licence})")
+            (folder / "LICENCE.txt").write_text(f"{package} {version}: {licence}. The package installs no licence text.\n")
         inventory[package] = {"version": version, "licence": licence, "source": origin,
                               "files": sorted(t.relative_to(appdir).as_posix() for t in targets)}
     common_licences(notices)

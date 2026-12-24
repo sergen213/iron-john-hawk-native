@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.sergen213.IronJohnHawkInspector</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>Iron John Hawk Inspector</name>
+  <summary>Look into the files of your own copy of Iron John Hawk</summary>
+  <description>
+    <p>
+      A development tool of iron-john-hawk-native. It shows the contents of the archives, sprites, levels and films of the
+      1998 game Iron John Hawk: The Shards of Power.
+    </p>
+    <p>
+      No game files are included. You need your own copy of the game.
+    </p>
+  </description>
+  <url type="homepage">https://github.com/sergen213/iron-john-hawk-native</url>
+  <url type="bugtracker">https://github.com/sergen213/iron-john-hawk-native/issues</url>
+  <developer id="io.github.sergen213">
+    <name>iron-john-hawk-native contributors</name>
+  </developer>
+  <launchable type="desktop-id">ijh-inspector.desktop</launchable>
+  <icon type="stock">ijh-inspector</icon>
+  <provides>
+    <binary>ijh-inspector</binary>
+  </provides>
+  <categories>
+    <category>Development</category>
+    <category>Qt</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+</component>

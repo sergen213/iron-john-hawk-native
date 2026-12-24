@@ -15,7 +15,15 @@ ELF = b"\x7fELF\x02\x01\x01" + bytes(11) + b"\x3e\x00" + bytes(200)
 ORIGINAL = random.Random(1).randbytes(9000)
 PE32 = b"MZ" + bytes(58) + (128).to_bytes(4, "little") + bytes(64) + b"PE\0\0\x4c\x01" + bytes(64)
 
-ARCHIVE = b"PACK" + (20).to_bytes(4, "little") + (64).to_bytes(4, "little") + bytes(8) + b"a.bmp".ljust(56, b"\0") + b"\x0c\0\0\0\x08\0\0\0"
+MEMBER = random.Random(2).randbytes(100)
+
+
+def number(value, size=8):
+    return value.to_bytes(size, "little")
+
+
+ARCHIVE = (b"AGOB" + number(1) + bytes(4) + number(24 + len(MEMBER)) + MEMBER + number(16 + 288) + number(1)
+           + bytes(4) + number(24) + number(len(MEMBER)) * 2 + b"A.TGA".ljust(260, b"\0"))
 
 
 class ContentGate(unittest.TestCase):
@@ -24,7 +32,7 @@ class ContentGate(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         self.app, self.game = Path(scratch.name) / "app", Path(scratch.name) / "game"
         self.game.mkdir()
-        (self.game / "level1.x13").write_bytes(ORIGINAL)
+        (self.game / "level1.gob").write_bytes(ORIGINAL)
         self.put("AppRun", b"#!/bin/sh\n")
         self.put("usr/bin/ijh-native", ELF)
         self.put("usr/lib/libSDL3.so.0", ELF + b"sdl")
@@ -61,8 +69,8 @@ class ContentGate(unittest.TestCase):
         self.assertTrue(any("original" in p for p in content_gate.check(self.app, hashes={digest})))
 
     def test_modified_original_by_extension(self):
-        self.put("usr/lib/level1.x13", ORIGINAL + b"x")
-        self.refused("extension .x13")
+        self.put("usr/lib/level1.gob", ORIGINAL + b"x")
+        self.refused("extension .gob")
 
     def test_unknown_file(self):
         self.put("usr/share/extra", b"text")
@@ -74,7 +82,7 @@ class ContentGate(unittest.TestCase):
 
     def test_game_data_inside_our_program(self):
         self.put("usr/bin/ijh-native", ELF + ORIGINAL)
-        self.refused("data from the original file level1.x13")
+        self.refused("data from the original file level1.gob")
 
     def test_windows_program_inside_our_program(self):
         self.put("usr/bin/ijh-native", ELF + PE32)
@@ -85,17 +93,23 @@ class ContentGate(unittest.TestCase):
         for what, data in {
             "a film or a sound": b"RIFF" + size + b"AVI LIST",
             "a film or a sound ": b"RIFF" + size + b"WAVEfmt ",
+            "a Smacker film": b"SMK2" + number(320, 4) + number(200, 4) + number(12, 4),
             "a game archive": ARCHIVE,
+            "a game sprite": b"GAVF" + bytes(12) + b"FRAM",
             "an InstallShield cabinet": b"ISc(" + bytes(8) + (512).to_bytes(4, "little"),
             "a disc image": b"\1CD001\1" + bytes(2040) + b"\xffCD001\1",
-            "raw disc sectors": (b"\0" + b"\xff" * 10 + b"\0" + bytes(2340)) * 2,
+            "raw disc sectors": b"".join(b"\0" + b"\xff" * 10 + b"\0\0\2" + bytes([frame, 1]) + bytes(2336) for frame in range(2)),
         }.items():
             with self.subTest(what):
                 self.put("usr/lib/libSDL3.so.0", ELF + data + bytes(3000))
                 self.refused("libSDL3.so.0: contains " + what.strip())
 
     def test_names_of_formats_alone_are_allowed(self):
-        self.put("usr/bin/ijh-native", ELF + b"MZ RIFF PACK ISc( AVI LIST WAVEfmt \1CD001\1" + bytes(100))
+        self.put("usr/bin/ijh-native", ELF + b"MZ RIFF AGOB GAVF SMK2 SMK4 ISc( AVI LIST WAVEfmt FRAM \1CD001\1" + bytes(100))
+        self.assertEqual(self.problems(), [])
+
+    def test_table_that_repeats_the_sync_pattern_is_no_disc(self):
+        self.put("usr/lib/libSDL3.so.0", ELF + (b"\0" + b"\xff" * 10 + b"\0" + bytes(2340)) * 3)
         self.assertEqual(self.problems(), [])
 
     def test_game_text_with_a_new_name(self):
@@ -129,17 +143,27 @@ class ContentGate(unittest.TestCase):
         (self.app / "usr/share/doc/ijh-native/SOURCES.md").unlink()
         self.refused("SOURCES.md is missing")
 
+    def test_members_of_archives_are_originals_too(self):
+        archive = self.game / "objects.gob"
+        archive.write_bytes(ARCHIVE)
+        self.assertEqual(content_gate.original_hashes(archive), [hashlib.sha256(d).hexdigest() for d in (ARCHIVE, MEMBER)])
+
+    def test_icon_must_be_ours(self):
+        self.put("ijh-inspector.svg", b"<svg/>")
+        self.refused("not the project icon")
+        self.put("ijh-inspector.svg", (content_gate.HERE / "icon/ijh-inspector.svg").read_bytes())
+        self.assertEqual(self.problems(), [])
+
     def test_no_hashes_at_all(self):
         self.assertTrue(content_gate.check(self.app, hashes=set()))
 
     def test_media_of_this_game_are_known(self):
         """Copies of real files, when the media are here; they stay below build/."""
         root = Path(__file__).resolve().parents[2]
-        extracted, media = root / ".local/extracted", root / ".local/original"
-        wanted = {"ijh.exe", "xiiigame.dll", "logix.dll", "xiiiconnection.dll", "inject.exe"}
-        samples = [p for folder in (extracted, media) if folder.is_dir() for p in content_gate.originals_in(folder)
-                   if p.name.lower() in wanted or p.suffix.lower() in (".x13", ".m13", ".cue", ".htm", ".cab") and p.stat().st_size < 1 << 20
-                   or "(Track 04)" in p.name]
+        folders = [root / ".local" / name for name in ("game", "extracted", "original")]
+        kinds = (".exe", ".gob", ".smk", ".yaf", ".fnt", ".lvl", ".sav", ".cue", ".cab", ".wav")
+        samples = [p for folder in folders if folder.is_dir() for p in content_gate.originals_in(folder)
+                   if p.suffix.lower() in kinds and p.stat().st_size < 1 << 20]
         if not samples:
             self.skipTest("no original media below .local")
         (root / "build").mkdir(exist_ok=True)

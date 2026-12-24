@@ -1,29 +1,32 @@
 #!/usr/bin/env bash
-# Builds dist/ijh-native-linux-x86_64-<version>.AppImage and its .sha256.
+# Builds dist/iron-john-hawk-native-linux-x86_64-<version>.AppImage (game and launcher), when src/inspector exists also
+# dist/ijh-inspector-linux-x86_64-<version>.AppImage, and dist/SHA256SUMS for the images of this run.
 #
 # Usage: packaging/build-appimage.sh [options]
 #   --build-dir DIR    CMake build directory             (default: build/appimage)
-#   --bin-dir DIR      package ijh-native and ijh-launcher from DIR instead of building
-#   --out DIR          where the image goes              (default: dist)
+#   --bin-dir DIR      package the programs in DIR instead of building; ijh-inspector may be absent
+#   --out DIR          where the images go               (default: dist)
 #   --version V        override the version in the file name
+#   --no-launcher      leave out ijh-launcher and Qt, for trials; the version gets the suffix -nolauncher
 #   --originals DIR    media or extracted game for the content gate, repeatable
 #                      (default: .local/extracted and .local/original when they exist)
 #   --max-glibc V      fail when a bundled file needs a newer glibc than V
 #   -- ARGS...         extra CMake configure arguments
 #
-# The image runs on systems whose glibc and libstdc++ are at least as new as this machine's; the script prints that
-# floor. For an image to hand out use packaging/build-in-container.sh. Tools are downloaded once, checked by SHA-256
+# The images run on systems whose glibc and libstdc++ are at least as new as this machine's; the script prints that
+# floor. For images to hand out use packaging/build-in-container.sh. Tools are downloaded once, checked by SHA-256
 # and kept in ${XDG_CACHE_HOME:-~/.cache}/ijh-native-packaging (IJH_TOOLS_CACHE overrides).
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-build=$root/build/appimage out=$root/dist bin_dir='' originals=() version='' max_glibc='' cmake_args=()
+build=$root/build/appimage out=$root/dist bin_dir='' originals=() version='' launcher=1 max_glibc='' cmake_args=()
 while (($#)); do
     case $1 in
         --build-dir) build=$(realpath -m "${2:?}"); shift 2 ;;
         --bin-dir) bin_dir=$(realpath "${2:?}"); shift 2 ;;
         --out) out=$(realpath -m "${2:?}"); shift 2 ;;
         --version) version=${2:?}; shift 2 ;;
+        --no-launcher) launcher=0; shift ;;
         --originals) originals+=("$(realpath "${2:?}")"); shift 2 ;;
         --max-glibc) max_glibc=${2:?}; shift 2 ;;
         --) shift; cmake_args=("$@"); break ;;
@@ -36,7 +39,6 @@ if ((!${#originals[@]})); then
     for place in "$root"/.local/{extracted,original}; do [[ ! -d $place ]] || originals+=("$place"); done
 fi
 
-app_id=io.github.sergen213.IronJohnHawkNative
 if [[ -z $version ]]; then
     version=$(sed -nE 's/^project\(ijh_native VERSION ([0-9.]+).*/\1/p' "$root/CMakeLists.txt")
     [[ -n $version ]] || die "no project version in CMakeLists.txt"
@@ -44,7 +46,7 @@ if [[ -z $version ]]; then
     describe=${IJH_GIT_DESCRIBE:-$(git -C "$root" describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null || echo nogit)}
     [[ $describe == "v$version" ]] || version=$version-dev.${describe##*-g}
 fi
-name=ijh-native-linux-x86_64-$version.AppImage
+((launcher)) || version+=-nolauncher
 
 # ---- pinned tools ----------------------------------------------------------------------------------------
 cache=${IJH_TOOLS_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/ijh-native-packaging}
@@ -69,71 +71,87 @@ patchelf=$(fetch https://github.com/NixOS/patchelf/releases/download/0.19.2/patc
 export APPIMAGE_EXTRACT_AND_RUN=1 # the tools need no FUSE this way (containers, CI)
 
 # ---- programs --------------------------------------------------------------------------------------------
-if [[ -z $bin_dir ]]; then
-    cmake -S "$root" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DIJH_BUILD_TESTS=OFF "${cmake_args[@]}"
-    cmake --build "$build"
+programs=(ijh-native) inspector=0
+((!launcher)) || programs+=(ijh-launcher)
+if [[ -n $bin_dir ]]; then
+    [[ ! -x $bin_dir/ijh-inspector ]] || inspector=1
+else
+    [[ ! -f $root/src/inspector/CMakeLists.txt ]] || inspector=1
+    targets=("${programs[@]}")
+    ((!inspector)) || targets+=(ijh-inspector)
+    cmake -S "$root" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DIJH_BUILD_TESTS=OFF \
+        -DIJH_BUILD_LAUNCHER="$( ((launcher)) && echo ON || echo OFF)" "${cmake_args[@]}"
+    cmake --build "$build" --target "${targets[@]}"
 fi
 mkdir -p "$build" "$out"
-appdir=$build/AppDir
-rm -rf "$appdir"
-for program in ijh-native ijh-launcher; do
-    if [[ -n $bin_dir ]]; then file=$bin_dir/$program
-    else file=$(find "$build/src" -type f -name "$program" -perm -u+x -print -quit); fi
-    [[ -x $file ]] || die "$program was not built"
-    [[ $(head -c4 "$file" | tr -d '\0') == $'\x7fELF' ]] || die "$file is not a Linux program"
-    install -Dm755 "$file" "$appdir/usr/bin/$program"
-    strip --strip-unneeded "$appdir/usr/bin/$program"
-done
 tar --no-same-owner -xzf "$patchelf" -C "$build" ./bin/patchelf
-PATCHELF=$build/bin/patchelf python3 "$root/packaging/bundle_runtime.py" "$appdir"
 
-# ---- desktop files, icon, notices ------------------------------------------------------------------------
-install -m755 "$root/packaging/AppRun" "$appdir/AppRun"
-install -Dm644 "$root/packaging/ijh-native.desktop" "$appdir/usr/share/applications/ijh-native.desktop"
-install -Dm644 "$root/packaging/$app_id.metainfo.xml" "$appdir/usr/share/metainfo/$app_id.appdata.xml"
-icon=$root/packaging/icon/ijh-native.svg
-install -Dm644 "$icon" "$appdir/usr/share/icons/hicolor/scalable/apps/ijh-native.svg"
-ln -s usr/share/applications/ijh-native.desktop "$appdir/ijh-native.desktop"
-if command -v rsvg-convert >/dev/null; then # many file managers show only PNG thumbnails
-    mkdir -p "$appdir/usr/share/icons/hicolor/256x256/apps"
-    rsvg-convert -w 256 -h 256 "$icon" -o "$appdir/usr/share/icons/hicolor/256x256/apps/ijh-native.png"
-    ln -s usr/share/icons/hicolor/256x256/apps/ijh-native.png "$appdir/ijh-native.png"
-    ln -s ijh-native.png "$appdir/.DirIcon"
-else
-    ln -s usr/share/icons/hicolor/scalable/apps/ijh-native.svg "$appdir/ijh-native.svg"
-    ln -s ijh-native.svg "$appdir/.DirIcon"
-fi
-licences=$appdir/usr/share/licenses
-install -Dm644 "$root/LICENSE" "$licences/ijh-native/LICENSE"
-install -Dm644 -t "$licences/compiled-in" "$root"/packaging/licences/compiled-in/*.txt
-install -Dm644 -t "$licences/appimage-runtime" "$root"/packaging/licences/appimage-runtime/*.txt
-install -Dm644 -t "$appdir/usr/share/doc/ijh-native" "$root/packaging/licences/THIRD_PARTY_NOTICES.md"
-[[ ! -f $root/README.md ]] || install -m644 -t "$appdir/usr/share/doc/ijh-native" "$root/README.md"
-
-# ---- checks ----------------------------------------------------------------------------------------------
-if command -v desktop-file-validate >/dev/null; then desktop-file-validate "$root/packaging/ijh-native.desktop"; fi
-if command -v appstreamcli >/dev/null; then appstreamcli validate --no-net "$root/packaging/$app_id.metainfo.xml" >&2; fi
-for program in ijh-native ijh-launcher; do # the loader must accept the patched files
-    if ldd "$appdir/usr/bin/$program" | grep 'not found' >&2; then die "$program has unresolved libraries"; fi
-done
-mapfile -t elf < <(find "$appdir/usr" -type f \( -path '*/bin/*' -o -name '*.so*' \) ! -name '*.conf')
+# ---- one image -------------------------------------------------------------------------------------------
 floor() { objdump -T "${elf[@]}" 2>/dev/null | grep -oE "\($1_[0-9.]+\)" | tr -d '()' | sort -uV | tail -1; }
-glibc=$(floor GLIBC) glibcxx=$(floor GLIBCXX)
-isa=$(readelf -nW "${elf[@]}" 2>/dev/null | grep -oE 'x86 ISA needed: .*' | grep -oE 'x86-64-(baseline|v[234])' | sort -u | tail -1 || true)
-echo "floor: ${glibc:-none} ${glibcxx:-none} cpu ${isa:-unmarked}"
-if [[ -n $max_glibc && $(printf '%s\n' "$max_glibc" "${glibc#GLIBC_}" | sort -V | tail -1) != "$max_glibc" ]]; then
-    die "needs $glibc, more than the allowed $max_glibc"
-fi
-gate=(python3 "$root/packaging/content_gate.py")
-for place in "${originals[@]}"; do gate+=(--originals "$place"); done
-"${gate[@]}" "$appdir"
 
-# ---- image -----------------------------------------------------------------------------------------------
-work=$build/$name
-rm -f "$work" "$out/$name" "$out/$name.sha256"
-ARCH=x86_64 VERSION=$version "$appimagetool" --no-appstream --runtime-file "$runtime" "$appdir" "$work" >"$build/appimagetool.log" 2>&1 ||
-    { cat "$build/appimagetool.log" >&2; die "appimagetool failed"; }
-"${gate[@]}" "$work" # the finished file, not only the directory it was made from
-mv "$work" "$out/$name"
-(cd "$out" && sha256sum "$name" >"$name.sha256")
-echo "$out/$name ($(du -h "$out/$name" | cut -f1))"
+package() { # file-name-prefix main-program application-id AppRun programs...
+    local prefix=$1 main=$2 app_id=$3 start=$4 name=$1-linux-x86_64-$version.AppImage
+    shift 4
+    local appdir=$build/$prefix.AppDir program file place work=$build/$name elf glibc glibcxx isa
+    local icon=$root/packaging/icon/$main.svg licences=$appdir/usr/share/licenses documents=$appdir/usr/share/doc/ijh-native
+    rm -rf "$appdir"
+    for program in "$@"; do
+        if [[ -n $bin_dir ]]; then file=$bin_dir/$program
+        else file=$(find "$build/src" -type f -name "$program" -perm -u+x -print -quit); fi
+        [[ -x $file ]] || die "$program was not built"
+        [[ $(head -c4 "$file" | tr -d '\0') == $'\x7fELF' ]] || die "$file is not a Linux program"
+        install -Dm755 "$file" "$appdir/usr/bin/$program"
+        strip --strip-unneeded "$appdir/usr/bin/$program"
+    done
+    PATCHELF=$build/bin/patchelf python3 "$root/packaging/bundle_runtime.py" "$appdir"
+
+    install -m755 "$root/packaging/$start" "$appdir/AppRun"
+    install -Dm644 "$root/packaging/$main.desktop" "$appdir/usr/share/applications/$main.desktop"
+    install -Dm644 "$root/packaging/$app_id.metainfo.xml" "$appdir/usr/share/metainfo/$app_id.appdata.xml"
+    install -Dm644 "$icon" "$appdir/usr/share/icons/hicolor/scalable/apps/$main.svg"
+    ln -s "usr/share/applications/$main.desktop" "$appdir/$main.desktop"
+    if command -v rsvg-convert >/dev/null; then # many file managers show only PNG thumbnails
+        mkdir -p "$appdir/usr/share/icons/hicolor/256x256/apps"
+        rsvg-convert -w 256 -h 256 "$icon" -o "$appdir/usr/share/icons/hicolor/256x256/apps/$main.png"
+        ln -s "usr/share/icons/hicolor/256x256/apps/$main.png" "$appdir/$main.png"
+        ln -s "$main.png" "$appdir/.DirIcon"
+    else
+        ln -s "usr/share/icons/hicolor/scalable/apps/$main.svg" "$appdir/$main.svg"
+        ln -s "$main.svg" "$appdir/.DirIcon"
+    fi
+    install -Dm644 "$root/LICENSE" "$licences/ijh-native/LICENSE"
+    install -Dm644 -t "$licences/compiled-in" "$root"/packaging/licences/compiled-in/*.txt
+    install -Dm644 -t "$licences/appimage-runtime" "$root"/packaging/licences/appimage-runtime/*.txt
+    install -Dm644 -t "$documents" "$root/packaging/licences/THIRD_PARTY_NOTICES.md"
+    [[ ! -f $root/README.md ]] || install -m644 -t "$documents" "$root/README.md"
+
+    if command -v desktop-file-validate >/dev/null; then desktop-file-validate "$root/packaging/$main.desktop"; fi
+    if command -v appstreamcli >/dev/null; then appstreamcli validate --no-net "$root/packaging/$app_id.metainfo.xml" >&2; fi
+    for program in "$@"; do # the loader must accept the patched files
+        if ldd "$appdir/usr/bin/$program" | grep 'not found' >&2; then die "$program has unresolved libraries"; fi
+    done
+    mapfile -t elf < <(find "$appdir/usr" -type f \( -path '*/bin/*' -o -name '*.so*' \) ! -name '*.conf')
+    glibc=$(floor GLIBC) glibcxx=$(floor GLIBCXX)
+    isa=$(readelf -nW "${elf[@]}" 2>/dev/null | grep -oE 'x86 ISA needed: .*' | grep -oE 'x86-64-(baseline|v[234])' | sort -u | tail -1 || true)
+    echo "floor: ${glibc:-none} ${glibcxx:-none} cpu ${isa:-unmarked}"
+    if [[ -n $max_glibc && $(printf '%s\n' "$max_glibc" "${glibc#GLIBC_}" | sort -V | tail -1) != "$max_glibc" ]]; then
+        die "needs $glibc, more than the allowed $max_glibc"
+    fi
+    local gate=(python3 "$root/packaging/content_gate.py")
+    for place in "${originals[@]}"; do gate+=(--originals "$place"); done
+    "${gate[@]}" "$appdir"
+
+    rm -f "$work" "$out/$name"
+    ARCH=x86_64 VERSION=$version "$appimagetool" --no-appstream --runtime-file "$runtime" "$appdir" "$work" \
+        >"$build/appimagetool.log" 2>&1 || { cat "$build/appimagetool.log" >&2; die "appimagetool failed"; }
+    "${gate[@]}" "$work" # the finished file, not only the directory it was made from
+    mv "$work" "$out/$name"
+    images+=("$name")
+    echo "$out/$name ($(du -h "$out/$name" | cut -f1))"
+}
+
+images=()
+package iron-john-hawk-native ijh-native io.github.sergen213.IronJohnHawkNative AppRun "${programs[@]}"
+if ((inspector)); then package ijh-inspector ijh-inspector io.github.sergen213.IronJohnHawkInspector AppRun.inspector ijh-inspector
+else echo "ijh-inspector: not in this tree, skipped"; fi
+(cd "$out" && sha256sum "${images[@]}" >SHA256SUMS)

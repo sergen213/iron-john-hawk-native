@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Iron John Hawk Inspector
+GenericName=Game File Viewer
+Comment=Look into the files of your own copy of Iron John Hawk: The Shards of Power
+Comment[de]=Die Dateien der eigenen Kopie von Iron John Hawk: The Shards of Power ansehen
+Comment[tr]=Kendi Iron John Hawk: The Shards of Power kopyanızın dosyalarını inceleyin
+Exec=ijh-inspector
+Icon=ijh-inspector
+Terminal=false
+Categories=Development;Qt;
+Keywords=ijh;gob;gav;smk;sprite;archive;
+StartupNotify=true
+StartupWMClass=ijh-inspector

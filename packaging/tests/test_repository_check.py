@@ -47,7 +47,7 @@ class RepositoryCheck(unittest.TestCase):
         self.refused("tests/fixtures/level.txt", ARCHIVE, "a game archive")
 
     def test_game_files_by_extension(self):
-        for name in ("a.x13", "a.M13", "a.cue", "a.iso", "a.wav", "a.dll"):
+        for name in ("a.gob", "a.SMK", "a.lvl", "a.cue", "a.iso", "a.wav", "a.dll"):
             self.refused(f"tests/{name}", b"x", "is not allowed")
 
     def test_decompiler_output_in_any_file(self):
