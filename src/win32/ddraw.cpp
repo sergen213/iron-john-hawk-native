@@ -18,7 +18,7 @@ struct Surface {
     addr pixels = 0;
     int w = 0, h = 0, bpp = 16;
     uint32_t caps = 0;
-    bool primary = false;
+    bool primary = false, pages = false;    // pages: from alloc_pages
     addr back = 0;
     std::optional<ColorKey> source_key, dest_key;
     size_t bytes() const { return size_t(w) * size_t(h) * size_t(bpp / 8) + 64; }
@@ -52,7 +52,8 @@ void present(const Surface& s) { g_host->present({ptr<uint8_t>(s.pixels), s.w, s
 addr new_surface(int w, int h, uint32_t caps, bool primary) {
     auto* s = new Surface;
     s->w = w; s->h = h; s->bpp = g_bpp; s->caps = caps; s->primary = primary;
-    s->pixels = primary || s->bytes() > 1 << 20 ? alloc_pages(s->bytes()) : alloc(s->bytes());
+    s->pages = primary || s->bytes() > 1 << 20;
+    s->pixels = s->pages ? alloc_pages(s->bytes()) : alloc(s->bytes());
     if (!s->pixels) { delete s; return 0; }
     return make_com_object(g_surface_vtable, s);
 }
@@ -61,7 +62,7 @@ uint32_t surface_release(ComObject* o) {
     Surface* s = &surface(o);
     if (s == g_back) g_back = nullptr;
     if (s->back) surface_release(ptr<ComObject>(s->back));
-    if (s->primary || s->bytes() > 1 << 20) free_pages(s->pixels, s->bytes());
+    if (s->pages) free_pages(s->pixels, s->bytes());
     else guest::free(s->pixels);
     delete s;
     guest::free(to_guest(o));

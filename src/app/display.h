@@ -15,12 +15,12 @@
 #include "app/scene_view.h"
 #include "core/config.h"
 #include "core/paths.h"
+#include "input/input.h"
 #include "renderer/canvas.h"
 #include "win32/host.h"
 
 union SDL_Event;
 struct SDL_Cursor;
-struct SDL_Gamepad;
 
 #include "app/layout.h"
 namespace ijh::app {
@@ -60,7 +60,6 @@ private:
     bool create_canvas(std::string& error);
     void release_canvas();                            // everything that lives on the GPU
     void handle(const SDL_Event&);
-    void pad_update();
     void set_fullscreen(bool);
 
     Settings settings_;
@@ -75,6 +74,8 @@ private:
     SceneView view_;
     std::mutex scenes_mutex_;
     std::vector<scene::ScenePtr> scenes_;             // from the guest thread, oldest first; null: no level on the screen
+    uint64_t large_from_ = 0;                         // Picture::sequence of the last picture that was enlarged
+    int large_w_ = 0;
     bool scene_shown_ = false, moving_ = false;
     double refresh_ = 60;
     FrameStore frames_;
@@ -82,8 +83,7 @@ private:
     FrameStats stats_;
     int win_w_ = 0, win_h_ = 0;
     bool focused_ = true, visible_ = true, dirty_ = true, overlay_on_ = false;
-    double motion_x_ = 0, motion_y_ = 0;              // fractions of a game pixel not yet passed on
-    SDL_Gamepad* pad_ = nullptr;
+    input::Input input_;
     uint32_t wake_event_ = 0;
     std::atomic<bool> wake_pending_{false};
     std::mutex tasks_mutex_;

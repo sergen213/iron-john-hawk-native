@@ -1,6 +1,7 @@
 #pragma once
 #include <QObject>
 #include <QTimer>
+#include <optional>
 #include "core/config.h"
 
 namespace ijh::launcher {
@@ -20,6 +21,9 @@ public:
         emit changed();
     }
     bool flush();
+    void apply(Settings::Preset);
+    // Two presets may ask for the same picture; then it is the one that was chosen. Empty for the user's own mix.
+    std::optional<Settings::Preset> preset() const;
     void reload(); // the game may have changed the file while it ran
 
 signals:
@@ -31,8 +35,8 @@ private:
     Settings settings_;
     QTimer timer_;
     bool dirty_ = false;
+    std::optional<Settings::Preset> chosen_;
 };
 
-enum class Profile { Classic, Enhanced, Custom };
-Profile profile_of(const Settings&); // Custom when a single presentation option differs from both profiles
+bool on_steam_deck();
 } // namespace ijh::launcher

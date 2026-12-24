@@ -47,7 +47,7 @@ struct Settings {
 
     // The enhanced picture is composed again from the game's own images. All of this is off in the original look.
     bool enhanced = false;                        // master switch; everything below needs it
-    Upscaler background_upscaler = Upscaler::Sharp, sprite_upscaler = Upscaler::Xbrz;
+    Upscaler background_upscaler = Upscaler::Sharp, sprite_upscaler = Upscaler::Sharp;
     int upscale_factor = 4;                       // 2, 3 or 4
     bool smooth_edges = true;                     // sprites get soft instead of stepped edges
     bool smooth_motion = true;                    // objects move between the game's 14.4 pictures a second
@@ -77,9 +77,11 @@ struct Settings {
     bool skip_launcher = false;
     std::string launcher_language;                // "en", "de", "tr"; empty = desktop locale
     std::string launcher_theme;                   // "light", "dark"; empty = follow the desktop
+    int launcher_scale = 0;                       // percent, 100 to 200; 0 = as the desktop says
     std::string log_level = "info";
     bool overlay = false;
 
+    bool set(std::string_view key, std::string_view value); // as in the file, e.g. "display.aspect", "16:9"; false: unknown or not understood
     static Settings load(const std::filesystem::path&);
     bool save(const std::filesystem::path&) const; // keeps unknown keys already in the file
     // Presentation only: none touches anything the simulation or a saved game depends on. Window, sound and input stay.

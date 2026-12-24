@@ -223,6 +223,7 @@ __attribute__((noinline, no_stack_protector, no_sanitize("address"))) Thread* on
 void report_unhandled(uint32_t code, addr where) {
     const std::string report = std::format("unhandled exception {:#x} at {}", code, describe(where));
     log::error(log::Cat::Compat, "{}", report);
+    g_exit_code = code;                               // request_exit() keeps the code of a crash
     g_crashed = true;
     if (g_crash_hook) g_crash_hook(report.c_str());
 }
@@ -246,7 +247,7 @@ void install_signal_handlers() {
             asm volatile("syscall" : "=a"(rc) : "0"(131L), "D"(0L), "S"(&ss) : "rcx", "r11", "memory");
             const auto lo = reinterpret_cast<uintptr_t>(ss.ss_sp);
             if (rc == 0 && ss.ss_size == kAltSize - 64 && sp >= lo && sp < lo + ss.ss_size) {
-                if (const Thread* t = on_signal(s, i, u)) asm volatile("syscall" : : "a"(158), "D"(0x1002), "S"(t->teb) : "rcx", "r11", "memory");
+                if (const Thread* t = on_signal(s, i, u)) asm volatile("mov %0, %%fs" : : "r"(t->selector)); // ARCH_SET_FS cleared the selector; the LDT entry has the TEB's base
             } else sigaction(s, &g_previous[s], nullptr);
         };
         sa.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_NODEFER;
@@ -309,9 +310,10 @@ uint32_t current_thread_id() { return t_thread ? t_thread->id : 0; }
 uint32_t last_error() { return t_thread ? ref<uint32_t>(addr(t_thread->teb) + 0x34) : t_host_error; }
 void set_last_error(uint32_t e) { (t_thread ? ref<uint32_t>(addr(t_thread->teb) + 0x34) : t_host_error) = e; }
 
-uint32_t thiscall(addr fn, uint32_t ecx, std::initializer_list<uint32_t> args) {
+uint32_t thiscall(addr fn, uint32_t ecx, std::initializer_list<uint32_t> args) { Regs r{}; r.ecx = ecx; return call_with(fn, r, args); }
+uint32_t call_with(addr fn, const Regs& with, std::initializer_list<uint32_t> args) {
     Thread* t = t_thread;
-    Regs r{};
+    Regs r = with;
     // Below the interrupted guest frame, or at the top of a stack that has not run yet.
     const addr top = t->host_rsp ? reinterpret_cast<const Regs*>(t->host_rsp - 48)->esp - 8 : t->stack_base + t->stack_size - 64;
     addr sp = (top - 64) & ~15u;
@@ -320,7 +322,7 @@ uint32_t thiscall(addr fn, uint32_t ecx, std::initializer_list<uint32_t> args) {
     for (uint32_t v : args) *a++ = v;
     sp -= 4;
     ref<uint32_t>(sp) = g_return_stub;
-    r.esp = sp; r.eip = fn; r.ecx = ecx;
+    r.esp = sp; r.eip = fn;
     ijh_enter(t, &r);
     return r.eax;
 }

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#131f3b"/><stop offset=".55" stop-color="#4b3350"/><stop offset=".78" stop-color="#a14d47"/><stop offset="1" stop-color="#e09a5b"/></linearGradient>
+    <radialGradient id="sun"><stop offset="0" stop-color="#ffe3a6"/><stop offset=".35" stop-color="#f4b466" stop-opacity=".75"/><stop offset="1" stop-color="#f4b466" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#7ff3e6" stop-opacity=".6"/><stop offset="1" stop-color="#3cc7c0" stop-opacity="0"/></radialGradient>
+    <linearGradient id="light" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2fff9"/><stop offset="1" stop-color="#3cc7c0"/></linearGradient>
+    <linearGradient id="dark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2aa3ab"/><stop offset="1" stop-color="#13586f"/></linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <g fill="#fff" opacity=".7"><circle cx="420" cy="90" r="2.500"/><circle cx="640" cy="150" r="2"/><circle cx="830" cy="60" r="3"/><circle cx="980" cy="190" r="2"/><circle cx="1240" cy="80" r="2.500"/><circle cx="1430" cy="170" r="2"/><circle cx="1530" cy="60" r="3"/><circle cx="560" cy="250" r="2"/></g>
+  <circle cx="850" cy="560" r="330" fill="url(#sun)"/>
+  <path d="M0 690L190 540l120 80 170-190 150 170 110-70 190 150 190-120 160 90 130-150 190 170v370H0z" fill="#3a2b4a"/>
+  <path d="M0 760l240-90 220 70 260-110 240 120 260-80 200 60 180-70v240H0z" fill="#2a2140"/>
+  <!-- broken temple -->
+  <g fill="#1d1833"><path d="M690 560h46v240h-46zM780 520h46v280h-46zM872 600h46v200h-46zM670 800h270v40H670zM768 500h70v26h-70zM678 545h70v20h-70z"/><path d="M1290 500h50v300h-50zM1392 560h50v240h-50zM1276 478h78v26h-78zM1260 800h230v40h-230zM1380 580l74-16v18l-74 16z"/></g>
+  <path d="M0 830c300-50 560-20 820-10s520-40 780-10v90H0z" fill="#14112a"/>
+  <!-- three shards -->
+  <g transform="translate(120 10)">
+  <ellipse cx="1090" cy="700" rx="260" ry="200" fill="url(#glow)"/>
+    <g stroke="#0f1a2e" stroke-width="5" stroke-linejoin="round">
+      <path d="M1004 640l36 56-24 120-44-58z" fill="url(#dark)"/><path d="M1182 640l26 104-42 72-26-120z" fill="url(#dark)"/>
+      <path d="M1090 540l58 110-58 190-58-190z" fill="url(#light)"/><path d="M1090 540l58 110-58 190z" fill="url(#dark)"/>
+    </g>
+  </g>
+  <!-- hawk -->
+  <path transform="translate(574 168) scale(4.300)" d="M64 24C69 24 73 27 74 32L81 35L74 38C74 41 73 43 72 45C84 44 100 34 114 20C115 36 108 50 97 58L99 65L89 63L88 70L79 66C75 69 71 71 69 74L72 86L64 82L56 86L59 74C57 71 53 69 49 66L40 70L39 63L29 65L31 58C20 50 13 36 14 20C28 34 44 44 56 45C54 42 54 39 54 34C54 28 58 24 64 24Z" fill="#f1c56b" stroke="#0f1a2e" stroke-width="2.600" stroke-linejoin="round"/>
+  <circle cx="862" cy="306" r="9" fill="#0f1a2e"/>
+</svg>

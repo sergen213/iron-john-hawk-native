@@ -18,7 +18,7 @@ public:
     PageId page() const { return page_; }
     void open_page(PageId);
     void open_wizard(const QString& media = {});
-    void play();
+    void play(int slot = -1); // the main menu, or directly in a saved game
     void stop_after_game() { quit_after_game_ = true; } // started with --skip-launcher: close with the game
 
 protected:
@@ -32,6 +32,9 @@ private:
     QWidget* build_shell();
     QToolButton* preferences_button();
     void fit_sidebar();
+    void step_page(int by);
+    void take_command(int command); // of the controller
+    QLabel* controller_hint();
 
     Context context_;
     GameRunner game_;

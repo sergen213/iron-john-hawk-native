@@ -2,6 +2,429 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="tr">
 <context>
+    <name>Actions</name>
+    <message>
+        <source>Walk forward</source>
+        <translation>İleri yürü</translation>
+    </message>
+    <message>
+        <source>Walk backward</source>
+        <translation>Geri yürü</translation>
+    </message>
+    <message>
+        <source>Turn left</source>
+        <translation>Sola dön</translation>
+    </message>
+    <message>
+        <source>Turn right</source>
+        <translation>Sağa dön</translation>
+    </message>
+    <message>
+        <source>Roll to the left</source>
+        <translation>Sola yuvarlan</translation>
+    </message>
+    <message>
+        <source>Roll to the right</source>
+        <translation>Sağa yuvarlan</translation>
+    </message>
+    <message>
+        <source>Run (hold)</source>
+        <translation>Koş (basılı tut)</translation>
+    </message>
+    <message>
+        <source>Always run on or off</source>
+        <translation>Sürekli koşmayı aç veya kapat</translation>
+    </message>
+    <message>
+        <source>Shoot</source>
+        <translation>Ateş et</translation>
+    </message>
+    <message>
+        <source>Jump, continue</source>
+        <translation>Zıpla, devam et</translation>
+    </message>
+    <message>
+        <source>Look around (hold and move)</source>
+        <translation>Etrafa bak (basılı tut ve oynat)</translation>
+    </message>
+    <message>
+        <source>Quick items (hold and press the D-pad)</source>
+        <translation>Hızlı eşyalar (basılı tut ve yön tuşuna bas)</translation>
+    </message>
+    <message>
+        <source>Quick item 1</source>
+        <translation>Hızlı eşya 1</translation>
+    </message>
+    <message>
+        <source>Quick item 2</source>
+        <translation>Hızlı eşya 2</translation>
+    </message>
+    <message>
+        <source>Quick item 3</source>
+        <translation>Hızlı eşya 3</translation>
+    </message>
+    <message>
+        <source>Quick item 4</source>
+        <translation>Hızlı eşya 4</translation>
+    </message>
+    <message>
+        <source>Inventory</source>
+        <translation>Envanter</translation>
+    </message>
+    <message>
+        <source>Menu, back</source>
+        <translation>Menü, geri</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Yardım</translation>
+    </message>
+    <message>
+        <source>Inventory: item to the left</source>
+        <translation>Envanter: soldaki eşya</translation>
+    </message>
+    <message>
+        <source>Inventory: item to the right</source>
+        <translation>Envanter: sağdaki eşya</translation>
+    </message>
+    <message>
+        <source>Inventory: use</source>
+        <translation>Envanter: kullan</translation>
+    </message>
+    <message>
+        <source>Inventory: equip</source>
+        <translation>Envanter: kuşan</translation>
+    </message>
+    <message>
+        <source>Inventory: discard</source>
+        <translation>Envanter: at</translation>
+    </message>
+    <message>
+        <source>Inventory: close</source>
+        <translation>Envanter: kapat</translation>
+    </message>
+    <message>
+        <source>Inventory: load a game</source>
+        <translation>Envanter: oyun yükle</translation>
+    </message>
+    <message>
+        <source>Inventory: save the game</source>
+        <translation>Envanter: oyunu kaydet</translation>
+    </message>
+    <message>
+        <source>Inventory: options</source>
+        <translation>Envanter: seçenekler</translation>
+    </message>
+    <message>
+        <source>Inventory: end the game</source>
+        <translation>Envanter: oyunu bitir</translation>
+    </message>
+</context>
+<context>
+    <name>CachePage</name>
+    <message>
+        <source>Enlarged images are kept here, so the game does not have to make them while you play.</source>
+        <translation>Büyütülmüş görüntüler burada saklanır; oyun bunları siz oynarken üretmek zorunda kalmaz.</translation>
+    </message>
+    <message>
+        <source>Image cache</source>
+        <translation>Görüntü önbelleği</translation>
+    </message>
+    <message>
+        <source>Enlarged images</source>
+        <translation>Büyütülmüş görüntüler</translation>
+    </message>
+    <message>
+        <source>Images that are missing are made during the game. Making all of them now takes a while, but the game then runs evenly from the start.</source>
+        <translation>Eksik görüntüler oyun sırasında üretilir. Hepsini şimdi üretmek biraz sürer, ama oyun baştan itibaren akıcı çalışır.</translation>
+    </message>
+    <message>
+        <source>Make all images now</source>
+        <translation>Tüm görüntüleri şimdi üret</translation>
+    </message>
+    <message>
+        <source>Rebuild</source>
+        <translation>Yeniden üret</translation>
+    </message>
+    <message>
+        <source>Deletes everything and makes it again with the present settings.</source>
+        <translation>Her şeyi siler ve şimdiki ayarlarla yeniden üretir.</translation>
+    </message>
+    <message>
+        <source>Clear…</source>
+        <translation>Temizle…</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Durdur</translation>
+    </message>
+    <message>
+        <source>Progress</source>
+        <translation>İlerleme</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>Klasör</translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation>Klasörü aç</translation>
+    </message>
+    <message>
+        <source>Where the images are</source>
+        <translation>Görüntülerin yeri</translation>
+    </message>
+    <message>
+        <source>The cache can be deleted at any time. Your game files and saves are somewhere else.</source>
+        <translation>Önbellek istediğiniz zaman silinebilir. Oyun dosyalarınız ve kayıtlarınız başka yerdedir.</translation>
+    </message>
+    <message>
+        <source>Delete all enlarged images?</source>
+        <translation>Tüm büyütülmüş görüntüler silinsin mi?</translation>
+    </message>
+    <message>
+        <source>They are made again when they are needed.</source>
+        <translation>Gerektiğinde yeniden üretilirler.</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Sil</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 in %n files</source>
+        <translation>
+            <numerusform>%n dosyada %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Empty</source>
+        <translation>Boş</translation>
+    </message>
+    <message>
+        <source>Import the game first.</source>
+        <translation>Önce oyunu içe aktarın.</translation>
+    </message>
+    <message>
+        <source>The enhanced picture is switched off, so the game does not use these images now.</source>
+        <translation>İyileştirilmiş görüntü kapalı; oyun şu anda bu görüntüleri kullanmıyor.</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>The game program could not be started</source>
+        <translation>Oyun programı başlatılamadı</translation>
+    </message>
+    <message>
+        <source>Stopped</source>
+        <translation>Durduruldu</translation>
+    </message>
+    <message>
+        <source>The finished images are kept. The next run goes on from here.</source>
+        <translation>Biten görüntüler saklanır. Sonraki çalışma buradan devam eder.</translation>
+    </message>
+    <message>
+        <source>The cache was not cleared</source>
+        <translation>Önbellek temizlenmedi</translation>
+    </message>
+    <message>
+        <source>The images could not be made</source>
+        <translation>Görüntüler üretilemedi</translation>
+    </message>
+    <message>
+        <source>The cache is empty</source>
+        <translation>Önbellek boş</translation>
+    </message>
+    <message>
+        <source>All images are ready</source>
+        <translation>Tüm görüntüler hazır</translation>
+    </message>
+</context>
+<context>
+    <name>ControlsPage</name>
+    <message>
+        <source>or a mouse button or the wheel here</source>
+        <translation>veya burada bir fare düğmesi ya da tekerlek</translation>
+    </message>
+    <message>
+        <source>Keep the present choice as well</source>
+        <translation>Şimdiki seçimi de koru</translation>
+    </message>
+    <message>
+        <source>Original</source>
+        <translation>Özgün</translation>
+    </message>
+    <message>
+        <source>Nothing</source>
+        <translation>Hiçbiri</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Press the new key. Esc cancels.</source>
+        <translation>Yeni tuşa basın. Esc iptal eder.</translation>
+    </message>
+    <message>
+        <source>Connect a controller to choose a button.</source>
+        <translation>Düğme seçmek için bir oyun kolu bağlayın.</translation>
+    </message>
+    <message>
+        <source>Press the new button or move a stick. Cancels in %1.</source>
+        <translation>Yeni düğmeye basın veya bir çubuğu oynatın. %1 saniye sonra iptal edilir.</translation>
+    </message>
+    <message>
+        <source>Position of the left stick</source>
+        <translation>Sol çubuğun konumu</translation>
+    </message>
+    <message>
+        <source>Keys and buttons</source>
+        <translation>Tuşlar ve düğmeler</translation>
+    </message>
+    <message>
+        <source>Choose a field to change it. Letters are named as on a US keyboard.</source>
+        <translation>Değiştirmek için bir alan seçin. Harfler ABD klavyesindeki adlarıyla gösterilir.</translation>
+    </message>
+    <message>
+        <source>Keyboard</source>
+        <translation>Klavye</translation>
+    </message>
+    <message>
+        <source>Controller</source>
+        <translation>Oyun kolu</translation>
+    </message>
+    <message>
+        <source>%1 is also used for: %2</source>
+        <translation>%1 şunun için de kullanılıyor: %2</translation>
+    </message>
+    <message>
+        <source>All as in the original</source>
+        <translation>Hepsi özgün oyundaki gibi</translation>
+    </message>
+    <message>
+        <source>Controls</source>
+        <translation>Kontroller</translation>
+    </message>
+    <message>
+        <source>Connected: %1</source>
+        <translation>Bağlı: %1</translation>
+    </message>
+    <message>
+        <source>No controller is connected.</source>
+        <translation>Bağlı oyun kolu yok.</translation>
+    </message>
+    <message>
+        <source>Use a controller</source>
+        <translation>Oyun kolu kullan</translation>
+    </message>
+    <message>
+        <source>Mouse and keyboard keep working.</source>
+        <translation>Fare ve klavye çalışmaya devam eder.</translation>
+    </message>
+    <message>
+        <source>Dead zone</source>
+        <translation>Ölü bölge</translation>
+    </message>
+    <message>
+        <source>How far the stick moves before the hero reacts. Raise it if he walks by himself.</source>
+        <translation>Kahraman tepki vermeden önce çubuğun ne kadar oynayacağı. Kendi kendine yürüyorsa artırın.</translation>
+    </message>
+    <message>
+        <source>Even</source>
+        <translation>Eşit</translation>
+    </message>
+    <message>
+        <source>Gentle start</source>
+        <translation>Yumuşak başlangıç</translation>
+    </message>
+    <message>
+        <source>Very gentle start</source>
+        <translation>Çok yumuşak başlangıç</translation>
+    </message>
+    <message>
+        <source>Quick start</source>
+        <translation>Hızlı başlangıç</translation>
+    </message>
+    <message>
+        <source>Response</source>
+        <translation>Tepki</translation>
+    </message>
+    <message>
+        <source>How strongly small movements of the stick count.</source>
+        <translation>Çubuğun küçük hareketlerinin ne kadar etkili olduğu.</translation>
+    </message>
+    <message>
+        <source>Snap to eight directions</source>
+        <translation>Sekiz yöne sabitle</translation>
+    </message>
+    <message>
+        <source>Keeps the hero on the straight lines the game knows.</source>
+        <translation>Kahramanı oyunun bildiği düz çizgilerde tutar.</translation>
+    </message>
+    <message>
+        <source>Walk where the stick points</source>
+        <translation>Çubuğun gösterdiği yöne yürü</translation>
+    </message>
+    <message>
+        <source>Otherwise left and right turn the hero, as the arrow keys do.</source>
+        <translation>Kapalıyken sol ve sağ, ok tuşları gibi kahramanı döndürür.</translation>
+    </message>
+    <message>
+        <source>Try the stick</source>
+        <translation>Çubuğu dene</translation>
+    </message>
+    <message>
+        <source>Ring: your stick. Dot: what the game gets.</source>
+        <translation>Halka: sizin çubuğunuz. Nokta: oyunun aldığı değer.</translation>
+    </message>
+    <message>
+        <source>Vibration</source>
+        <translation>Titreşim</translation>
+    </message>
+    <message>
+        <source>0% switches it off.</source>
+        <translation>%0 kapatır.</translation>
+    </message>
+    <message>
+        <source>Test vibration</source>
+        <translation>Titreşimi dene</translation>
+    </message>
+    <message>
+        <source>This controller cannot vibrate.</source>
+        <translation>Bu oyun kolu titreşemiyor.</translation>
+    </message>
+    <message>
+        <source>Mouse</source>
+        <translation>Fare</translation>
+    </message>
+    <message>
+        <source>Mouse speed</source>
+        <translation>Fare hızı</translation>
+    </message>
+    <message>
+        <source>100% follows your desktop settings.</source>
+        <translation>%100 masaüstü ayarlarınıza uyar.</translation>
+    </message>
+    <message>
+        <source>Keys of this program</source>
+        <translation>Bu programın tuşları</translation>
+    </message>
+    <message>
+        <source>Performance display on or off</source>
+        <translation>Performans göstergesini aç veya kapat</translation>
+    </message>
+    <message>
+        <source>Full screen or window</source>
+        <translation>Tam ekran veya pencere</translation>
+    </message>
+    <message>
+        <source>Save a screenshot</source>
+        <translation>Ekran görüntüsü kaydet</translation>
+    </message>
+</context>
+<context>
     <name>DiagnosticsPage</name>
     <message>
         <source>Diagnostics</source>
@@ -140,8 +563,8 @@
         <translation>Çıktısı aşağıda gösteriliyor.</translation>
     </message>
     <message>
-        <source>Save the diagnostic report</source>
-        <translation>Tanılama raporunu kaydet</translation>
+        <source>Choose where to save the report</source>
+        <translation>Raporun kaydedileceği yeri seçin</translation>
     </message>
     <message>
         <source>Stopped</source>
@@ -237,10 +660,6 @@
         <translation>İptal</translation>
     </message>
     <message>
-        <source>Parts of the original game</source>
-        <translation>Orijinal oyunun parçaları</translation>
-    </message>
-    <message>
         <source>Add missing parts…</source>
         <translation>Eksik parçaları ekle…</translation>
     </message>
@@ -279,10 +698,6 @@
     <message>
         <source>Other copies</source>
         <translation>Diğer kopyalar</translation>
-    </message>
-    <message>
-        <source>Choose the folder that contains ijwin.exe</source>
-        <translation>ijwin.exe dosyasını içeren klasörü seç</translation>
     </message>
     <message>
         <source>No other copy of the game was found.</source>
@@ -327,6 +742,14 @@ The earlier folder is no longer there: %2</source>
         <translation>Başlatıcı artık bu kopyayı kullanıyor</translation>
     </message>
     <message>
+        <source>This copy cannot be started</source>
+        <translation>Bu kopya başlatılamaz</translation>
+    </message>
+    <message>
+        <source>Import an original disc, or this copy; an import restores the original program.</source>
+        <translation>Özgün bir disk veya bu kopyayı içe aktarın; içe aktarma özgün programı geri getirir.</translation>
+    </message>
+    <message>
         <source>All files are in order</source>
         <translation>Tüm dosyalar sağlam</translation>
     </message>
@@ -355,6 +778,10 @@ The earlier folder is no longer there: %2</source>
         <translation>bozuk</translation>
     </message>
     <message>
+        <source>Parts of the game</source>
+        <translation>Oyunun bölümleri</translation>
+    </message>
+    <message>
         <source>Import another original</source>
         <translation>Başka bir orijinal kopyayı içe aktar</translation>
     </message>
@@ -365,6 +792,10 @@ The earlier folder is no longer there: %2</source>
     <message>
         <source>Looks for copies in Wine, Lutris, Bottles and Heroic.</source>
         <translation>Wine, Lutris, Bottles ve Heroic içindeki kopyaları arar.</translation>
+    </message>
+    <message>
+        <source>Choose the folder that contains IJWIN.EXE</source>
+        <translation>IJWIN.EXE dosyasını içeren klasörü seçin</translation>
     </message>
     <message>
         <source>cannot be started</source>
@@ -385,14 +816,6 @@ The earlier folder is no longer there: %2</source>
     <message>
         <source>The game program is missing</source>
         <translation>Oyun programı eksik</translation>
-    </message>
-    <message>
-        <source>This edition cannot be started</source>
-        <translation>Bu sürüm başlatılamaz</translation>
-    </message>
-    <message>
-        <source>Import the USA edition, or add its program to this copy with “Add missing parts”.</source>
-        <translation>ABD sürümünü içe aktar veya programını “Eksik parçaları ekle” ile bu kopyaya ekle.</translation>
     </message>
     <message>
         <source>The game can be played, but it is not complete</source>
@@ -446,34 +869,181 @@ The earlier folder is no longer there: %2</source>
     </message>
 </context>
 <context>
-    <name>MediaPicker</name>
+    <name>KeyNames</name>
     <message>
-        <source>All files (*)</source>
-        <translation>Tüm dosyalar (*)</translation>
+        <source>Space</source>
+        <translation>Boşluk</translation>
     </message>
+    <message>
+        <source>Enter</source>
+        <translation>Enter</translation>
+    </message>
+    <message>
+        <source>Esc</source>
+        <translation>Esc</translation>
+    </message>
+    <message>
+        <source>Backspace</source>
+        <translation>Geri silme</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>Insert</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>Home</translation>
+    </message>
+    <message>
+        <source>End</source>
+        <translation>End</translation>
+    </message>
+    <message>
+        <source>Page up</source>
+        <translation>Page Up</translation>
+    </message>
+    <message>
+        <source>Page down</source>
+        <translation>Page Down</translation>
+    </message>
+    <message>
+        <source>Left Ctrl</source>
+        <translation>Sol Ctrl</translation>
+    </message>
+    <message>
+        <source>Right Ctrl</source>
+        <translation>Sağ Ctrl</translation>
+    </message>
+    <message>
+        <source>Left Shift</source>
+        <translation>Sol Shift</translation>
+    </message>
+    <message>
+        <source>Right Shift</source>
+        <translation>Sağ Shift</translation>
+    </message>
+    <message>
+        <source>Left Alt</source>
+        <translation>Sol Alt</translation>
+    </message>
+    <message>
+        <source>Right Alt</source>
+        <translation>Sağ Alt</translation>
+    </message>
+    <message>
+        <source>Left mouse button</source>
+        <translation>Sol fare düğmesi</translation>
+    </message>
+    <message>
+        <source>Right mouse button</source>
+        <translation>Sağ fare düğmesi</translation>
+    </message>
+    <message>
+        <source>Middle mouse button</source>
+        <translation>Orta fare düğmesi</translation>
+    </message>
+    <message>
+        <source>Mouse button 4</source>
+        <translation>Fare düğmesi 4</translation>
+    </message>
+    <message>
+        <source>Mouse button 5</source>
+        <translation>Fare düğmesi 5</translation>
+    </message>
+    <message>
+        <source>Wheel up</source>
+        <translation>Tekerlek yukarı</translation>
+    </message>
+    <message>
+        <source>Wheel down</source>
+        <translation>Tekerlek aşağı</translation>
+    </message>
+    <message>
+        <source>Keypad Enter</source>
+        <translation>Sayısal Enter</translation>
+    </message>
+    <message>
+        <source>Caps Lock</source>
+        <translation>Caps Lock</translation>
+    </message>
+    <message>
+        <source>Keypad %1</source>
+        <translation>Sayısal %1</translation>
+    </message>
+    <message>
+        <source>Press left stick</source>
+        <translation>Sol çubuğa bas</translation>
+    </message>
+    <message>
+        <source>Press right stick</source>
+        <translation>Sağ çubuğa bas</translation>
+    </message>
+    <message>
+        <source>D-pad ↑</source>
+        <translation>Yön tuşu ↑</translation>
+    </message>
+    <message>
+        <source>D-pad ↓</source>
+        <translation>Yön tuşu ↓</translation>
+    </message>
+    <message>
+        <source>D-pad ←</source>
+        <translation>Yön tuşu ←</translation>
+    </message>
+    <message>
+        <source>D-pad →</source>
+        <translation>Yön tuşu →</translation>
+    </message>
+    <message>
+        <source>Left stick ↑</source>
+        <translation>Sol çubuk ↑</translation>
+    </message>
+    <message>
+        <source>Left stick ↓</source>
+        <translation>Sol çubuk ↓</translation>
+    </message>
+    <message>
+        <source>Left stick ←</source>
+        <translation>Sol çubuk ←</translation>
+    </message>
+    <message>
+        <source>Left stick →</source>
+        <translation>Sol çubuk →</translation>
+    </message>
+    <message>
+        <source>Right stick ↑</source>
+        <translation>Sağ çubuk ↑</translation>
+    </message>
+    <message>
+        <source>Right stick ↓</source>
+        <translation>Sağ çubuk ↓</translation>
+    </message>
+    <message>
+        <source>Right stick ←</source>
+        <translation>Sağ çubuk ←</translation>
+    </message>
+    <message>
+        <source>Right stick →</source>
+        <translation>Sağ çubuk →</translation>
+    </message>
+</context>
+<context>
+    <name>MediaPicker</name>
     <message>
         <source>Choose the disc image</source>
         <translation>Disk kalıbını seç</translation>
-    </message>
-    <message>
-        <source>Disc images (%1)</source>
-        <translation>Disk kalıpları (%1)</translation>
     </message>
     <message>
         <source>Choose the archive</source>
         <translation>Arşivi seç</translation>
     </message>
     <message>
-        <source>Archives (%1)</source>
-        <translation>Arşivler (%1)</translation>
-    </message>
-    <message>
-        <source>Choose the installer</source>
-        <translation>Kurulum programını seç</translation>
-    </message>
-    <message>
-        <source>Original installer (%1)</source>
-        <translation>Orijinal kurulum programı (%1)</translation>
+        <source>Choose setup.exe or autorun.exe on the disc</source>
+        <translation>Diskteki setup.exe veya autorun.exe dosyasını seçin</translation>
     </message>
     <message>
         <source>No disc with the game was found</source>
@@ -509,115 +1079,34 @@ The earlier folder is no longer there: %2</source>
     </message>
 </context>
 <context>
-    <name>MultiplayerPage</name>
-    <message>
-        <source>Multiplayer</source>
-        <translation>Çok oyunculu</translation>
-    </message>
-    <message>
-        <source>The game connects computers on a local network. There is no internet lobby.</source>
-        <translation>Oyun, yerel ağdaki bilgisayarları birbirine bağlar. İnternet lobisi yoktur.</translation>
-    </message>
-    <message>
-        <source>Not confirmed yet</source>
-        <translation>Henüz doğrulanmadı</translation>
-    </message>
-    <message>
-        <source>In the game</source>
-        <translation>Oyunda</translation>
-    </message>
-    <message>
-        <source>Players</source>
-        <translation>Oyuncular</translation>
-    </message>
-    <message>
-        <source>Nobody has tested a complete match with this program yet. The campaign does not need any of this.</source>
-        <translation>Bu programla henüz kimse tam bir maçı denemedi. Senaryo modu bunların hiçbirine ihtiyaç duymaz.</translation>
-    </message>
-    <message>
-        <source>2 to 4, each on their own computer</source>
-        <translation>2 ile 4 arası, her biri kendi bilgisayarında</translation>
-    </message>
-    <message>
-        <source>Maps</source>
-        <translation>Haritalar</translation>
-    </message>
-    <message>
-        <source>Modes</source>
-        <translation>Modlar</translation>
-    </message>
-    <message>
-        <source>Last Man, Strategic, The Cup, Drink It</source>
-        <translation>Last Man, Strategic, The Cup, Drink It</translation>
-    </message>
-    <message>
-        <source>Host a match</source>
-        <translation>Maç kurma</translation>
-    </message>
-    <message>
-        <source>Create a match in the multiplayer menu, choose map and mode, wait for the others and start.</source>
-        <translation>Çok oyunculu menüsünde bir maç oluştur, harita ve modu seç, diğerlerini bekle ve başlat.</translation>
-    </message>
-    <message>
-        <source>Join a match</source>
-        <translation>Maça katılma</translation>
-    </message>
-    <message>
-        <source>Let the game search the local network, or add the address of the host by hand.</source>
-        <translation>Oyunun yerel ağda aramasını sağla veya kurucunun adresini elle ekle.</translation>
-    </message>
-    <message>
-        <source>Name and club</source>
-        <translation>Ad ve kulüp</translation>
-    </message>
-    <message>
-        <source>Those of your player profile in the game.</source>
-        <translation>Oyundaki oyuncu profilindekiler.</translation>
-    </message>
-    <message>
-        <source>This computer</source>
-        <translation>Bu bilgisayar</translation>
-    </message>
-    <message>
-        <source>Address</source>
-        <translation>Adres</translation>
-    </message>
-    <message>
-        <source>Firewall when you host</source>
-        <translation>Maç kurarken güvenlik duvarı</translation>
-    </message>
-    <message>
-        <source>Allow incoming UDP, ports %1 to %2.</source>
-        <translation>Gelen UDP&apos;ye izin ver, bağlantı noktaları %1 - %2.</translation>
-    </message>
-    <message>
-        <source>Firewall when you join</source>
-        <translation>Katılırken güvenlik duvarı</translation>
-    </message>
-    <message>
-        <source>Allow incoming TCP from the computer of the host. The port is a different one every time.</source>
-        <translation>Kurucunun bilgisayarından gelen TCP&apos;ye izin ver. Bağlantı noktası her seferinde değişir.</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n installed</source>
-        <translation>
-            <numerusform>%n yüklü</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>None installed</source>
-        <translation>Yüklü harita yok</translation>
-    </message>
-    <message>
-        <source>Not connected to a network</source>
-        <translation>Bir ağa bağlı değil</translation>
-    </message>
-</context>
-<context>
     <name>PlayPage</name>
+    <message>
+        <source>Continue</source>
+        <translation>Devam et</translation>
+    </message>
+    <message>
+        <source>Last save: %1</source>
+        <translation>Son kayıt: %1</translation>
+    </message>
     <message>
         <source>How it looks</source>
         <translation>Görünüm</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Başlangıç</translation>
+    </message>
+    <message>
+        <source>Skip the opening films</source>
+        <translation>Açılış filmlerini atla</translation>
+    </message>
+    <message>
+        <source>Start the game directly</source>
+        <translation>Oyunu doğrudan başlat</translation>
+    </message>
+    <message>
+        <source>Skips this window. Start with the option --launcher to see it again.</source>
+        <translation>Bu pencereyi atlar. Yeniden görmek için --launcher seçeneğiyle başlatın.</translation>
     </message>
     <message>
         <source>Play</source>
@@ -648,8 +1137,8 @@ The earlier folder is no longer there: %2</source>
         <translation>Oyun programı eksik.</translation>
     </message>
     <message>
-        <source>The program of this edition cannot be started.</source>
-        <translation>Bu sürümün programı başlatılamaz.</translation>
+        <source>The program of this copy cannot be started.</source>
+        <translation>Bu kopyanın programı başlatılamaz.</translation>
     </message>
     <message>
         <source>Import the game</source>
@@ -710,6 +1199,14 @@ The earlier folder is no longer there: %2</source>
         <translation>Kayıtlar</translation>
     </message>
     <message>
+        <source>Saved games</source>
+        <translation>Kayıtlı oyunlar</translation>
+    </message>
+    <message>
+        <source>No saved games yet. Play the game, or import saves from another installation.</source>
+        <translation>Henüz kayıtlı oyun yok. Oyunu oynayın veya başka bir kurulumdan kayıt aktarın.</translation>
+    </message>
+    <message>
         <source>Import saves…</source>
         <translation>Kayıtları içe aktar…</translation>
     </message>
@@ -718,24 +1215,26 @@ The earlier folder is no longer there: %2</source>
         <translation>Kayıt klasörünü aç</translation>
     </message>
     <message>
-        <source>Your saves</source>
-        <translation>Kayıtların</translation>
+        <source>Automatic saves</source>
+        <translation>Otomatik kayıtlar</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation>Ad</translation>
+        <source>Off</source>
+        <translation>Kapalı</translation>
+    </message>
+    <message numerus="yes">
+        <source>Keep the last %n</source>
+        <translation>
+            <numerusform>Son %n kaydı sakla</numerusform>
+        </translation>
     </message>
     <message>
-        <source>Player</source>
-        <translation>Oyuncu</translation>
+        <source>Save at level changes</source>
+        <translation>Bölüm değişiminde kaydet</translation>
     </message>
     <message>
-        <source>Saved</source>
-        <translation>Kaydedildi</translation>
-    </message>
-    <message>
-        <source>No saved games yet. Play the game, or import saves from an earlier installation.</source>
-        <translation>Henüz kayıtlı oyun yok. Oyunu oyna veya önceki bir kurulumdan kayıtları içe aktar.</translation>
+        <source>They are kept apart from your own six saves. The original game has none.</source>
+        <translation>Kendi altı kaydınızdan ayrı tutulurlar. Özgün oyunda bunlar yoktur.</translation>
     </message>
     <message>
         <source>Backups</source>
@@ -786,50 +1285,60 @@ The earlier folder is no longer there: %2</source>
         <translation>Yedek geri yüklendi</translation>
     </message>
     <message>
+        <source>The game has only six places for saves, and not enough are free. Saves in %1 take the places with the same number. Yours are backed up first.</source>
+        <translation>Oyunda yalnızca altı kayıt yeri var ve yeterince boş yer yok. %1 içindeki kayıtlar aynı numaralı yerlere geçer. Sizinkiler önce yedeklenir.</translation>
+    </message>
+    <message>
+        <source>The game is running</source>
+        <translation>Oyun çalışıyor</translation>
+    </message>
+    <message>
+        <source>Close it first, then try again.</source>
+        <translation>Önce oyunu kapatın, sonra yeniden deneyin.</translation>
+    </message>
+    <message>
         <source>Nothing was changed</source>
         <translation>Hiçbir şey değişmedi</translation>
     </message>
     <message numerus="yes">
-        <source>%n players</source>
+        <source>%n saved games</source>
         <translation>
-            <numerusform>%n oyuncu</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n saves</source>
-        <translation>
-            <numerusform>%n kayıt</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n damaged saves were left out:</source>
-        <translation>
-            <numerusform>%n bozuk kayıt alınmadı:</numerusform>
+            <numerusform>%n kayıtlı oyun</numerusform>
         </translation>
     </message>
     <message>
-        <source>The saves from before are kept in %1</source>
-        <translation>Önceki kayıtlar şurada saklanıyor: %1</translation>
+        <source>Damaged and left out: %1</source>
+        <translation>Bozuk olduğu için atlananlar: %1</translation>
+    </message>
+    <message>
+        <source>Backup: %1</source>
+        <translation>Yedek: %1</translation>
+    </message>
+    <message>
+        <source>Without a name</source>
+        <translation>Adsız</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n levels visited</source>
+        <translation>
+            <numerusform>%n bölüm ziyaret edildi</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Damaged: %1</source>
+        <translation>Bozuk: %1</translation>
+    </message>
+    <message>
+        <source>From the disc</source>
+        <translation>Diskten</translation>
+    </message>
+    <message>
+        <source>(made automatically)</source>
+        <translation>(otomatik oluşturuldu)</translation>
     </message>
     <message>
         <source>Choose the save folder</source>
         <translation>Kayıt klasörünü seç</translation>
-    </message>
-    <message>
-        <source>%1 (made automatically)</source>
-        <translation>%1 (otomatik yapıldı)</translation>
-    </message>
-    <message>
-        <source>Mission</source>
-        <translation>Görev</translation>
-    </message>
-    <message>
-        <source>State</source>
-        <translation>Durum</translation>
-    </message>
-    <message>
-        <source>Import takes over the players and saves of another game folder or backup. Saves belong to their players, so both are replaced together; what you have now is backed up first, and the source is only read.</source>
-        <translation>İçe aktarma, başka bir oyun klasöründeki veya yedekteki oyuncuları ve kayıtları alır. Kayıtlar oyuncularına bağlı olduğundan ikisi birlikte değiştirilir; şimdikiler önce yedeklenir, kaynak yalnızca okunur.</translation>
     </message>
     <message>
         <source>Choose the game folder or save folder to import from</source>
@@ -844,16 +1353,8 @@ The earlier folder is no longer there: %2</source>
         <translation>Kayıtların değiştirilsin mi?</translation>
     </message>
     <message>
-        <source>Players and saves are replaced by those in %1. The present ones are backed up first.</source>
-        <translation>Oyuncular ve kayıtlar %1 içindekilerle değiştirilir. Şimdikiler önce yedeklenir.</translation>
-    </message>
-    <message>
         <source>Import</source>
         <translation>İçe aktar</translation>
-    </message>
-    <message>
-        <source>The backup was not made</source>
-        <translation>Yedek alınamadı</translation>
     </message>
     <message>
         <source>Your saves go back to %1. The present saves are backed up first.</source>
@@ -866,34 +1367,6 @@ The earlier folder is no longer there: %2</source>
     <message>
         <source>That folder is never changed. To use the saves in it, choose Import saves.</source>
         <translation>O klasör hiçbir zaman değiştirilmez. İçindeki kayıtları kullanmak için “Kayıtları içe aktar” seçeneğini kullan.</translation>
-    </message>
-    <message>
-        <source>%1 (%2): missions up to %3 of 11</source>
-        <translation>%1 (%2): 11 görevden %3. göreve kadar</translation>
-    </message>
-    <message>
-        <source>no club name</source>
-        <translation>kulüp adı yok</translation>
-    </message>
-    <message>
-        <source>The player file cannot be read: %1</source>
-        <translation>Oyuncu dosyası okunamıyor: %1</translation>
-    </message>
-    <message>
-        <source>complete</source>
-        <translation>tam</translation>
-    </message>
-    <message>
-        <source>damaged</source>
-        <translation>bozuk</translation>
-    </message>
-    <message>
-        <source>The game folder holds players and saves of its own. Import them to keep playing with them here.</source>
-        <translation>Oyun klasöründe kendi oyuncuları ve kayıtları var. Burada onlarla devam etmek için içe aktar.</translation>
-    </message>
-    <message>
-        <source>There are no saves to back up</source>
-        <translation>Yedeklenecek kayıt yok</translation>
     </message>
 </context>
 <context>
@@ -908,16 +1381,8 @@ The earlier folder is no longer there: %2</source>
         <translation>Otomatik</translation>
     </message>
     <message>
-        <source>Enhanced</source>
-        <translation>Geliştirilmiş</translation>
-    </message>
-    <message>
         <source>Classic</source>
         <translation>Klasik</translation>
-    </message>
-    <message>
-        <source>The game as it was in 2002: 4:3 picture at 800&#xa0;×&#xa0;600, sharp pixels, its own pointer.</source>
-        <translation>Oyunun 2002&apos;deki hâli: 800&#xa0;×&#xa0;600, 4:3 görüntü, keskin pikseller, kendi imleci.</translation>
     </message>
     <message>
         <source>Display</source>
@@ -934,14 +1399,6 @@ The earlier folder is no longer there: %2</source>
     <message>
         <source>Aspect ratio</source>
         <translation>En boy oranı</translation>
-    </message>
-    <message>
-        <source>Original 4:3</source>
-        <translation>Orijinal 4:3</translation>
-    </message>
-    <message>
-        <source>Wide, fill the screen</source>
-        <translation>Geniş, ekranı doldur</translation>
     </message>
     <message>
         <source>Scaling</source>
@@ -976,32 +1433,80 @@ The earlier folder is no longer there: %2</source>
         <translation>Özel tam ekran</translation>
     </message>
     <message>
-        <source>Fills a wide screen, shows more of the city, smooth scaling and a pointer without delay. The rules stay the same.</source>
-        <translation>Geniş ekranı doldurur, şehrin daha fazlasını gösterir, yumuşak ölçekler, imleç gecikmez. Kurallar aynı kalır.</translation>
+        <source>Own mix</source>
+        <translation>Kendi karışımınız</translation>
     </message>
     <message>
-        <source>Wide shows more to the left and right. The picture is never stretched.</source>
-        <translation>Geniş, solda ve sağda daha fazlasını gösterir. Görüntü hiçbir zaman esnetilmez.</translation>
+        <source>Enhanced Low</source>
+        <translation>İyileştirilmiş, düşük</translation>
     </message>
     <message>
-        <source>%1 lines</source>
-        <translation>%1 satır</translation>
+        <source>Enhanced Medium</source>
+        <translation>İyileştirilmiş, orta</translation>
     </message>
     <message>
-        <source>%1 lines (original)</source>
-        <translation>%1 satır (orijinal)</translation>
+        <source>Enhanced High</source>
+        <translation>İyileştirilmiş, yüksek</translation>
     </message>
     <message>
-        <source>Game resolution</source>
-        <translation>Oyun çözünürlüğü</translation>
+        <source>Enhanced Ultra</source>
+        <translation>İyileştirilmiş, ultra</translation>
     </message>
     <message>
-        <source>More lines show more of the city; people, buttons and texts become smaller.</source>
-        <translation>Daha çok satır şehrin daha fazlasını gösterir; insanlar, düğmeler ve yazılar küçülür.</translation>
+        <source>Steam Deck</source>
+        <translation>Steam Deck</translation>
     </message>
     <message>
-        <source>How the game&apos;s picture is enlarged to the size of the screen.</source>
-        <translation>Oyun görüntüsünün ekran boyutuna nasıl büyütüleceği.</translation>
+        <source>The original picture, pixel for pixel.</source>
+        <translation>Pikseli pikseline özgün görüntü.</translation>
+    </message>
+    <message>
+        <source>Wide and smooth, for simple graphics chips.</source>
+        <translation>Geniş ve pürüzsüz; basit grafik yongaları için.</translation>
+    </message>
+    <message>
+        <source>Sharper images and soft light for most computers.</source>
+        <translation>Daha keskin ve yumuşak ışıklı.</translation>
+    </message>
+    <message>
+        <source>Finer images and richer light.</source>
+        <translation>Daha ince görüntüler ve daha zengin ışık.</translation>
+    </message>
+    <message>
+        <source>The finest images and all effects.</source>
+        <translation>En ince görüntüler ve tüm efektler.</translation>
+    </message>
+    <message>
+        <source>Made for its screen of 1280 × 800.</source>
+        <translation>1280 × 800 ekranı için hazırlandı.</translation>
+    </message>
+    <message>
+        <source>Original 16:10</source>
+        <translation>Özgün 16:10</translation>
+    </message>
+    <message>
+        <source>As wide as the screen</source>
+        <translation>Ekran kadar geniş</translation>
+    </message>
+    <message>
+        <source>Wide 16:9</source>
+        <translation>Geniş 16:9</translation>
+    </message>
+    <message>
+        <source>Ultrawide 21:9</source>
+        <translation>Ultra geniş 21:9</translation>
+    </message>
+    <message>
+        <source>Double wide 32:9</source>
+        <translation>Çift geniş 32:9</translation>
+    </message>
+    <message>
+        <source>Wide pictures really show more of the map on both sides. Nothing is stretched or cut off.</source>
+        <translation>Geniş görüntüler haritanın iki yanından gerçekten daha fazlasını gösterir. Hiçbir şey esnetilmez veya kesilmez.</translation>
+    </message>
+    <message>
+        <source>How the finished picture is fitted to the size of the screen.</source>
+        <translation>Bitmiş görüntünün ekran boyutuna nasıl uydurulduğu.</translation>
     </message>
     <message>
         <source>Window size</source>
@@ -1052,15 +1557,231 @@ The earlier folder is no longer there: %2</source>
         <translation>Kare hızı sınırı</translation>
     </message>
     <message>
+        <source>A lower limit saves battery. The speed of the game stays the same.</source>
+        <translation>Düşük sınır pil tasarrufu sağlar. Oyunun hızı değişmez.</translation>
+    </message>
+    <message>
         <source>In the background</source>
         <translation>Arka planda</translation>
     </message>
     <message>
-        <source>Lower rate while another window is in front. Saves battery.</source>
-        <translation>Başka bir pencere öndeyken hızı düşürür. Pil tasarrufu sağlar.</translation>
+        <source>Lower rate while another window is in front.</source>
+        <translation>Başka bir pencere öndeyken daha düşük hız.</translation>
     </message>
     <message>
-        <source>Audio</source>
+        <source>Colours</source>
+        <translation>Renkler</translation>
+    </message>
+    <message>
+        <source>Gamma</source>
+        <translation>Gama</translation>
+    </message>
+    <message>
+        <source>Brightens dark places without washing out bright ones.</source>
+        <translation>Parlak yerleri soldurmadan karanlık yerleri aydınlatır.</translation>
+    </message>
+    <message>
+        <source>Contrast</source>
+        <translation>Karşıtlık</translation>
+    </message>
+    <message>
+        <source>Difference between dark and bright.</source>
+        <translation>Karanlık ile aydınlık arasındaki fark.</translation>
+    </message>
+    <message>
+        <source>Saturation</source>
+        <translation>Doygunluk</translation>
+    </message>
+    <message>
+        <source>Strength of the colours.</source>
+        <translation>Renklerin gücü.</translation>
+    </message>
+    <message>
+        <source>Sharpness</source>
+        <translation>Keskinlik</translation>
+    </message>
+    <message>
+        <source>Makes edges of the finished picture crisper.</source>
+        <translation>Bitmiş görüntünün kenarlarını keskinleştirir.</translation>
+    </message>
+    <message>
+        <source>Original colours</source>
+        <translation>Özgün renkler</translation>
+    </message>
+    <message>
+        <source>Graphics</source>
+        <translation>Grafik</translation>
+    </message>
+    <message>
+        <source>These settings change only the picture. The rules and saved games stay the same.</source>
+        <translation>Bu ayarlar yalnızca görüntüyü değiştirir. Kurallar ve kayıtlı oyunlar aynı kalır.</translation>
+    </message>
+    <message>
+        <source>Enhanced picture</source>
+        <translation>İyileştirilmiş görüntü</translation>
+    </message>
+    <message>
+        <source>Builds the picture anew from the game&apos;s own images. Off shows the original, and the settings below have no effect.</source>
+        <translation>Görüntüyü oyunun kendi resimlerinden yeniden oluşturur. Kapalıyken özgün görüntü gösterilir ve aşağıdaki ayarların etkisi olmaz.</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Kapalı</translation>
+    </message>
+    <message>
+        <source>Smooth (Lanczos)</source>
+        <translation>Pürüzsüz (Lanczos)</translation>
+    </message>
+    <message>
+        <source>Sharp edges (FSR 1)</source>
+        <translation>Keskin kenarlar (FSR 1)</translation>
+    </message>
+    <message>
+        <source>Clean lines (xBRZ)</source>
+        <translation>Temiz çizgiler (xBRZ)</translation>
+    </message>
+    <message>
+        <source>Images</source>
+        <translation>Resimler</translation>
+    </message>
+    <message>
+        <source>Backgrounds</source>
+        <translation>Arka planlar</translation>
+    </message>
+    <message>
+        <source>Enlarges landscapes and buildings with this method.</source>
+        <translation>Manzaraları ve yapıları bu yöntemle büyütür.</translation>
+    </message>
+    <message>
+        <source>Figures and objects</source>
+        <translation>Figürler ve nesneler</translation>
+    </message>
+    <message>
+        <source>Enlarges people, animals and things with this method.</source>
+        <translation>İnsanları, hayvanları ve eşyaları bu yöntemle büyütür.</translation>
+    </message>
+    <message>
+        <source>%1 times</source>
+        <translation>%1 kat</translation>
+    </message>
+    <message>
+        <source>Enlargement</source>
+        <translation>Büyütme</translation>
+    </message>
+    <message>
+        <source>More is finer, but needs more graphics memory and cache.</source>
+        <translation>Yükseği daha incedir, ama daha çok grafik belleği ve önbellek ister.</translation>
+    </message>
+    <message>
+        <source>Soft edges</source>
+        <translation>Yumuşak kenarlar</translation>
+    </message>
+    <message>
+        <source>Figures get smooth outlines instead of stepped ones.</source>
+        <translation>Figürler basamaklı değil, pürüzsüz çizgilere sahip olur.</translation>
+    </message>
+    <message>
+        <source>Motion</source>
+        <translation>Hareket</translation>
+    </message>
+    <message>
+        <source>Smooth motion</source>
+        <translation>Akıcı hareket</translation>
+    </message>
+    <message>
+        <source>Fills in the movement between the game&apos;s 14 pictures a second.</source>
+        <translation>Oyunun saniyede çizdiği 14 görüntünün arasını hareketle doldurur.</translation>
+    </message>
+    <message>
+        <source>Camera</source>
+        <translation>Kamera</translation>
+    </message>
+    <message>
+        <source>How the view follows the hero.</source>
+        <translation>Görünümün kahramanı nasıl izlediği.</translation>
+    </message>
+    <message>
+        <source>Original steps</source>
+        <translation>Özgün adımlar</translation>
+    </message>
+    <message>
+        <source>Smooth, on whole pixels</source>
+        <translation>Akıcı, tam piksellerde</translation>
+    </message>
+    <message>
+        <source>Camera softness</source>
+        <translation>Kamera yumuşaklığı</translation>
+    </message>
+    <message>
+        <source>Lets the view start and stop more gently.</source>
+        <translation>Görünümün daha yumuşak başlayıp durmasını sağlar.</translation>
+    </message>
+    <message>
+        <source>Light and shadow</source>
+        <translation>Işık ve gölge</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Işık</translation>
+    </message>
+    <message>
+        <source>Lamps, fire and shots shine on their surroundings.</source>
+        <translation>Lambalar, ateş ve atışlar çevrelerini aydınlatır.</translation>
+    </message>
+    <message>
+        <source>Low</source>
+        <translation>Düşük</translation>
+    </message>
+    <message>
+        <source>Medium</source>
+        <translation>Orta</translation>
+    </message>
+    <message>
+        <source>High</source>
+        <translation>Yüksek</translation>
+    </message>
+    <message>
+        <source>Shadows</source>
+        <translation>Gölgeler</translation>
+    </message>
+    <message>
+        <source>Soft shadows have no hard pixels at their edge.</source>
+        <translation>Yumuşak gölgelerin kenarında sert pikseller olmaz.</translation>
+    </message>
+    <message>
+        <source>Original</source>
+        <translation>Özgün</translation>
+    </message>
+    <message>
+        <source>Soft</source>
+        <translation>Yumuşak</translation>
+    </message>
+    <message>
+        <source>Shadow strength</source>
+        <translation>Gölge gücü</translation>
+    </message>
+    <message>
+        <source>100% is as dark as in the original.</source>
+        <translation>%100 özgün oyundaki kadar koyudur.</translation>
+    </message>
+    <message>
+        <source>Shadow softness</source>
+        <translation>Gölge yumuşaklığı</translation>
+    </message>
+    <message>
+        <source>Width of the soft edge.</source>
+        <translation>Yumuşak kenarın genişliği.</translation>
+    </message>
+    <message>
+        <source>Contact shadows</source>
+        <translation>Temas gölgeleri</translation>
+    </message>
+    <message>
+        <source>Darkens the ground right under the feet, so figures stand more firmly.</source>
+        <translation>Ayakların hemen altını koyulaştırır; figürler yere daha sağlam basar.</translation>
+    </message>
+    <message>
+        <source>Sound</source>
         <translation>Ses</translation>
     </message>
     <message>
@@ -1080,6 +1801,10 @@ The earlier folder is no longer there: %2</source>
         <translation>Ses efektleri</translation>
     </message>
     <message>
+        <source>Voices</source>
+        <translation>Konuşmalar</translation>
+    </message>
+    <message>
         <source>These come on top of the volumes set inside the game.</source>
         <translation>Bunlar oyunun içindeki ses ayarlarına ek olarak uygulanır.</translation>
     </message>
@@ -1092,152 +1817,16 @@ The earlier folder is no longer there: %2</source>
         <translation>Sistem varsayılanı</translation>
     </message>
     <message>
-        <source>Audio device</source>
-        <translation>Ses aygıtı</translation>
-    </message>
-    <message>
         <source>System default follows the choice in your desktop settings.</source>
         <translation>Sistem varsayılanı, masaüstü ayarlarındaki seçimi izler.</translation>
     </message>
     <message>
+        <source>Sound device</source>
+        <translation>Ses aygıtı</translation>
+    </message>
+    <message>
         <source>%1 (not connected)</source>
         <translation>%1 (bağlı değil)</translation>
-    </message>
-    <message>
-        <source>Input</source>
-        <translation>Giriş</translation>
-    </message>
-    <message>
-        <source>Mouse pointer</source>
-        <translation>Fare imleci</translation>
-    </message>
-    <message>
-        <source>Drawn by the game</source>
-        <translation>Oyunun çizdiği</translation>
-    </message>
-    <message>
-        <source>Hardware pointer</source>
-        <translation>Donanım imleci</translation>
-    </message>
-    <message>
-        <source>Pointer</source>
-        <translation>İmleç</translation>
-    </message>
-    <message>
-        <source>The hardware pointer follows the mouse without delay. The game draws its own only as often as it draws a picture.</source>
-        <translation>Donanım imleci fareyi gecikmeden izler. Oyun kendi imlecini yalnızca görüntüyü çizdiği sıklıkta çizer.</translation>
-    </message>
-    <message>
-        <source>Keep the pointer in the window</source>
-        <translation>İmleci pencerede tut</translation>
-    </message>
-    <message>
-        <source>Helps with edge scrolling when there is a second screen.</source>
-        <translation>İkinci bir ekran varken kenarda kaydırmayı kolaylaştırır.</translation>
-    </message>
-    <message>
-        <source>100% is the speed set in the game&apos;s own options.</source>
-        <translation>%100, oyunun kendi seçeneklerinde ayarlanan hızdır.</translation>
-    </message>
-    <message>
-        <source>Use a controller</source>
-        <translation>Oyun kumandası kullan</translation>
-    </message>
-    <message>
-        <source>The left stick moves the pointer. Mouse and keyboard keep working.</source>
-        <translation>Sol çubuk imleci hareket ettirir. Fare ve klavye çalışmaya devam eder.</translation>
-    </message>
-    <message>
-        <source>Pointer speed</source>
-        <translation>İmleç hızı</translation>
-    </message>
-    <message>
-        <source>For the controller. The mouse follows your desktop settings.</source>
-        <translation>Oyun kumandası için. Fare, masaüstü ayarlarını izler.</translation>
-    </message>
-    <message>
-        <source>Keys of this program</source>
-        <translation>Bu programın tuşları</translation>
-    </message>
-    <message>
-        <source>Performance display on or off</source>
-        <translation>Başarım göstergesini aç veya kapat</translation>
-    </message>
-    <message>
-        <source>Full screen or window</source>
-        <translation>Tam ekran veya pencere</translation>
-    </message>
-    <message>
-        <source>Save a screenshot</source>
-        <translation>Ekran görüntüsü kaydet</translation>
-    </message>
-    <message>
-        <source>All other keys go to the game.</source>
-        <translation>Diğer tüm tuşlar oyuna gider.</translation>
-    </message>
-    <message>
-        <source>Goes straight to the main menu.</source>
-        <translation>Doğrudan ana menüye gider.</translation>
-    </message>
-    <message>
-        <source>Moving around the city</source>
-        <translation>Şehirde gezinme</translation>
-    </message>
-    <message>
-        <source>Scroll at the screen edge</source>
-        <translation>Ekran kenarında kaydır</translation>
-    </message>
-    <message>
-        <source>Move the pointer to the edge to scroll.</source>
-        <translation>Kaydırmak için imleci kenara götür.</translation>
-    </message>
-    <message>
-        <source>Scroll speed</source>
-        <translation>Kaydırma hızı</translation>
-    </message>
-    <message>
-        <source>Controller</source>
-        <translation>Oyun kumandası</translation>
-    </message>
-    <message>
-        <source>Gameplay</source>
-        <translation>Oynanış</translation>
-    </message>
-    <message>
-        <source>Saved games work with every setting on this page.</source>
-        <translation>Kayıtlı oyunlar bu sayfadaki her ayarla çalışır.</translation>
-    </message>
-    <message>
-        <source>Profile</source>
-        <translation>Profil</translation>
-    </message>
-    <message>
-        <source>Comfort</source>
-        <translation>Kolaylıklar</translation>
-    </message>
-    <message>
-        <source>Skip the intro films</source>
-        <translation>Açılış filmlerini atla</translation>
-    </message>
-    <message>
-        <source>Start</source>
-        <translation>Başlangıç</translation>
-    </message>
-    <message>
-        <source>Start the game directly</source>
-        <translation>Oyunu doğrudan başlat</translation>
-    </message>
-    <message>
-        <source>Skips this launcher. To see it again, start ijh-launcher with --launcher.</source>
-        <translation>Bu başlatıcıyı atlar. Yeniden görmek için ijh-launcher programını --launcher ile başlat.</translation>
-    </message>
-    <message>
-        <source>Game language</source>
-        <translation>Oyun dili</translation>
-    </message>
-    <message>
-        <source>Set by your copy of the game. The language of this launcher does not change it.</source>
-        <translation>Oyun kopyana göre belirlenir. Bu başlatıcının dili onu değiştirmez.</translation>
     </message>
 </context>
 <context>
@@ -1263,10 +1852,6 @@ The earlier folder is no longer there: %2</source>
         <translation>Klasördeki disk içeriği</translation>
     </message>
     <message>
-        <source>Original installer</source>
-        <translation>Orijinal kurulum programı</translation>
-    </message>
-    <message>
         <source>Game folder</source>
         <translation>Oyun klasörü</translation>
     </message>
@@ -1277,6 +1862,14 @@ The earlier folder is no longer there: %2</source>
     <message>
         <source>Unknown</source>
         <translation>Bilinmiyor</translation>
+    </message>
+    <message>
+        <source>North America</source>
+        <translation>Kuzey Amerika</translation>
+    </message>
+    <message>
+        <source>English</source>
+        <translation>İngilizce</translation>
     </message>
     <message>
         <source>The file or folder was not found</source>
@@ -1311,12 +1904,16 @@ The earlier folder is no longer there: %2</source>
         <translation>Oyun dosyaları eksik veya bozuk</translation>
     </message>
     <message>
-        <source>These files belong to another edition</source>
-        <translation>Bu dosyalar başka bir sürüme ait</translation>
+        <source>These files do not fit this copy</source>
+        <translation>Bu dosyalar bu kopyaya uymuyor</translation>
     </message>
     <message>
-        <source>This edition is already imported</source>
-        <translation>Bu sürüm zaten içe aktarılmış</translation>
+        <source>The game is already imported</source>
+        <translation>Oyun zaten içe aktarılmış</translation>
+    </message>
+    <message>
+        <source>This version of the game program is not known</source>
+        <translation>Oyun programının bu sürümü bilinmiyor</translation>
     </message>
     <message>
         <source>The files could not be read or written</source>
@@ -1367,16 +1964,32 @@ The earlier folder is no longer there: %2</source>
         <translation>Oyun verileri</translation>
     </message>
     <message>
-        <source>Campaign levels</source>
-        <translation>Senaryo bölümleri</translation>
+        <source>Levels</source>
+        <translation>Bölümler</translation>
     </message>
     <message>
-        <source>Multiplayer maps</source>
-        <translation>Çok oyunculu haritaları</translation>
+        <source>Sounds</source>
+        <translation>Sesler</translation>
     </message>
     <message>
-        <source>Team logos</source>
-        <translation>Takım armaları</translation>
+        <source>Saved games of the disc</source>
+        <translation>Diskteki kayıtlı oyunlar</translation>
+    </message>
+    <message>
+        <source>Program libraries of the publisher</source>
+        <translation>Yayıncının program kitaplıkları</translation>
+    </message>
+    <message>
+        <source>Cut short or altered, as in RIP versions</source>
+        <translation>RIP sürümlerdeki gibi kısaltılmış veya değiştirilmiş</translation>
+    </message>
+    <message>
+        <source>Missing, but not needed here</source>
+        <translation>Eksik, ama burada gerekli değil</translation>
+    </message>
+    <message>
+        <source>The program in this copy was changed by somebody else, so it is not started. Importing the copy restores the original program.</source>
+        <translation>Bu kopyadaki program başkası tarafından değiştirilmiş; bu yüzden başlatılmaz. Kopyayı içe aktarmak özgün programı geri getirir.</translation>
     </message>
     <message>
         <source>Films</source>
@@ -1387,32 +2000,8 @@ The earlier folder is no longer there: %2</source>
         <translation>Müzik</translation>
     </message>
     <message>
-        <source>Original settings file</source>
-        <translation>Orijinal ayar dosyası</translation>
-    </message>
-    <message>
-        <source>Manual</source>
-        <translation>Kılavuz</translation>
-    </message>
-    <message>
-        <source>Only empty stand-ins, as in RIP versions</source>
-        <translation>Yalnızca boş yer tutucular, RIP sürümlerindeki gibi</translation>
-    </message>
-    <message>
         <source>Missing: the game cannot start without it</source>
         <translation>Eksik: oyun bu olmadan başlayamaz</translation>
-    </message>
-    <message numerus="yes">
-        <source>Missing: %n campaign levels cannot be played</source>
-        <translation>
-            <numerusform>Eksik: %n senaryo bölümü oynanamaz</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>Missing: %n multiplayer maps cannot be played</source>
-        <translation>
-            <numerusform>Eksik: %n çok oyunculu haritası oynanamaz</numerusform>
-        </translation>
     </message>
     <message numerus="yes">
         <source>Missing: %n files</source>
@@ -1421,24 +2010,154 @@ The earlier folder is no longer there: %2</source>
         </translation>
     </message>
     <message>
-        <source>Missing</source>
-        <translation>Eksik</translation>
-    </message>
-    <message>
-        <source>The program of this edition is locked by the copy protection of its disc, so it cannot be started here. The program of the USA edition can.</source>
-        <translation>Bu sürümün programı, diskinin kopya korumasıyla kilitli olduğundan burada başlatılamaz. ABD sürümünün programı başlatılabilir.</translation>
-    </message>
-    <message>
-        <source>The program in this copy was changed by somebody else. It is never used.</source>
-        <translation>Bu kopyadaki program başkası tarafından değiştirilmiş. Hiçbir zaman kullanılmaz.</translation>
-    </message>
-    <message>
         <source>The program of this copy is not known, so it cannot be started here.</source>
         <translation>Bu kopyanın programı bilinmediği için burada başlatılamaz.</translation>
     </message>
     <message>
         <source>Unknown edition</source>
         <translation>Bilinmeyen sürüm</translation>
+    </message>
+</context>
+<context>
+    <name>ToolsPage</name>
+    <message>
+        <source>Tools</source>
+        <translation>Araçlar</translation>
+    </message>
+    <message>
+        <source>Look inside the game</source>
+        <translation>Oyunun içine bakın</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Başlat</translation>
+    </message>
+    <message>
+        <source>Inspector</source>
+        <translation>İnceleyici</translation>
+    </message>
+    <message>
+        <source>Shows levels, images, animations, sounds and texts of your copy. It changes nothing.</source>
+        <translation>Kopyanızdaki bölümleri, resimleri, animasyonları, sesleri ve metinleri gösterir. Hiçbir şeyi değiştirmez.</translation>
+    </message>
+    <message>
+        <source>Check the game files</source>
+        <translation>Oyun dosyalarını denetle</translation>
+    </message>
+    <message>
+        <source>Check</source>
+        <translation>Denetle</translation>
+    </message>
+    <message>
+        <source>Validate resources</source>
+        <translation>Kaynakları doğrula</translation>
+    </message>
+    <message>
+        <source>Reads every file and compares it with the original.</source>
+        <translation>Her dosyayı okur ve özgün olanla karşılaştırır.</translation>
+    </message>
+    <message>
+        <source>The inspector could not be started</source>
+        <translation>İnceleyici başlatılamadı</translation>
+    </message>
+    <message>
+        <source>Reading every file…</source>
+        <translation>Tüm dosyalar okunuyor…</translation>
+    </message>
+    <message>
+        <source>All files are in order</source>
+        <translation>Tüm dosyalar düzgün</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n files checked.</source>
+        <translation>
+            <numerusform>%n dosya denetlendi.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The files are intact, but parts of the game are missing</source>
+        <translation>Dosyalar sağlam, ama oyunun bazı bölümleri eksik</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n files have a problem</source>
+        <translation>
+            <numerusform>%n dosyada sorun var</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The Installation page lists them and can repair them.</source>
+        <translation>Kurulum sayfası bunları listeler ve onarabilir.</translation>
+    </message>
+    <message>
+        <source>The inspector is not installed. It is a separate download: put ijh-inspector next to this program.</source>
+        <translation>İnceleyici kurulu değil. Ayrıca indirilir: ijh-inspector dosyasını bu programın yanına koyun.</translation>
+    </message>
+    <message>
+        <source>Import the game first.</source>
+        <translation>Önce oyunu içe aktarın.</translation>
+    </message>
+</context>
+<context>
+    <name>ijh::launcher::FilePicker</name>
+    <message>
+        <source>Up</source>
+        <translation>Yukarı</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>Klasör</translation>
+    </message>
+    <message>
+        <source>Places</source>
+        <translation>Yerler</translation>
+    </message>
+    <message>
+        <source>Contents of the folder</source>
+        <translation>Klasörün içeriği</translation>
+    </message>
+    <message>
+        <source>Show all files</source>
+        <translation>Tüm dosyaları göster</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Aç</translation>
+    </message>
+    <message>
+        <source>Choose this folder</source>
+        <translation>Bu klasörü seç</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>Ev klasörü</translation>
+    </message>
+    <message>
+        <source>Downloads</source>
+        <translation>İndirilenler</translation>
+    </message>
+    <message>
+        <source>Documents</source>
+        <translation>Belgeler</translation>
+    </message>
+    <message>
+        <source>Desktop</source>
+        <translation>Masaüstü</translation>
+    </message>
+    <message>
+        <source>This computer</source>
+        <translation>Bu bilgisayar</translation>
+    </message>
+    <message>
+        <source>No suitable files here. “Show all files” lists the others.</source>
+        <translation>Burada uygun dosya yok. “Tüm dosyaları göster” ötekileri listeler.</translation>
+    </message>
+    <message>
+        <source>This folder is empty.</source>
+        <translation>Bu klasör boş.</translation>
     </message>
 </context>
 <context>
@@ -1505,6 +2224,10 @@ Connect the drive it is on and start again, or import the game below.</source>
 Bulunduğu sürücüyü bağlayıp yeniden başlat veya oyunu aşağıdan içe aktar.</translation>
     </message>
     <message>
+        <source>setup.exe or autorun.exe of the original disc. It is read, not run.</source>
+        <translation>Özgün diskteki setup.exe veya autorun.exe. Çalıştırılmaz, yalnızca okunur.</translation>
+    </message>
+    <message>
         <source>Search this computer</source>
         <translation>Bu bilgisayarda ara</translation>
     </message>
@@ -1515,10 +2238,6 @@ Bulunduğu sürücüyü bağlayıp yeniden başlat veya oyunu aşağıdan içe a
     <message>
         <source>Open the launcher without the game</source>
         <translation>Başlatıcıyı oyun olmadan aç</translation>
-    </message>
-    <message>
-        <source>Choose the folder that contains ijwin.exe</source>
-        <translation>ijwin.exe dosyasını içeren klasörü seç</translation>
     </message>
     <message>
         <source>Installer</source>
@@ -1539,6 +2258,10 @@ Bulunduğu sürücüyü bağlayıp yeniden başlat veya oyunu aşağıdan içe a
     <message>
         <source>Import game</source>
         <translation>Oyunu içe aktar</translation>
+    </message>
+    <message>
+        <source>Its program was changed by somebody else. The import restores the original program.</source>
+        <translation>İçindeki program başkası tarafından değiştirilmiş. İçe aktarma özgün programı geri getirir.</translation>
     </message>
     <message>
         <source>Import progress</source>
@@ -1601,16 +2324,16 @@ Bulunduğu sürücüyü bağlayıp yeniden başlat veya oyunu aşağıdan içe a
         <translation>İçinde disk kalıbı veya oyun olan bir ZIP, 7z ya da RAR dosyası.</translation>
     </message>
     <message>
-        <source>setup.exe of the original disc. It is read, not run.</source>
-        <translation>Orijinal diskteki setup.exe. Çalıştırılmaz, yalnızca okunur.</translation>
-    </message>
-    <message>
         <source>Installed game</source>
         <translation>Kurulu oyun</translation>
     </message>
     <message>
         <source>A folder in which the game was installed earlier.</source>
         <translation>Oyunun daha önce kurulduğu bir klasör.</translation>
+    </message>
+    <message>
+        <source>Choose the folder that contains IJWIN.EXE</source>
+        <translation>IJWIN.EXE dosyasını içeren klasörü seçin</translation>
     </message>
     <message>
         <source>Extracted files</source>
@@ -1715,6 +2438,10 @@ Bulunduğu sürücüyü bağlayıp yeniden başlat veya oyunu aşağıdan içe a
         <translation>Yer: %1</translation>
     </message>
     <message>
+        <source>Program checksum: %1</source>
+        <translation>Programın sağlama toplamı: %1</translation>
+    </message>
+    <message>
         <source>Region: %1</source>
         <translation>Bölge: %1</translation>
     </message>
@@ -1733,14 +2460,6 @@ Bulunduğu sürücüyü bağlayıp yeniden başlat veya oyunu aşağıdan içe a
     <message>
         <source>Put these files next to the CUE file, then choose it again:</source>
         <translation>Bu dosyaları CUE dosyasının yanına koy ve onu yeniden seç:</translation>
-    </message>
-    <message>
-        <source>This copy cannot be started on its own</source>
-        <translation>Bu kopya tek başına başlatılamaz</translation>
-    </message>
-    <message>
-        <source>Its data can be imported. Add the USA edition with “Add another original” to play.</source>
-        <translation>Verileri içe aktarılabilir. Oynamak için “Başka bir orijinal kopya ekle” ile ABD sürümünü ekle.</translation>
     </message>
     <message>
         <source>This original can be imported, but parts are missing</source>
@@ -1847,24 +2566,28 @@ Bulunduğu sürücüyü bağlayıp yeniden başlat veya oyunu aşağıdan içe a
         <translation>Görüntü</translation>
     </message>
     <message>
-        <source>Audio</source>
-        <translation>Ses</translation>
-    </message>
-    <message>
-        <source>Input</source>
-        <translation>Giriş</translation>
-    </message>
-    <message>
-        <source>Gameplay</source>
-        <translation>Oynanış</translation>
-    </message>
-    <message>
         <source>Saves</source>
         <translation>Kayıtlar</translation>
     </message>
     <message>
-        <source>Multiplayer</source>
-        <translation>Çok oyunculu</translation>
+        <source>Graphics</source>
+        <translation>Grafik</translation>
+    </message>
+    <message>
+        <source>Image cache</source>
+        <translation>Görüntü önbelleği</translation>
+    </message>
+    <message>
+        <source>Sound</source>
+        <translation>Ses</translation>
+    </message>
+    <message>
+        <source>Controls</source>
+        <translation>Kontroller</translation>
+    </message>
+    <message>
+        <source>Tools</source>
+        <translation>Araçlar</translation>
     </message>
     <message>
         <source>Diagnostics</source>
@@ -1873,6 +2596,14 @@ Bulunduğu sürücüyü bağlayıp yeniden başlat veya oyunu aşağıdan içe a
     <message>
         <source>The settings could not be saved</source>
         <translation>Ayarlar kaydedilemedi</translation>
+    </message>
+    <message>
+        <source>%1: choose   %2: back   Right stick: scroll</source>
+        <translation>%1: seç   %2: geri   Sağ çubuk: kaydır</translation>
+    </message>
+    <message>
+        <source>%1: choose   %2: menu   %3/%4: page   %5: play</source>
+        <translation>%1: seç   %2: menü   %3/%4: sayfa   %5: oyna</translation>
     </message>
     <message>
         <source>Language and look</source>
@@ -1897,6 +2628,23 @@ Bulunduğu sürücüyü bağlayıp yeniden başlat veya oyunu aşağıdan içe a
     <message>
         <source>Dark</source>
         <translation>Koyu</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Boyut</translation>
+    </message>
+    <message>
+        <source>From the next start of the launcher:</source>
+        <translation>Başlatıcının bir sonraki açılışından itibaren:</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <comment>percent</comment>
+        <translation>%%1</translation>
+    </message>
+    <message>
+        <source>Size of the desktop</source>
+        <translation>Masaüstü boyutu</translation>
     </message>
     <message>
         <source>Stop the import?</source>

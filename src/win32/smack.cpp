@@ -29,6 +29,7 @@ double precise_ms() { timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return dou
 uint32_t SmackSoundUseMSS(uint32_t) { return 1; }
 uint32_t SmackSoundCheck() { return 1; }
 uint32_t SmackOpen(const char* name, uint32_t, uint32_t) {
+    if (const std::string_view n = name; g_options.skip_intro && n.size() >= 9 && strncasecmp(n.data() + n.size() - 9, "INTRO.SMK", 9) == 0) return 0;
     std::string error;
     auto film = std::make_unique<Film>();
     film->movie = video::Smacker::open(host_path(name, false), error);
@@ -59,12 +60,12 @@ void SmackVolumePan(uint32_t, uint32_t, uint32_t volume, uint32_t) {
 void SmackToBuffer(Smack*, uint32_t left, uint32_t top, uint32_t pitch, uint32_t height, addr buffer, uint32_t) {
     if (g_film) { g_film->buffer = buffer; g_film->left = left; g_film->top = top; g_film->pitch = pitch; g_film->lines = height; }
 }
-uint32_t SmackDoFrame(Smack* s) {
+uint32_t SmackDoFrame(Smack*) {
     if (!g_film) return 0;
     Film& f = *g_film;
-    const int w = f.movie->width();
-    for (uint32_t y = 0; y < s->height && y + f.top < f.lines; ++y)
-        std::memcpy(ptr<uint8_t>(f.buffer) + (y + f.top) * f.pitch + f.left, f.movie->pixels().data() + size_t(y) * size_t(w), size_t(w));
+    const uint32_t w = uint32_t(f.movie->width()), h = uint32_t(f.movie->height()), shown = f.left < f.pitch ? std::min(w, f.pitch - f.left) : 0;
+    for (uint32_t y = 0; y < h && y + f.top < f.lines; ++y)
+        std::memcpy(ptr<uint8_t>(f.buffer) + (y + f.top) * f.pitch + f.left, f.movie->pixels().data() + size_t(y) * w, shown);
     if (!f.started) {
         f.started = true; f.begin_ms = precise_ms();
         const auto l = mixer().lock();

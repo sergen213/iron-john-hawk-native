@@ -27,24 +27,26 @@ template <> struct Names<Shadows> { static constexpr std::string_view v[] = {"or
 
 struct Reader {
     const IniFile& ini;
+    bool* good = nullptr;                          // told about values that are not understood
+    void bad(std::string_view key, std::string_view text) const { if (good) *good = false; else log::warn(log::Cat::App, "config: ignoring {}={}", key, text); }
     template <class T> void operator()(std::string_view key, T& out, double lo = 0, double hi = 0) const {
         const std::string text = ini.get(key, "\x01");
         if (text == "\x01") return;
         if constexpr (std::is_same_v<T, std::string>) out = text;
         else if constexpr (std::is_same_v<T, fs::path>) out = fs::path(text);
         else if constexpr (std::is_same_v<T, bool>) {
-            if (text == "true" || text == "1" || text == "yes") out = true;
-            else if (text == "false" || text == "0" || text == "no") out = false;
-            else log::warn(log::Cat::App, "config: ignoring {}={}", key, text);
+            if (text == "true" || text == "1" || text == "yes" || text == "on") out = true;
+            else if (text == "false" || text == "0" || text == "no" || text == "off") out = false;
+            else bad(key, text);
         }
         else if constexpr (std::is_enum_v<T>) {
             for (size_t i = 0; i < std::size(Names<T>::v); ++i)
                 if (text == Names<T>::v[i]) { out = T(i); return; }
-            log::warn(log::Cat::App, "config: ignoring {}={}", key, text);
+            bad(key, text);
         } else {
             T value{};
             const auto [p, ec] = std::from_chars(text.data(), text.data() + text.size(), value);
-            if (ec != std::errc{} || p != text.data() + text.size() || !std::isfinite(double(value))) { log::warn(log::Cat::App, "config: ignoring {}={}", key, text); return; }
+            if (ec != std::errc{} || p != text.data() + text.size() || !std::isfinite(double(value))) { bad(key, text); return; }
             out = hi > lo ? std::clamp(value, T(lo), T(hi)) : value;
         }
     }
@@ -75,7 +77,7 @@ template <class S, class V> void visit(S& s, V&& f) {
     f("input.mouse_sensitivity", s.mouse_sensitivity, 0.1, 10); f("input.controller", s.controller);
     f("input.stick_dead_zone", s.stick_dead_zone, 0, 90); f("input.stick_curve", s.stick_curve, 0.25, 4); f("input.stick_snap", s.stick_snap); f("input.stick_direct", s.stick_direct); f("input.rumble", s.rumble, 0, 100);
     f("gameplay.skip_intro", s.skip_intro); f("gameplay.autosaves", s.autosaves, 0, 20);
-    f("launcher.skip", s.skip_launcher); f("launcher.language", s.launcher_language); f("launcher.theme", s.launcher_theme);
+    f("launcher.skip", s.skip_launcher); f("launcher.language", s.launcher_language); f("launcher.theme", s.launcher_theme); f("launcher.scale", s.launcher_scale, 0, 200);
     f("debug.log_level", s.log_level); f("debug.overlay", s.overlay);
 }
 } // namespace
@@ -119,6 +121,15 @@ std::string IniFile::get(std::string_view key, std::string_view fallback) const 
     return it == values_.end() ? std::string(fallback) : it->second;
 }
 
+bool Settings::set(std::string_view key, std::string_view value) {
+    IniFile ini, known;
+    visit(*this, Writer{known});
+    if (known.get(key, "\x01") == "\x01") return false;
+    ini.set(key, std::string(value));
+    bool good = true;
+    visit(*this, Reader{ini, &good});
+    return good;
+}
 Settings Settings::load(const fs::path& p) {
     IniFile ini;
     ini.load(p);
@@ -145,7 +156,7 @@ void Settings::apply(Preset p) {
     filter = Filter::Smooth; aspect = Aspect::Auto;
     switch (p) {
     case Preset::Low: background_upscaler = sprite_upscaler = Upscaler::Off; upscale_factor = 2; lighting = Level::Off; shadows = Shadows::Original; break;
-    case Preset::SteamDeck: upscale_factor = 2; lighting = Level::Low; contact_shadows = 20; break; // 1280x800 is twice the original in both directions
+    case Preset::SteamDeck: upscale_factor = 2; lighting = Level::Low; contact_shadows = 20; sharpness = 15; break; // 1280x800 is twice the original in both directions
     case Preset::Medium: upscale_factor = 2; lighting = Level::Low; contact_shadows = 20; break;
     case Preset::High: upscale_factor = 3; lighting = Level::Medium; contact_shadows = 30; break;
     case Preset::Ultra: lighting = Level::High; contact_shadows = 30; break;

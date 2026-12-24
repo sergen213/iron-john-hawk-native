@@ -16,6 +16,16 @@ The project was copied from Hooligans, a local project of the same owner under G
 
 The full texts are in `packaging/licences/compiled-in`.
 
+## Code taken over
+
+| Component | Commit or version | File here | Licence |
+|---|---|---|---|
+| [xBRZ](https://github.com/atheros/xbrzscale), rules and constants | 1.8, `a2d8dce` | `src/enhance/xbrz.cpp` | GPL-3.0, © Zenju |
+| [AMD FidelityFX Super Resolution 1.0](https://github.com/GPUOpen-Effects/FidelityFX-FSR) (`ffx_fsr1.h`), written after it | v1.20210629 | `src/enhance/kernels.inc` | MIT, © 2021 Advanced Micro Devices, Inc. |
+| [rardecode](https://github.com/nwaples/rardecode), ported from Go | see the file | `src/installer/rar.cpp`, `rar_ppm.h`, `rar_ppm.cpp` | BSD-2-Clause, © 2015 Nicholas Waples |
+
+The notices are at the beginning of these files.
+
 ## Shared libraries
 
 | Component | Licence |

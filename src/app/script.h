@@ -2,8 +2,8 @@
 // Replays recorded input against the running game and saves exact guest pictures. One command per line:
 //   wait MS | move DX DY (relative, game pixels) | press|release left|right | click [left|right]
 //   key NAME [MS] | hold NAME | let NAME (straight to the game) | keyboard NAME [MS] (as if typed: through the window and the key assignment)
-//   pad COMMAND (a virtual gamepad, see input/virtual_pad.h)
-//   steps N (of a running level, 14.4 a second) | ticks N (of the game's 72 Hz clock) | change TIMEOUT | stable MS TIMEOUT | film_end TIMEOUT
+//   pad COMMAND (a virtual gamepad, see input/virtual_pad.h) | screen level|inventory|dialog|page TIMEOUT (waits for it)
+//   level (wait until one runs, with Space for the loading picture) | steps N (of a running level, 14.4 a second) | ticks N (of the game's 72 Hz clock) | change TIMEOUT | stable MS TIMEOUT | film_end TIMEOUT
 //   shot FILE.png | window FILE.png | mark TEXT | copy GUEST_PATH FILE | wait_exit SECONDS | quit
 #include <filesystem>
 #include <functional>

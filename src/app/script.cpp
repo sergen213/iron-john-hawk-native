@@ -2,12 +2,14 @@
 #include "core/log.h"
 #include "formats/png.h"
 #include "game/game.h"
+#include "input/game_view.h"
 #include "input/keys.h"
 #include "input/virtual_pad.h"
 #include "runtime/guest.h"
 #include "win32/host.h"
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_keyboard.h>
+#include <algorithm>
 #include <cstring>
 #include <fstream>
 #include <sstream>
@@ -73,7 +75,24 @@ ScriptResult run_script(const fs::path& file, const fs::path& out, FrameStore& f
             sleep(40);
         }
         else if (op == "pad") { if (const std::string e = input::virtual_pad(s, sleep); !e.empty()) return wrong(e); }
+        else if (op == "screen") {
+            constexpr std::string_view names[] = {"level", "inventory", "dialog", "page"}; // input::Screen
+            s >> a >> x;
+            const auto n = std::ranges::find(names, a);
+            if (n == std::end(names)) return wrong("unknown screen " + a);
+            for (const auto end = clock::now() + std::chrono::milliseconds(x); input::look_at_game().screen != input::Screen(n - names); sleep(10))
+                if (clock::now() > end || guest::has_exited()) return wrong("the game does not show: " + a);
+        }
         else if (op == "ticks") { s >> x; for (const uint64_t end = win32::clock_ticks() + uint64_t(x); win32::clock_ticks() < end && !guest::has_exited();) std::this_thread::sleep_for(1ms); }
+        else if (op == "level") { // leaves loading pictures and dialogs until a level runs
+            const uint64_t before = game::level_steps();
+            const auto space = *input::to_dik(SDL_SCANCODE_SPACE);
+            for (int n = 0; game::level_steps() < before + 3; ++n) {
+                if (n > 240 || guest::has_exited()) return wrong("no level began");
+                if (n % 2 == 0) { win32::feed_key(space, true); sleep(150); win32::feed_key(space, false); }
+                sleep(250);
+            }
+        }
         else if (op == "steps") { // of the level loop
             s >> x;
             const uint64_t end = game::level_steps() + uint64_t(x);

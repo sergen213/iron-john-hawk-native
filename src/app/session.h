@@ -12,6 +12,7 @@ struct SessionOptions {
     std::filesystem::path save_dir;
     int view_width = 640;                           // game pixels, see game::view_width
     bool check_scene = false;                       // compare the captured scene with every picture of the game
+    int load_slot = -1;                             // start in this saved game; -1: main menu
     std::string arguments;                          // for the original program: a level file, /R FILE or /W FILE
 };
 // Loads the user's executable with its libraries and starts it. One session per process.

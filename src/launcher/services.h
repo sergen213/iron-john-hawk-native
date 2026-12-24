@@ -20,7 +20,8 @@ struct InstallerApi {
 struct Services {
     Paths paths;
     InstallerApi installer;
-    std::filesystem::path game_binary; // ijh-native
+    std::filesystem::path game_binary;            // ijh-native
     std::vector<std::string> directory_arguments; // --config-dir and --data-dir as given to the launcher; for every run of the game
+    std::filesystem::path inspector_binary;       // ijh-inspector; empty when it is not installed
 };
 } // namespace ijh::launcher

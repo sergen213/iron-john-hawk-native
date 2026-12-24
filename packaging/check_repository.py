@@ -13,7 +13,7 @@ MAX_TRACKED = 2 << 20
 EXEMPT = {"scripts/reference/relay.reg"}  # our own trace settings for the reference Wine prefix
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".jxl", ".avif", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".tga", ".pcx", ".qoi",
                     ".dds", ".ktx", ".ktx2", ".psd", ".xcf", ".kra", ".ico", ".svg"}
-IMAGE_FOLDERS = ("packaging/icon/", "src/launcher/art/")
+IMAGE_FOLDERS = ("packaging/icon/", "src/launcher/art/", "src/inspector/art/")
 IMAGE_MAGIC = (b"\x89PNG\r\n", b"\xff\xd8\xff", b"GIF8", b"DDS ", b"qoif", b"\xffTGA", b"8BPS", b"gimp xcf")
 # Names that Ghidra and IDA invent. A few may be quoted in documents; a listing has many.
 DECOMPILER = re.compile(rb"\b(?:FUN_[01][0-9a-f]{7}|DAT_[01][0-9a-f]{7}|undefined[1248]|[a-z]{1,3}Var[0-9]+|unaff_[A-Z]+|in_FS_OFFSET"
@@ -30,7 +30,7 @@ def problems_in(name, path, hashes):
         yield f"larger than {MAX_TRACKED} bytes"
     if suffix in IMAGE_EXTENSIONS or data.startswith(IMAGE_MAGIC) or data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         if not name.startswith(IMAGE_FOLDERS):
-            yield "image outside packaging/icon and src/launcher/art"
+            yield "image outside of the folders for our own art"
     elif suffix in GAME_EXTENSIONS and name not in EXEMPT:
         yield f"extension {path.suffix} is not allowed"
     if error := embedded_error(data):

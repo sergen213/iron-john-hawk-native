@@ -87,15 +87,15 @@ uint32_t AIL_set_sample_file(uint32_t h, const uint8_t* file, int32_t) {
     audio::Voice v;
     v.group = audio::Group::Effects;
     bool format = false;
-    for (uint32_t at = 12; at + 8 <= end;) {
+    for (uint64_t at = 12; at + 8 <= end;) {
         const uint32_t n = word(at + 4);
-        if (std::memcmp(file + at, "fmt ", 4) == 0 && n >= 16) {
+        if (std::memcmp(file + at, "fmt ", 4) == 0 && n >= 16 && at + 24 <= end) {
             const uint32_t kind = word(at + 8), rate = word(at + 12), bits = word(at + 20) >> 16;
             format = (kind & 0xffff) == 1 && (bits == 8 || bits == 16) && rate && ((kind >> 16) == 1 || (kind >> 16) == 2);
             v.format = {int(rate), int(kind >> 16), int(bits)};
             v.rate = int(rate);
-        } else if (std::memcmp(file + at, "data", 4) == 0) { v.data = file + at + 8; v.bytes = std::min(n, end - at - 8); break; }
-        at += 8 + n + (n & 1);
+        } else if (std::memcmp(file + at, "data", 4) == 0) { v.data = file + at + 8; v.bytes = uint32_t(std::min<uint64_t>(n, end - at - 8)); break; }
+        at += 8 + uint64_t(n) + (n & 1);
     }
     if (!format || !v.data) { set_error("Unsupported sound format"); return 0; }
     const auto l = g_mixer.lock();

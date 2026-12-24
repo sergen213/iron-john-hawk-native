@@ -1,4 +1,5 @@
 #include "core/log.h"
+#include "enhance/key.h"
 #include "runtime/guest.h"
 #include "scene/replay.h"
 #include "win32/host.h"
@@ -40,15 +41,7 @@ std::vector<uint16_t> g_overlay_last;
 std::mutex g_check_mutex;
 Check g_check;
 
-uint64_t hash(const void* data, size_t n, uint64_t h) {           // wyhash-like; the keys also name files of the cache
-    const auto* p = static_cast<const uint8_t*>(data);
-    const auto mix = [](uint64_t a, uint64_t b) { const auto r = static_cast<unsigned __int128>(a) * b; return uint64_t(r) ^ uint64_t(r >> 64); };
-    h ^= n * 0x9e3779b97f4a7c15ull;
-    while (n >= 16) { uint64_t a, b; std::memcpy(&a, p, 8); std::memcpy(&b, p + 8, 8); h = mix(a ^ 0xa0761d6478bd642full, b ^ h); p += 16; n -= 16; }
-    uint64_t t[2] = {};
-    std::memcpy(t, p, n);
-    return mix(t[0] ^ 0xe7037ed1a0b428dbull, t[1] ^ h);
-}
+using enhance::hash;
 uint32_t from_555(uint16_t v) { const auto w = [](uint32_t c) { return c << 3 | c >> 2; }; return w(v >> 10 & 31) | w(v >> 5 & 31) << 8 | w(v & 31) << 16 | 0xff000000u; }
 uint32_t from_565(uint16_t v) { const uint32_t r = v >> 11, g = v >> 5 & 63, b = v & 31; return (r << 3 | r >> 2) | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2) << 16 | 0xff000000u; }
 
@@ -97,8 +90,7 @@ ImagePtr image_of(const Surface& s, const uint16_t* palette, bool palette_555) {
     const bool coded = s.type == 4 || s.type == 6;
     if (coded && !palette) return nullptr;
     const size_t bytes = s.type <= 2 ? size_t(s.w) * size_t(s.h) * 2 : s.bytes;
-    uint64_t key = hash(ptr(s.data), bytes, uint64_t(s.type) << 48 | uint64_t(uint32_t(s.w)) << 24 | uint32_t(s.h) | uint64_t(palette_555) << 60);
-    if (coded) key = hash(palette, 512, key);
+    const uint64_t key = enhance::picture_key(s.type, s.w, s.h, ptr(s.data), bytes, coded ? palette : nullptr, palette_555);
     auto& slot = g_images[key];
     if (!slot) { slot = decode(s, palette, palette_555); slot->key = key; }
     return slot;
@@ -106,6 +98,7 @@ ImagePtr image_of(const Surface& s, const uint16_t* palette, bool palette_555) {
 
 bool g_passing[32];                                               // light slots that were free when the level began
 uint32_t g_serials[256];
+int g_ages[256];                                                  // pictures since the object appeared
 bool g_alive[256];
 // Shadows do not name their object. They lie where it stands, on the floor below it: at its x, and between its own height
 // and that of the map's plane.
@@ -138,7 +131,8 @@ void on_tiles(Call& c) {
     if (g_images.size() > 6000) g_images.clear();                 // pictures in flight keep what they use
     for (int n = 0; n < 256; ++n) {
         const bool alive = ref<uint32_t>(kObjects + addr(n) * kObjectSize) != 0;
-        if (alive && !g_alive[n]) ++g_serials[n];
+        if (alive && !g_alive[n]) { ++g_serials[n]; g_ages[n] = 0; }
+        else ++g_ages[n];
         g_alive[n] = alive;
     }
     g_in_tiles = true;
@@ -185,7 +179,7 @@ void on_blit(Call& c) {
             if (d.object < 0) d.object = object_at(x + cx, y + cy);
             if (d.object >= 0) {
                 const addr o = kObjects + addr(d.object) * kObjectSize;
-                d.serial = g_serials[d.object];
+                d.serial = g_serials[d.object]; d.age = g_ages[d.object];
                 d.foot_x = int(ref<double>(o + 0x0c)) - cx; d.foot_y = int(ref<double>(o + 0x14) - ref<double>(o + 0x1c)) - cy;
                 for (const auto& other : g_scene->sprites) if (other.object == d.object && other.image->shadow == d.image->shadow) ++d.part;
             }
@@ -204,11 +198,7 @@ ImagePtr scenery_of(const Mask& m) {
     const auto* rows = ptr<uint16_t>(m.rows);
     const auto* runs = ptr<uint8_t>(m.runs);
     const auto cell = [&](int cx, int cy) { return cx < map.columns && cy < map.rows ? ref<int16_t>(map.cells + addr(cy * map.columns + cx) * 4) : int16_t(0); };
-    uint64_t key = hash(rows, size_t(h) * 2, uint64_t(m.x0) << 48 | uint64_t(m.y0) << 32 | uint64_t(m.x1) << 16 | m.y1);
-    size_t last = rows[h - 1];
-    for (int x = 0; x <= w && last < 0x20000;) x += runs[last++];
-    key = hash(runs, last, key);
-    for (int cy = m.y0 / th; cy <= (m.y1 - 1) / th; ++cy) for (int cx = m.x0 / tw; cx <= (m.x1 - 1) / tw; ++cx) { const int16_t v = cell(cx, cy); key = hash(&v, 2, key ^ ref<uint16_t>(0x51246c)); }
+    const uint64_t key = enhance::scenery_key({m.x0, m.y0, m.x1, m.y1, rows, runs}, tw, th, ref<uint16_t>(0x51246c), cell);
     auto& slot = g_images[key];
     if (slot) return slot;
     auto image = std::make_shared<Image>();

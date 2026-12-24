@@ -163,12 +163,13 @@ Header of 32 bytes: u32 version 7, u32 0, u32 number of areas, u32 number of way
 | 0x8B | u32 | not 0: light area |
 | 0x8F | u8[3] | colour of a light area |
 | 0x9F | u8 | mask: 0 none, 1 or 2 present |
-| 0xA0 | s16[4] | mask on the map: left, top, right, bottom |
+| 0xA0 | s16[4] | mask on the map: left, top, right, bottom; right and bottom are exclusive |
 | 0xA8 | u16[2] | bytes of run data, rows |
 | 0xB4 | double each | slope of each side |
 
-If there is a mask (and the area is no light), its data follows the record: a u16 per row with the start of its runs, then the runs as u8 lengths, outside and
-inside in turn. The files leave out the last column.
+If there is a mask (and the area is no light), its data follows the record: a u16 per row with the start of its runs, then the runs as u8 lengths, shown
+and hidden in turn, starting with a shown run that is often 0 long. The runs of a row add up to right - left. One row more than bottom - top is stored;
+the program does not use it (0x401b64).
 
 | Kind | Effect |
 |---|---|

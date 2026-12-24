@@ -4,6 +4,7 @@
 #include "app/script.h"
 #include "app/session.h"
 #include "core/log.h"
+#include "enhance/generate.h"
 #include "game/game.h"
 #include "installer/cli.h"
 #include "installer/installer.h"
@@ -43,7 +44,18 @@ struct NullHost final : win32::Host {
     void present(const win32::Frame& f) override { frames.store(f); }
     int message_box(std::string_view t, std::string_view, uint32_t) override { log::warn(log::Cat::App, "message box: {}", t); return 1; }
 };
-constexpr const char* kBenchmarkScript = "wait 8000\nmark ready\n";
+// Leaves the loading picture and lets the level run for two seconds.
+constexpr const char* kBenchmarkScript = "level\nsteps 30\nmark ready\n";
+int run_resources(std::vector<std::string> args, const fs::path& game_dir) { // the tool next to this program
+    std::error_code ec;
+    std::string tool = (fs::read_symlink("/proc/self/exe", ec).parent_path() / "ijh-resources").string(), option = "--game-dir", dir = game_dir.string();
+    std::vector<char*> argv{tool.data()};
+    for (auto& a : args) argv.push_back(a.data());
+    argv.push_back(option.data()); argv.push_back(dir.data()); argv.push_back(nullptr);
+    execv(tool.c_str(), argv.data());
+    std::cerr << "ijh-resources is not installed next to ijh-native.\n";
+    return 1;
+}
 std::string g_crash;
 } // namespace
 
@@ -52,7 +64,7 @@ int main(int argc, char** argv) {
     Paths paths = Paths::from_environment();
     Settings settings;
     app::CommandLine cl = app::parse(argc, argv, paths, settings);
-    if (!cl.installer_args.empty()) return installer::run_cli(cl.installer_args, paths).value_or(2);
+    if (const auto status = installer::run_cli(cl.arguments, paths)) return *status;
     if (!cl.error.empty()) { std::cerr << cl.error << "\nTry --help.\n"; return 2; }
     if (cl.help) { std::cout << app::kHelp; return 0; }
     if (cl.version) { std::cout << "ijh-native " IJH_VERSION "\n"; return 0; }
@@ -64,6 +76,8 @@ int main(int argc, char** argv) {
 
     if (settings.game_dir.empty())
         for (const auto& i : installer::list_installations(paths)) if (i.version.supported) { settings.game_dir = i.game_dir; break; }
+    if (std::ranges::any_of(cl.arguments, [](const auto& a) { return enhance::is_command(a); })) return enhance::run_cli(cl.arguments, settings, paths);
+    if (!cl.inspect.empty()) return run_resources(cl.inspect, settings.game_dir);
     if (cl.self_test) return app::self_test(settings, paths, cl.self_test_json);
     if (cl.diagnostics || !cl.export_diagnostics.empty()) {
         const std::string r = app::report(settings, paths);
@@ -85,7 +99,7 @@ int main(int argc, char** argv) {
     if (!version.supported) return fail("This version of the game is not supported: " + version.label + "\n" + settings.game_dir.string(), !cl.headless);
 
     app::SessionOptions o;
-    o.settings = settings; o.paths = paths; o.arguments = cl.game_arguments; o.check_scene = cl.check_scene;
+    o.settings = settings; o.paths = paths; o.arguments = cl.game_arguments.empty() && cl.benchmark ? game::level_file(101) : cl.game_arguments; o.check_scene = cl.check_scene; o.load_slot = cl.load_slot;
     o.save_dir = settings.save_dir.empty() ? paths.saves() : settings.save_dir;
     std::error_code ec;
     const fs::path saves = fs::weakly_canonical(o.save_dir, ec), original = fs::weakly_canonical(settings.game_dir, ec);
@@ -98,10 +112,19 @@ int main(int argc, char** argv) {
     const int lock = open((o.save_dir / ".lock").c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0644);
     if (lock >= 0 && flock(lock, LOCK_EX | LOCK_NB) != 0) return fail("The game is already running with this save directory.", !cl.headless);
 
+    // The program records and replays by game step; the files have to be on its own drive.
+    const fs::path replay = o.save_dir / "REPLAY.REC", record = o.save_dir / "RECORD.REC";
+    const auto argument = [&](const char* a) { o.arguments += (o.arguments.empty() ? "" : " ") + std::string(a); };
+    if (!cl.replay.empty()) {
+        if (!fs::copy_file(cl.replay, replay, fs::copy_options::overwrite_existing, ec)) return fail("cannot read " + cl.replay.string(), false);
+        argument("/R REPLAY.REC");
+    } else if (!cl.record.empty()) argument("/W RECORD.REC");
+
     std::signal(SIGTERM, [](int) { guest::request_exit(0); });
     std::signal(SIGINT, [](int) { guest::request_exit(0); });
     guest::set_crash_hook([](const char* r) { g_crash = r; });
 
+    if (!cl.state_log.empty()) game::log_states(cl.state_log);
     std::string error;
     std::unique_ptr<app::Display> display;
     std::unique_ptr<NullHost> null_host;
@@ -156,6 +179,11 @@ int main(int argc, char** argv) {
         const std::string why = game::fatal_message();
         fail("The game stopped" + (why.empty() ? " unexpectedly (code " + std::to_string(code) + ")." : ":\n" + why) + "\n\nLog: " + paths.log_file().string(), !cl.headless);
         result = 1;
+    }
+    if (!cl.replay.empty()) fs::remove(replay, ec);
+    if (!cl.record.empty()) {
+        if (!fs::copy_file(record, cl.record, fs::copy_options::overwrite_existing, ec)) { log::error(log::Cat::App, "the recording was not saved: {}", ec.message()); script_ok = false; }
+        fs::remove(record, ec);
     }
     log::info(log::Cat::App, "game ended with code {} after {} pictures ({} different)", code, frames.stored(), frames.changed());
     if (cl.check_scene) {

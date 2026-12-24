@@ -29,6 +29,7 @@ struct Sprite {
     std::array<uint8_t, 3> light{255, 255, 255}; // the program's own shading of the object
     int object = -1;                     // slot of the object it belongs to; -1: tile or unknown
     uint32_t serial = 0;                 // tells two users of one slot apart
+    int age = 0;                         // pictures since the object appeared
     int foot_x = 0, foot_y = 0;          // where the object stands, on the screen
     int anchor_x = 0, anchor_y = 0;      // where the program puts the picture's origin; for shadows on the floor
     int part = 0;                        // counts the sprites of one object in one picture

@@ -74,12 +74,17 @@ std::vector<HardwareFact> hardware_facts() {
 
 QString last_lines(const QString& text, int count) { return text.trimmed().section('\n', -count).trimmed(); }
 
-QPointer<QProcess> run_tool(QObject* owner, const std::filesystem::path& program, const QStringList& arguments, std::function<void(ToolResult)> done) {
+QPointer<QProcess> run_tool(QObject* owner, const std::filesystem::path& program, const QStringList& arguments, std::function<void(ToolResult)> done, std::function<void(QString)> on_line) {
     auto* process = new QProcess(owner);
     process->setProcessChannelMode(QProcess::MergedChannels);
     auto output = std::make_shared<QByteArray>();
-    QObject::connect(process, &QProcess::readyRead, process, [process, output] {
-        *output += process->readAll();
+    QObject::connect(process, &QProcess::readyRead, process, [process, output, on_line = std::move(on_line), line = QByteArray()]() mutable {
+        const QByteArray added = process->readAll();
+        *output += added;
+        if (on_line) {
+            line += added;
+            for (qsizetype end; (end = line.indexOf('\n')) >= 0; line.remove(0, end + 1)) on_line(QString::fromUtf8(line.first(end)));
+        }
         if (output->size() > 65536) output->remove(0, output->size() - 65536);
     });
     QObject::connect(process, &QProcess::finished, owner, [process, output, done](int code, QProcess::ExitStatus status) {

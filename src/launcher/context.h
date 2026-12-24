@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QPointer>
 #include <mutex>
+#include "launcher/gamepad.h"
 #include "launcher/settings_store.h"
 #include "launcher/startup.h"
 
@@ -19,11 +20,13 @@ public:
     const Services services;
     SettingsStore settings;
     Startup state;
+    Gamepad gamepad;
 
     bool ready() const { return state.route == Route::Play; }
-    // Below it the game keeps "Profiles" and the folder "save".
+    // Below it the game keeps IronJohn.INI and the folder SAVE.
     std::filesystem::path save_dir() const { return settings.get().save_dir.empty() ? services.paths.saves() : settings.get().save_dir; }
     std::filesystem::path backup_dir() const { return services.paths.data / "save-backups"; }
+    std::filesystem::path enhancement_dir() const { return services.paths.cache / "enhanced"; } // written by ijh-native
     QStringList game_arguments(QStringList) const; // with the launcher's own --config-dir and --data-dir
     // False, and nothing stored, for the original game folder or a folder in it; the game refuses to start with that.
     bool set_save_dir(const std::filesystem::path&);
@@ -38,7 +41,7 @@ public:
 signals:
     void installation_changed();
     void busy_changed(bool);
-    void play_requested();
+    void play_requested(int slot); // -1: the main menu, else a saved game
     void wizard_requested(const QString& media);
     void page_requested(int page);
     void failed(const QString& headline, const QString& detail);

@@ -23,6 +23,7 @@ public:
     void complete_with(const std::filesystem::path&);  // on Finished: adds missing parts to the new installation
     void open_paths(const QStringList&);               // dropped files and folders
     void cancel();
+    void back(); // one step, where that is possible
 
 signals:
     void step_changed(int step);

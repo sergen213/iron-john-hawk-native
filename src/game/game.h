@@ -20,6 +20,7 @@ std::string level_file(int id);                              // 101 to 803, see 
 
 // timing.cpp
 void install_timing(const Settings&);
+void log_states(const std::filesystem::path&);              // one line per step, for comparing two runs; before the start
 uint64_t level_steps();                                     // steps of the level loop so far, 14.4 a second; stands still elsewhere
 struct Rates { double ticks = 0, frames = 0; };            // clock ticks and pictures per second, over the last second
 Rates rates();                                             // any thread

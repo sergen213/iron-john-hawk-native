@@ -1,11 +1,15 @@
-// A wider view. The program takes its picture size from a table of video modes and everything in the level follows it: the
-// tiles, the camera's limits, clipping, the display. These are the few places that count on 640 pixels all the same.
+// A wider view. The program takes its picture size from a table of video modes, and tiles, clipping and text follow it.
+// Its scripts read the position and the size of the view as well: only what is on the screen can be aimed at, creatures
+// appear outside of it, and scenes wait until the camera has arrived. So there are two cameras. The program's own, 640 pixels
+// wide, is the one the game goes by; the same with every width. While a picture is drawn a wider one around the same middle
+// takes its place, moved where that is needed to stay inside of the map.
 #include "game/game.h"
 #include "runtime/guest.h"
 #include <algorithm>
 #include <array>
 #include <cstring>
 #include <string>
+#include <utility>
 
 namespace ijh::game {
 using namespace guest;
@@ -15,11 +19,56 @@ void set_operand(addr instruction, uint8_t opcode, uint32_t before, uint32_t aft
     std::memcpy(&old[1], &before, 4); std::memcpy(&now[1], &after, 4);
     patch(instruction, old, now);
 }
+constexpr addr kWidth = 0x447050, kHalfWidth = 0x5123ec, kCameraX = 0x512428, kCameraY = 0x512424;
+int g_wide = 640;
+addr g_camera = 0, g_lock = 0, g_game_width = 0;            // the last one: the width that scripts and sounds see
+struct { int32_t x, y; } g_own, g_shown;                    // the program's camera while the wide one is in its place, and that one
+bool g_drawing = false;
+
+void set_width(int w) { ref<int32_t>(kWidth) = w; ref<int32_t>(kHalfWidth) = w / 2; }
+// void 0x42a910(): follows the hero, or stays where a script has put the camera; keeps inside of the map
+void on_camera(Call& c) {
+    const Regs in = c.r;
+    set_width(640);
+    call_with(g_camera, c.r);
+    set_width(g_wide);
+    if (in.eip != 0x42b15b) return;                         // a script asks; the level loop draws
+    g_own = {ref<int32_t>(kCameraX), ref<int32_t>(kCameraY)};
+    ref<int32_t>(kCameraX) = g_own.x - (g_wide - 640) / 2;
+    c.r = in;
+    c.r.eax = call_with(g_camera, c.r);
+    g_shown = {ref<int32_t>(kCameraX), ref<int32_t>(kCameraY)};
+    ref<int32_t>(g_game_width) = g_wide;                    // scripts draw the display now
+    g_drawing = true;
+}
+// void* 0x42ee94(): locks the surface; the call after the picture has been shown ends the drawing
+void on_lock(Call& c) {
+    if (c.r.eip == 0x42b1dc && std::exchange(g_drawing, false)) {
+        // A value that a script has set meanwhile stays (ROACH.X jumps to the end of a scene like that).
+        if (ref<int32_t>(kCameraX) == g_shown.x) ref<int32_t>(kCameraX) = g_own.x;
+        if (ref<int32_t>(kCameraY) == g_shown.y) ref<int32_t>(kCameraY) = g_own.y;
+        ref<int32_t>(g_game_width) = 640;
+    }
+    c.r.eax = call_with(g_lock, c.r);
+}
+void read_game_width(addr instruction) {                    // mov eax, [0x447050]
+    const std::array<uint8_t, 5> old{0xa1, 0x50, 0x70, 0x44, 0x00};
+    std::array<uint8_t, 5> now{0xa1};
+    std::memcpy(&now[1], &g_game_width, 4);
+    patch(instruction, old, now);
+}
 } // namespace
 
 void install_view(int width) {
     if (width == 640) return;
+    g_wide = width;
     ref<int32_t>(0x4470b4) = width;                              // mode 0, 640x400
+    g_game_width = alloc(4);
+    ref<int32_t>(g_game_width) = 640;
+    read_game_width(0x41c648);                                   // the script variable ScrWidth
+    for (const addr a : {0x411013u, 0x423a7fu, 0x423e14u}) read_game_width(a); // where sounds are heard from
+    g_camera = hook(0x42a910, "camera", &on_camera, 0, 6);
+    g_lock = hook(0x42ee94, "lock picture", &on_lock, 0, 5);
     set_operand(0x42b1ab, 0xbb, 1280, uint32_t(width) * 2);      // bytes of the last row, which is made black
     set_operand(0x4227bc, 0xb9, 640, uint32_t(width));           // centred text
     set_operand(0x4228f0, 0xba, 640, uint32_t(width));

@@ -97,6 +97,8 @@ bool has_module(std::string_view dll);
 // Only valid on a guest thread. Arguments are pushed right to left; works for stdcall and cdecl.
 uint32_t call(addr fn, std::initializer_list<uint32_t> args = {});
 uint32_t thiscall(addr fn, uint32_t ecx, std::initializer_list<uint32_t> args = {});
+// Watcom's register convention: eax, edx, ebx and ecx as in the given state, plus stack arguments. Returns eax.
+uint32_t call_with(addr fn, const Regs&, std::initializer_list<uint32_t> args = {});
 
 // ---- COM --------------------------------------------------------------------------------------------
 // A guest object whose first word points at a shared vtable built from thunks. Host state hangs off `host`.

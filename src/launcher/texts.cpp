@@ -14,13 +14,17 @@ QString kind_name(installer::MediaKind kind) {
     case CueSheet: return T::tr("Disc image (BIN/CUE)");
     case Archive: return T::tr("Archive");
     case DiscFolder: return T::tr("Disc contents in a folder");
-    case Setup: return T::tr("Original installer");
     case GameFolder: return T::tr("Game folder");
     case MusicFolder: return T::tr("Music tracks only");
     }
     return T::tr("Unknown");
 }
 } // namespace
+
+QString known_word(const std::string& word) {
+    [[maybe_unused]] static constexpr const char* words[] = {QT_TRANSLATE_NOOP("Texts", "North America"), QT_TRANSLATE_NOOP("Texts", "English")};
+    return QCoreApplication::translate("Texts", word.c_str());
+}
 
 QString error_headline(installer::Error error) {
     using enum installer::Error;
@@ -34,8 +38,9 @@ QString error_headline(installer::Error error) {
     case ExtractFailed: return T::tr("The game files could not be unpacked");
     case Cancelled: return T::tr("Import cancelled");
     case InvalidData: return T::tr("The game files are incomplete or damaged");
-    case Incompatible: return T::tr("These files belong to another edition");
-    case AlreadyImported: return T::tr("This edition is already imported");
+    case Incompatible: return T::tr("These files do not fit this copy");
+    case AlreadyImported: return T::tr("The game is already imported");
+    case UnsupportedVersion: return T::tr("This version of the game program is not known");
     case Io: return T::tr("The files could not be read or written");
     }
     return {};
@@ -65,36 +70,32 @@ QString resource_name(installer::Resource r) {
     switch (r) {
     case Program: return T::tr("Game program");
     case GameData: return T::tr("Game data");
-    case Levels: return T::tr("Campaign levels");
-    case MultiplayerLevels: return T::tr("Multiplayer maps");
-    case Logos: return T::tr("Team logos");
+    case Levels: return T::tr("Levels");
+    case Sounds: return T::tr("Sounds");
     case Films: return T::tr("Films");
     case Music: return T::tr("Music");
-    case Settings: return T::tr("Original settings file");
-    case Manual: return T::tr("Manual");
+    case Saves: return T::tr("Saved games of the disc");
+    case Libraries: return T::tr("Program libraries of the publisher");
     }
     return {};
 }
 
 QString missing_text(const installer::MissingResource& m) {
-    if (m.placeholder) return T::tr("Only empty stand-ins, as in RIP versions");
+    if (m.placeholder) return T::tr("Cut short or altered, as in RIP versions");
     using enum installer::Resource;
     switch (m.resource) {
     case Program: case GameData: return T::tr("Missing: the game cannot start without it");
-    case Levels: return T::tr("Missing: %n campaign levels cannot be played", nullptr, int(m.files.size()));
-    case MultiplayerLevels: return T::tr("Missing: %n multiplayer maps cannot be played", nullptr, int(m.files.size()));
-    case Music: case Films: return T::tr("Missing: %n files", nullptr, int(m.files.size()));
-    case Logos: case Settings: case Manual: break;
+    case Libraries: return T::tr("Missing, but not needed here");
+    case Levels: case Sounds: case Music: case Films: case Saves: break;
     }
-    return T::tr("Missing");
+    return T::tr("Missing: %n files", nullptr, int(m.files.size()));
 }
 
 QString program_text(installer::Program p) {
     using enum installer::Program;
     switch (p) {
     case Runnable: return {};
-    case CopyProtected: return T::tr("The program of this edition is locked by the copy protection of its disc, so it cannot be started here. The program of the USA edition can.");
-    case Cracked: return T::tr("The program in this copy was changed by somebody else. It is never used.");
+    case Modified: return T::tr("The program in this copy was changed by somebody else, so it is not started. Importing the copy restores the original program.");
     case Unknown: break;
     }
     return T::tr("The program of this copy is not known, so it cannot be started here.");

@@ -20,7 +20,8 @@ struct Options {
     std::filesystem::path game_dir;    // read-only original data
     std::filesystem::path overlay_dir; // everything the game writes; shadows game_dir
     std::string arguments;             // command line after the program name
-    int screen_width = 640, screen_height = 480;
+    int screen_width = 640, screen_height = 480; // of the desktop the program sees
+    bool skip_intro = false;           // the first film is treated as missing, which the program allows for
     int master_volume = 100, music_volume = 100, effects_volume = 100, voice_volume = 100; // percent
     std::string audio_device;
 };
@@ -41,8 +42,6 @@ Frame back_buffer();                   // where the next picture is being drawn;
 void feed_key(uint32_t dik, bool down);                      // DirectInput scan code, 0x80 and up for extended keys
 void feed_mouse_motion(int dx, int dy);                      // game pixels
 void feed_mouse_button(int button, bool down);               // 0 left, 1 right, 2 middle
-void set_joystick_present(bool);                             // before the game starts: it looks for a joystick once
-void feed_joystick(int x, int y, bool a, bool b);            // -150 to 150
 void release_all_input();                                    // the window lost the focus
 // Adjusts the motion the game is about to read, on the guest thread. For placing its pointer exactly.
 using MouseSource = void (*)(int32_t& dx, int32_t& dy);

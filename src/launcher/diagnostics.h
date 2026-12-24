@@ -36,7 +36,8 @@ struct ToolResult {
     int exit_code = -1;
     QString output; // stdout and stderr, last 64 KiB
 };
-// Runs a program without blocking; done is called once, in the owner's thread, unless the owner is gone.
-QPointer<QProcess> run_tool(QObject* owner, const std::filesystem::path& program, const QStringList& arguments, std::function<void(ToolResult)> done);
+// Runs a program without blocking; done is called once, in the owner's thread, unless the owner is gone. on_line gets
+// every line of the output as soon as it is complete.
+QPointer<QProcess> run_tool(QObject* owner, const std::filesystem::path& program, const QStringList& arguments, std::function<void(ToolResult)> done, std::function<void(QString)> on_line = {});
 QString last_lines(const QString& text, int count);
 } // namespace ijh::launcher

@@ -13,7 +13,11 @@ struct CommandLine {
     int benchmark_seconds = 20;
     bool check_scene = false;
     std::string game_arguments;              // passed to the original program
-    std::vector<std::string> installer_args; // --import-media and friends, passed on unchanged
+    int load_slot = -1;                      // start in this saved game; -1: main menu
+    std::filesystem::path state_log;
+    std::filesystem::path record, replay;    // the original program's /W and /R
+    std::vector<std::string> inspect;        // for ijh-resources
+    std::vector<std::string> arguments;      // everything, for the commands of the importer and the enhancement cache
     std::string error;
 };
 // Settings come from the configuration file first; command-line options override them for this run only.

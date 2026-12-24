@@ -17,13 +17,13 @@ GameRunner::GameRunner(Paths paths, std::filesystem::path binary, QStringList ar
     });
 }
 
-void GameRunner::start() {
+void GameRunner::start(const QStringList& more) {
     if (running()) return;
     std::error_code ec;
     std::filesystem::create_directories(output_file_.parent_path(), ec);
     process_.setProcessChannelMode(QProcess::MergedChannels);
     process_.setStandardOutputFile(qs(output_file_));
-    process_.start(qs(binary_), arguments_);
+    process_.start(qs(binary_), arguments_ + more);
 }
 
 QString GameRunner::failure_detail() const {

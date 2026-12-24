@@ -13,7 +13,7 @@
 namespace fs = std::filesystem;
 namespace ijh::launcher {
 namespace {
-constexpr int kMusicTracks = 9; // CD tracks 02 to 10
+constexpr int kMusicTracks = 9; // of a complete disc
 
 // The nearest existing parent decides which disk receives the files.
 std::optional<uint64_t> free_space(fs::path dir) {
@@ -64,6 +64,7 @@ ImportWizard::~ImportWizard() { if (progress_) progress_->cancel = true; }
 
 void ImportWizard::go(Step step) {
     pages_->setCurrentIndex(step);
+    if (step == Source) source_buttons_.front()->setFocus();
     mark_step(step);
     emit step_changed(step);
 }
@@ -115,8 +116,8 @@ QWidget* ImportWizard::build_source() {
         tile("choose_cue", "disc", tr("Disc image: BIN/CUE"), tr("Choose the .cue file; its .bin files must lie beside it."), [this, media] { choose_image(this, media); }),
         tile("choose_disc", "disc", tr("Original CD-ROM"), tr("Looks for the disc in the drives of this computer."), [this, media] { choose_disc(context_, this, media); }),
         tile("choose_archive", "archive", tr("Archive"), tr("A ZIP, 7z or RAR file with a disc image or the game."), [this, media] { choose_archive(this, media); }),
-        tile("choose_installer", "setup", tr("Installer"), tr("setup.exe of the original disc. It is read, not run."), [this, media] { choose_installer(this, media); }),
-        tile("choose_installed", "installation", tr("Installed game"), tr("A folder in which the game was installed earlier."), [this, media] { choose_folder(this, tr("Choose the folder that contains ijwin.exe"), media); }),
+        tile("choose_installer", "setup", tr("Installer"), tr("setup.exe or autorun.exe of the original disc. It is read, not run."), [this, media] { choose_installer(this, media); }),
+        tile("choose_installed", "installation", tr("Installed game"), tr("A folder in which the game was installed earlier."), [this, media] { choose_folder(this, tr("Choose the folder that contains IJWIN.EXE"), media); }),
         tile("choose_folder", "folder", tr("Extracted files"), tr("A folder with the contents of the disc or of an archive."), [this, media] { choose_folder(this, tr("Choose the folder with the extracted files"), media); }),
         tile("search", "search", tr("Search this computer"), tr("Earlier imports, and copies in Wine, Lutris, Bottles and Heroic."), [this] { search_computer(); }),
         tile("verify_folder", "check", tr("Verify an installation"), tr("Checks every file of a game folder and changes nothing."), [this] { choose_folder(this, tr("Choose the game folder to verify"), [this](const fs::path& p) { verify(p); }); }),
@@ -179,7 +180,7 @@ void ImportWizard::verify(const fs::path& dir) {
 
 void ImportWizard::open_paths(const QStringList& paths) {
     // A CUE sheet names its BIN files, so it wins over them.
-    static const QStringList kOrder{"cue", "iso", "zip", "7z", "rar", "exe", "cab", "bin"};
+    static const QStringList kOrder{"cue", "iso", "zip", "7z", "rar", "exe", "bin"};
     const auto rank = [](const QString& path) {
         const auto i = kOrder.indexOf(QFileInfo(path).suffix().toLower());
         return i < 0 ? kOrder.size() : i;
@@ -283,8 +284,9 @@ void ImportWizard::show_info(const installer::MediaInfo& info) {
     facts << (info.label.empty() ? QString("Iron John Hawk: The Shards of Power") : QString::fromStdString(info.label));
     facts << tr("Kind: %1").arg(media_name(info));
     facts << (info.media_bytes ? tr("File: %1 (%2)").arg(file_name(info.path), human_size(info.media_bytes)) : tr("Place: %1").arg(qs(info.path)));
-    if (!info.region.empty()) facts << tr("Region: %1").arg(QString::fromStdString(info.region));
-    if (!info.language.empty()) facts << tr("Language: %1").arg(QString::fromStdString(info.language));
+    if (!info.exe_sha256.empty() && info.program == installer::Program::Unknown) facts << tr("Program checksum: %1").arg(QString::fromStdString(info.exe_sha256));
+    if (!info.region.empty()) facts << tr("Region: %1").arg(known_word(info.region));
+    if (!info.language.empty()) facts << tr("Language: %1").arg(known_word(info.language));
     if (info.audio_tracks) facts << tr("Music tracks: %1 of %2").arg(info.audio_tracks).arg(kMusicTracks);
     if (info.edition.empty() && info.code == None) facts << tr("The edition is known after unpacking.");
     check_facts_->setText(facts.join('\n'));
@@ -296,11 +298,11 @@ void ImportWizard::show_info(const installer::MediaInfo& info) {
     if (info.code == MissingCompanion) {
         for (const auto& name : info.missing_companions) notes << QString::fromStdString(name);
         check_banner_->show_message(Tone::Bad, error_headline(MissingCompanion), tr("Put these files next to the CUE file, then choose it again:") + "\n" + notes.join('\n'));
-    } else if (info.program == installer::Program::CopyProtected || info.program == installer::Program::Cracked) {
-        check_banner_->show_message(Tone::Warn, tr("This copy cannot be started on its own"), program_text(info.program) + "\n" + tr("Its data can be imported. Add the USA edition with “Add another original” to play."));
+    } else if (info.program == installer::Program::Modified) {
+        check_banner_->show_message(Tone::Info, tr("This original can be imported"), tr("Its program was changed by somebody else. The import restores the original program.") + (notes.isEmpty() ? QString() : "\n" + notes.join('\n')));
     } else if (!info.missing.empty()) check_banner_->show_message(Tone::Warn, tr("This original can be imported, but parts are missing"), notes.join('\n'));
     else check_banner_->show_message(Tone::Good, tr("This original can be imported"), notes.join('\n'));
-    in_place_->setVisible(info.kind == installer::MediaKind::GameFolder);
+    in_place_->setVisible(info.kind == installer::MediaKind::GameFolder && info.program == installer::Program::Runnable);
     refresh_supplements();
     refresh_space();
     go(Check);
@@ -325,7 +327,7 @@ void ImportWizard::refresh_supplements() {
     for (const auto& s : supplements_) lines << tr("Also from: %1 (%2)").arg(file_name(s.path), media_name(s));
     supplement_text_->setText(lines.join('\n'));
     supplement_text_->setVisible(!lines.isEmpty());
-    add_original_->setVisible(info_.code == installer::Error::None && (!info_.missing.empty() || info_.edition.empty() || info_.program != installer::Program::Runnable));
+    add_original_->setVisible(info_.code == installer::Error::None && (!info_.missing.empty() || info_.edition.empty()));
 }
 
 fs::path ImportWizard::destination() const { return fp(destination_->text().trimmed()); }
@@ -474,6 +476,11 @@ void ImportWizard::show_result(const installer::Result& result) {
         go(Finished);
         mark_step(Working); // the import step is where it stopped
     }
+}
+
+void ImportWizard::back() {
+    if (step() == Check && !context_.busy()) { source_banner_->clear(); go(Source); }
+    else if (step() == Finished && !context_.ready()) go(Source);
 }
 
 void ImportWizard::show_installation(const installer::Installation& installation, const QString& headline) {

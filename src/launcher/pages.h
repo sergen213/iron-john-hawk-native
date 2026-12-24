@@ -3,7 +3,7 @@
 #include "launcher/widgets.h"
 
 namespace ijh::launcher {
-enum PageId { PlayPage, InstallationPage, DisplayPage, AudioPage, InputPage, GameplayPage, SavesPage, MultiplayerPage, DiagnosticsPage, PageCount };
+enum PageId { PlayPage, InstallationPage, DisplayPage, GraphicsPage, CachePage, SoundPage, ControlsPage, SavesPage, ToolsPage, DiagnosticsPage, PageCount };
 struct PageInfo { QString name; const char* icon; };
 PageInfo page_info(PageId);
 QWidget* make_page(PageId, Context&);
@@ -11,20 +11,26 @@ QWidget* make_page(PageId, Context&);
 QWidget* make_play_page(Context&);
 QWidget* make_installation_page(Context&);
 QWidget* make_display_page(Context&);
-QWidget* make_audio_page(Context&);
-QWidget* make_input_page(Context&);
-QWidget* make_gameplay_page(Context&);
+QWidget* make_graphics_page(Context&);
+QWidget* make_cache_page(Context&);
+QWidget* make_sound_page(Context&);
+QWidget* make_controls_page(Context&);
 QWidget* make_saves_page(Context&);
-QWidget* make_multiplayer_page(Context&);
+QWidget* make_tools_page(Context&);
 QWidget* make_diagnostics_page(Context&);
 
-QWidget* make_profile_cards(Context&); // shared by Play and Gameplay
+QWidget* make_preset_tiles(Context&);
+QString preset_name(std::optional<Settings::Preset>); // "Own mix" without a preset
 
 // ---- controls bound to one Settings member; each follows changes made elsewhere ----
 template <class Read> void follow(Context& context, QWidget* control, Read refresh) {
     QObject::connect(&context.settings, &SettingsStore::changed, control, [control, refresh] { const QSignalBlocker block(control); refresh(); });
     const QSignalBlocker block(control);
     refresh();
+}
+// Follows the setting that makes this control meaningful.
+template <class Condition> void enable_when(Context& context, QWidget* control, Condition condition) {
+    follow(context, control, [&context, control, condition] { control->setEnabled(condition(context.settings.get())); });
 }
 
 template <class T> struct Option { QString name; T value; };

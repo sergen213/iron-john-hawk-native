@@ -2,6 +2,16 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en">
 <context>
+    <name>CachePage</name>
+    <message numerus="yes">
+        <source>%1 in %n files</source>
+        <translation>
+            <numerusform>%1 in %n file</numerusform>
+            <numerusform>%1 in %n files</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>DiagnosticsPage</name>
     <message numerus="yes">
         <source>%n tests failed</source>
@@ -36,60 +46,53 @@
     </message>
 </context>
 <context>
-    <name>MultiplayerPage</name>
-    <message numerus="yes">
-        <source>%n installed</source>
-        <translation>
-            <numerusform>%n installed</numerusform>
-            <numerusform>%n installed</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
     <name>SavesPage</name>
     <message numerus="yes">
-        <source>%n players</source>
+        <source>Keep the last %n</source>
         <translation>
-            <numerusform>%n player</numerusform>
-            <numerusform>%n players</numerusform>
+            <numerusform>Keep the last one</numerusform>
+            <numerusform>Keep the last %n</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>%n saves</source>
+        <source>%n saved games</source>
         <translation>
-            <numerusform>%n save</numerusform>
-            <numerusform>%n saves</numerusform>
+            <numerusform>%n saved game</numerusform>
+            <numerusform>%n saved games</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>%n damaged saves were left out:</source>
+        <source>%n levels visited</source>
         <translation>
-            <numerusform>%n damaged save was left out:</numerusform>
-            <numerusform>%n damaged saves were left out:</numerusform>
+            <numerusform>%n level visited</numerusform>
+            <numerusform>%n levels visited</numerusform>
         </translation>
     </message>
 </context>
 <context>
     <name>Texts</name>
     <message numerus="yes">
-        <source>Missing: %n campaign levels cannot be played</source>
-        <translation>
-            <numerusform>Missing: %n campaign level cannot be played</numerusform>
-            <numerusform>Missing: %n campaign levels cannot be played</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>Missing: %n multiplayer maps cannot be played</source>
-        <translation>
-            <numerusform>Missing: %n multiplayer map cannot be played</numerusform>
-            <numerusform>Missing: %n multiplayer maps cannot be played</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>Missing: %n files</source>
         <translation>
             <numerusform>Missing: %n file</numerusform>
             <numerusform>Missing: %n files</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ToolsPage</name>
+    <message numerus="yes">
+        <source>%n files checked.</source>
+        <translation>
+            <numerusform>%n file checked.</numerusform>
+            <numerusform>%n files checked.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n files have a problem</source>
+        <translation>
+            <numerusform>%n file has a problem</numerusform>
+            <numerusform>%n files have a problem</numerusform>
         </translation>
     </message>
 </context>

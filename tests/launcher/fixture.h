@@ -7,6 +7,7 @@
 #include <sstream>
 #include <thread>
 #include <unistd.h>
+#include "formats/builders.h"
 #include "launcher/services.h"
 
 namespace ijh::launcher::test {
@@ -27,6 +28,18 @@ inline std::string slurp(const fs::path& p) {
     out << std::ifstream(p, std::ios::binary).rdbuf();
     return out.str();
 }
+// A made-up saved game that the reader accepts.
+inline std::string saved_game(std::string_view name = "Name") {
+    const auto data = build::saved_game(); // begins with the length of its name and the name
+    const size_t rest = 2 + size_t(data[0]);
+    std::string out{char(name.size()), '\0'};
+    return out.append(name).append(data.begin() + std::ptrdiff_t(rest), data.end());
+}
+inline void put_slot(const fs::path& save_dir, int number, std::string_view name, int levels = 2) {
+    const fs::path slot = save_dir / "SAVE" / ("0000" + std::to_string(number));
+    put(slot / "SAVE.SAV", saved_game(name));
+    for (int i = 1; i <= levels; ++i) put(slot / ("0010" + std::to_string(i) + ".LVL"), std::string(name) + " level");
+}
 inline fs::path script(const fs::path& p, std::string_view body) {
     put(p, "#!/bin/sh\n" + std::string(body));
     fs::permissions(p, fs::perms::owner_all);
@@ -43,11 +56,11 @@ struct FakeInstaller {
     std::vector<installer::MissingResource> import_lacks;
     std::atomic<bool> hold = false;         // import waits here until released or cancelled
     std::atomic<bool> saw_cancel = false, import_running = false;
-    std::vector<fs::path> damaged, locked, no_exe; // locked: the program of the copy-protected edition
+    std::vector<fs::path> damaged, modified, no_exe; // modified: with a program that somebody changed
     std::map<fs::path, std::vector<installer::MissingResource>> lacks;
     installer::ImportRequest request;
 
-    static installer::GameVersion version() { return {"usa", "Iron John Hawk: The Shards of Power (USA)", "disc", std::string(64, 'a'), true, installer::Program::Runnable}; }
+    static installer::GameVersion version() { return {"ij980826", "Iron John Hawk: The Shards of Power (1998 CD-ROM, IJ980826)", "disc", std::string(64, 'a'), true, installer::Program::Runnable}; }
     static installer::Installation at(const fs::path& dir, bool managed = true) {
         fs::create_directories(dir);
         return {.id = dir.filename(), .game_dir = dir, .version = version(), .managed = managed, .imported_at = "2026-12-23T15:20:00Z", .media = {}, .missing = {}};
@@ -56,8 +69,8 @@ struct FakeInstaller {
     static installer::MediaInfo good_disc() {
         installer::MediaInfo i;
         i.kind = installer::MediaKind::CueSheet;
-        i.edition = "usa";
-        i.label = "Iron John Hawk: The Shards of Power (USA)";
+        i.edition = "ij980826";
+        i.label = version().label;
         i.region = "North America";
         i.language = "English";
         i.program = installer::Program::Runnable;
@@ -78,7 +91,7 @@ struct FakeInstaller {
         a.detect_media = [this] { return discs; };
         const auto work = [this](const installer::ProgressFn& progress, const std::atomic<bool>& cancel) {
             import_running = true;
-            progress({installer::Stage::Extract, 0.42, "levels/level4.x13"});
+            progress({installer::Stage::Extract, 0.42, "levels/4jungle/LEVEL.GOB"});
             while (hold && !cancel) std::this_thread::sleep_for(std::chrono::milliseconds(2));
             saw_cancel = cancel.load();
             import_running = false;
@@ -87,9 +100,9 @@ struct FakeInstaller {
             request = r;
             work(progress, cancel);
             if (cancel) return {installer::Error::Cancelled, "cancelled", {}};
-            const auto made = at((r.destination_root.empty() ? paths.installs() : r.destination_root) / "usa");
+            const auto made = at((r.destination_root.empty() ? paths.installs() : r.destination_root) / "ij980826");
             if (import_error == installer::Error::AlreadyImported && !r.replace) return {import_error, {}, made};
-            if (import_error != installer::Error::None && import_error != installer::Error::AlreadyImported) return {import_error, "data2.cab: the data ends too early", {}};
+            if (import_error != installer::Error::None && import_error != installer::Error::AlreadyImported) return {import_error, "data1.cab: the data ends too early", {}};
             lacks[made.game_dir] = import_lacks;
             known = {made};
             return {installer::Error::None, {}, made};
@@ -97,7 +110,7 @@ struct FakeInstaller {
         a.supplement = [this, work](const Paths&, const installer::Installation& i, const fs::path& from, const installer::ProgressFn& progress, const std::atomic<bool>& cancel) -> installer::Result {
             work(progress, cancel);
             if (cancel) return {installer::Error::Cancelled, {}, {}};
-            if (from.filename() == "wrong.cue") return {installer::Error::Incompatible, "The films belong to the EU edition.", {}};
+            if (from.filename() == "wrong.cue") return {installer::Error::Incompatible, "The music has other lengths.", {}};
             lacks.erase(i.game_dir);
             return {installer::Error::None, {}, i};
         };
@@ -109,14 +122,14 @@ struct FakeInstaller {
             installer::Validation v;
             v.version = version();
             v.checked_files = 61;
-            if (std::ranges::contains(locked, dir)) v.version = {"eu", "Iron John Hawk: The Shards of Power (EU)", "disc", std::string(64, 'b'), false, installer::Program::CopyProtected};
-            if (std::ranges::contains(damaged, dir)) v.issues = {{"resource.x13", installer::ValidationIssue::Kind::Damaged, {}}, {"levels/level3.x13", installer::ValidationIssue::Kind::Missing, {}}};
+            if (std::ranges::contains(modified, dir)) v.version = {"ij980826", version().label, "directory", std::string(64, 'b'), false, installer::Program::Modified};
+            if (std::ranges::contains(damaged, dir)) v.issues = {{"Objects.gob", installer::ValidationIssue::Kind::Damaged, {}}, {"levels/3Desert/LEVEL.GOB", installer::ValidationIssue::Kind::Missing, {}}};
             if (std::ranges::contains(no_exe, dir)) {
                 v.version = {"unknown", {}, "disc", {}, false, installer::Program::Unknown};
-                v.issues = {{"ijwin.exe", installer::ValidationIssue::Kind::Missing, {}}};
+                v.issues = {{"IJWIN.EXE", installer::ValidationIssue::Kind::Missing, {}}};
             }
             if (const auto l = lacks.find(dir); l != lacks.end()) v.missing = l->second;
-            if (std::ranges::contains(v.missing, installer::Resource::Program, &installer::MissingResource::resource)) v.version = {"unknown", {}, "archive", {}, false, installer::Program::Cracked};
+            if (std::ranges::contains(v.missing, installer::Resource::Program, &installer::MissingResource::resource)) v.version = {"unknown", {}, "archive", {}, false, installer::Program::Unknown};
             v.ok = v.issues.empty();
             v.complete = v.ok && v.missing.empty();
             return v;
@@ -138,8 +151,9 @@ struct World {
     FakeInstaller installer;
     fs::path binary = temp.path / "bin" / "ijh-native";
     std::vector<std::string> directory_arguments;
-    Services services() { return {paths, installer.api(), binary, directory_arguments}; }
-    fs::path install(const std::string& name = "usa") {
+    fs::path inspector;
+    Services services() { return {paths, installer.api(), binary, directory_arguments, inspector}; }
+    fs::path install(const std::string& name = "ij980826") {
         installer.known.push_back(FakeInstaller::at(paths.installs() / name));
         return installer.known.back().game_dir;
     }

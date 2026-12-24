@@ -1,6 +1,8 @@
 #include "app/session.h"
 #include "core/log.h"
 #include "game/game.h"
+#include "game/saves.h"
+#include "input/game_view.h"
 #include "runtime/guest.h"
 #include "scene/scene.h"
 #include "win32/files.h"
@@ -18,6 +20,7 @@ bool start_game(const SessionOptions& o, win32::Host& host, std::string& error) 
     w.overlay_dir = o.save_dir;
     w.arguments = o.arguments;
     w.master_volume = o.settings.master_volume; w.music_volume = o.settings.music_volume; w.effects_volume = o.settings.effects_volume; w.voice_volume = o.settings.voice_volume;
+    w.skip_intro = o.settings.skip_intro;
     w.audio_device = o.settings.audio_device;
     win32::install(w, host);
     win32::remove_partial_saves();
@@ -28,11 +31,13 @@ bool start_game(const SessionOptions& o, win32::Host& host, std::string& error) 
     const auto game = guest::load_module(*file, false, error);
     if (!game) return false;
     game::install_messages();
+    input::install_probe();
     scene::install();
     scene::set_enabled(o.settings.enhanced || o.check_scene);
     scene::set_check(o.check_scene);
     game::install_view(o.view_width);
     game::install_timing(o.settings);
+    if (!game::install_saves({o.save_dir, o.paths.data / "save-backups", o.settings.autosaves, o.load_slot}, host, error)) return false;
     return guest::start_main(*game, 0x100000, error);
 }
 } // namespace ijh::app

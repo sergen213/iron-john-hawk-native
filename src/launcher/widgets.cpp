@@ -1,7 +1,6 @@
 #include "launcher/widgets.h"
 #include <algorithm>
 #include <QAccessible>
-#include <QButtonGroup>
 #include <QDesktopServices>
 #include <QEvent>
 #include <QGridLayout>
@@ -10,6 +9,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QResizeEvent>
+#include <QScroller>
 #include <QStyle>
 #include <QTimer>
 #include <QUrl>
@@ -19,8 +19,6 @@
 
 namespace ijh::launcher {
 namespace {
-const QString kBall = ":/art/ball.svg";
-
 // Left to right, wrapping, one row height per line.
 class FlowLayout : public QLayout {
 public:
@@ -73,24 +71,6 @@ private:
 };
 } // namespace
 
-Scarf::Scarf(QWidget* parent) : QWidget(parent) { setFixedHeight(20); }
-void Scarf::paintEvent(QPaintEvent*) {
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
-    p.fillRect(rect(), theme().window);
-    const int band = height() - 7; // the rest is fringe
-    static const QColor kColors[] = {QColor("#23804b"), QColor("#f3f6f8"), QColor("#16222f"), QColor("#f3f6f8")};
-    static constexpr int kWidths[] = {74, 16, 30, 16};
-    for (int x = 0, i = 0; x < width(); x += kWidths[i], i = (i + 1) % 4) {
-        const QRect stripe(x, 0, kWidths[i], band);
-        p.fillRect(stripe, kColors[i]);
-        p.setPen(QPen(i % 2 ? QColor("#b9c6d0") : kColors[i], 2, Qt::SolidLine, Qt::RoundCap));
-        for (int f = x + 3; f < x + kWidths[i]; f += 6) p.drawLine(f, band, f - 1, height() - 2);
-    }
-    p.setPen(QPen(QColor(0, 0, 0, 34), 1)); // knitted rows
-    for (int y = 3; y < band; y += 4) p.drawLine(0, y, width(), y);
-}
-
 Hero::Hero(QWidget* parent) : QWidget(parent) {}
 void Hero::paintEvent(QPaintEvent*) {
     QPainter p(this);
@@ -98,17 +78,17 @@ void Hero::paintEvent(QPaintEvent*) {
     QPainterPath clip;
     clip.addRoundedRect(rect(), 12, 12);
     p.setClipPath(clip);
-    const QColor night("#0f1a26");
+    const QColor night("#131b33");
     p.fillRect(rect(), night);
-    // As large as the space right of the text allows; what does not fit in height is cut off at the top.
-    const int art_width = std::max(width() - 190, height() * 16 / 9);
+    // On the right, a little higher than there is room for: only sky is cut off at the top.
+    const int art_width = std::max(std::min(width() - 190, height() * 23 / 10), height() * 16 / 9);
     const QSize art(art_width, art_width * 9 / 16);
-    if (art_.isNull() || art_.deviceIndependentSize().toSize() != art) art_ = svg_pixmap(":/art/stadium.svg", art, devicePixelRatioF());
+    if (art_.isNull() || art_.deviceIndependentSize().toSize() != art) art_ = svg_pixmap(":/art/hero.svg", art, devicePixelRatioF());
     const int x = std::max(width() - art.width(), 190); // cut off on the right rather than run under the text
     p.drawPixmap(x, height() - art.height(), art_);
     QLinearGradient fade(x, 0, x + art.width() * 0.45, 0); // keeps text readable where it meets the picture
     fade.setColorAt(0, night);
-    fade.setColorAt(1, QColor(15, 26, 38, 0));
+    fade.setColorAt(1, QColor(19, 27, 51, 0));
     p.fillRect(QRectF(x - 1, 0, art.width() * 0.45 + 1, height()), fade);
 }
 
@@ -122,7 +102,7 @@ void Toggle::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const auto& t = theme();
-    const QRectF track(4, 5, width() - 8, height() - 10);
+    const QRectF track(6, 9, width() - 12, height() - 18);
     p.setPen(isChecked() ? QPen(Qt::NoPen) : QPen(t.control, 1.5));
     p.setBrush(!isEnabled() ? t.border : isChecked() ? t.accent : t.raised);
     p.drawRoundedRect(track, track.height() / 2, track.height() / 2);
@@ -133,7 +113,7 @@ void Toggle::paintEvent(QPaintEvent*) {
     if (hasFocus()) {
         p.setPen(QPen(t.focus, 2));
         p.setBrush(Qt::NoBrush);
-        p.drawRoundedRect(QRectF(rect()).adjusted(1, 1, -1, -1), height() / 2.0, height() / 2.0);
+        p.drawRoundedRect(track.adjusted(-4, -4, 4, 4), track.height() / 2 + 4, track.height() / 2 + 4);
     }
 }
 
@@ -145,7 +125,7 @@ Choice::Choice(QWidget* parent) : QComboBox(parent) {
 QSize Choice::sizeHint() const {
     int w = 0;
     for (int i = 0; i < count(); ++i) w = std::max(w, fontMetrics().horizontalAdvance(itemText(i)));
-    return {std::clamp(w + 54, 190, 380), 38};
+    return {std::clamp(w + 54, 190, 400), 44};
 }
 void Choice::paintEvent(QPaintEvent*) {
     QPainter p(this);
@@ -165,101 +145,6 @@ void Choice::paintEvent(QPaintEvent*) {
 }
 void Choice::wheelEvent(QWheelEvent* e) { hasFocus() ? QComboBox::wheelEvent(e) : e->ignore(); }
 
-Segmented::Segmented(const QStringList& options, QWidget* parent) : QWidget(parent), group_(new QButtonGroup(this)) {
-    auto* row = new QHBoxLayout(this);
-    row->setContentsMargins(0, 0, 0, 0);
-    row->setSpacing(0);
-    for (int i = 0; i < options.size(); ++i) {
-        auto* b = new QPushButton(options[i]);
-        b->setCheckable(true);
-        b->setProperty("segment", i == 0 ? "first" : i + 1 == options.size() ? "last" : "true");
-        group_->addButton(b, i);
-        row->addWidget(b);
-    }
-    setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-}
-void Segmented::set_index(int index) { if (auto* b = group_->button(index)) b->setChecked(true); }
-void Segmented::on_change(std::function<void(int)> f) {
-    connect(group_, &QButtonGroup::idToggled, this, [f = std::move(f)](int id, bool on) { if (on) f(id); });
-}
-void Segmented::set_accessible_name(const QString& name) {
-    setAccessibleName(name);
-    for (auto* b : group_->buttons()) b->setAccessibleName(name + ": " + b->text());
-}
-
-ProfileCard::ProfileCard(const QString& title, const QString& text, bool enhanced, QWidget* parent) : QAbstractButton(parent), description_(text), enhanced_(enhanced) {
-    setText(title);
-    setCheckable(true);
-    setAccessibleDescription(text);
-    setFocusPolicy(Qt::StrongFocus);
-    setCursor(Qt::PointingHandCursor);
-    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-}
-int ProfileCard::height_at(int width) const {
-    const int text_width = std::max(80, width - 14 - 128 - 16 - 36);
-    const int text_height = fontMetrics().boundingRect(0, 0, text_width, 1000, Qt::TextWordWrap, description_).height();
-    return std::max(118, 16 + 26 + text_height + 16);
-}
-bool ProfileCard::event(QEvent* e) {
-    if (e->type() == QEvent::Enter || e->type() == QEvent::Leave) update();
-    return QAbstractButton::event(e);
-}
-void ProfileCard::paintEvent(QPaintEvent*) {
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
-    const auto& t = theme();
-    const bool on = isChecked();
-    const double pen = hasFocus() || on ? 2.5 : 1;
-    p.setPen(QPen(hasFocus() ? t.focus : on ? t.accent : underMouse() ? t.control : t.border, pen));
-    p.setBrush(t.surface);
-    p.drawRoundedRect(QRectF(rect()).adjusted(pen / 2, pen / 2, -pen / 2, -pen / 2), 10, 10);
-
-    // The same drawing twice: at 30 pixels enlarged without smoothing, and at full resolution.
-    const QRectF screen(14, height() / 2.0 - 41, 128, 82);
-    p.setPen(Qt::NoPen);
-    p.setBrush(QColor("#0b1219"));
-    p.drawRoundedRect(screen, 5, 5);
-    const QRectF picture = enhanced_ ? screen.adjusted(5, 5, -5, -5) : QRectF(screen.center().x() - 48, screen.top() + 5, 96, 72);
-    p.fillRect(picture, QColor("#23804b"));
-    const double ball = 60;
-    const QRectF place(picture.center() - QPointF(ball / 2, ball / 2), QSizeF(ball, ball));
-    if (enhanced_) p.drawPixmap(place, svg_pixmap(kBall, {64, 64}, devicePixelRatioF()), QRectF(QPointF(), QSizeF(64, 64) * devicePixelRatioF()));
-    else p.drawPixmap(place, svg_pixmap(kBall, {18, 18}, 1), QRectF(0, 0, 18, 18));
-
-    const int x = int(screen.right()) + 16;
-    QFont bold = font();
-    bold.setPixelSize(17);
-    bold.setWeight(QFont::Bold);
-    p.setFont(bold);
-    p.setPen(t.text);
-    p.drawText(QRect(x, 16, width() - x - 40, 24), Qt::AlignLeft | Qt::AlignVCenter, text());
-    p.setFont(font());
-    p.setPen(t.muted);
-    p.drawText(QRect(x, 42, width() - x - 14, height() - 46), Qt::TextWordWrap | Qt::AlignLeft | Qt::AlignTop, description_);
-
-    const QRectF mark(width() - 34, 16, 20, 20);
-    p.setPen(QPen(on ? t.accent : t.control, 2));
-    p.setBrush(Qt::NoBrush);
-    p.drawEllipse(mark);
-    if (on) { p.setPen(Qt::NoPen); p.setBrush(t.accent); p.drawEllipse(mark.adjusted(5, 5, -5, -5)); }
-}
-
-CardPair::CardPair(ProfileCard* first, ProfileCard* second) : layout_(new QBoxLayout(QBoxLayout::LeftToRight, this)), first_(first), second_(second) {
-    layout_->setContentsMargins(0, 0, 0, 0);
-    layout_->setSpacing(14);
-    layout_->addWidget(first, 1);
-    layout_->addWidget(second, 1);
-}
-void CardPair::resizeEvent(QResizeEvent* e) {
-    const int width = e->size().width();
-    const bool stacked = width < 640;
-    layout_->setDirection(stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
-    const int card = stacked ? width : (width - layout_->spacing()) / 2;
-    const int height = std::max(first_->height_at(card), second_->height_at(card));
-    first_->setFixedHeight(height);
-    second_->setFixedHeight(height);
-}
-
 Tile::Tile(const char* icon_name, const QString& title, const QString& text, QWidget* parent) : QAbstractButton(parent), icon_(icon_name), description_(text) {
     setText(title);
     setAccessibleDescription(text);
@@ -268,30 +153,72 @@ Tile::Tile(const char* icon_name, const QString& title, const QString& text, QWi
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 }
 int Tile::height_at(int width) const {
-    const int text_width = std::max(80, width - 58 - 12);
-    return std::max(72, 12 + 22 + fontMetrics().boundingRect(0, 0, text_width, 1000, Qt::TextWordWrap, description_).height() + 14);
+    const int text_width = std::max(80, width - picture_size().width() - 42);
+    const int text = fontMetrics().boundingRect(0, 0, text_width, 1000, Qt::TextWordWrap, description_).height();
+    return std::max(picture_size().height() + 28, 12 + 23 + text + 14);
 }
 bool Tile::event(QEvent* e) {
     if (e->type() == QEvent::Enter || e->type() == QEvent::Leave) update();
     return QAbstractButton::event(e);
 }
+void Tile::paint_picture(QPainter& p, const QRect& place) {
+    p.drawPixmap(place, launcher::icon(QString::fromStdString(icon_), isEnabled() ? theme().accent_text : theme().muted).pixmap(place.size(), devicePixelRatioF()));
+}
 void Tile::paintEvent(QPaintEvent*) {
     QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
+    p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
     const auto& t = theme();
-    const double pen = hasFocus() ? 2.5 : 1;
-    p.setPen(QPen(hasFocus() ? t.focus : isEnabled() && underMouse() ? t.accent_text : t.border, pen));
+    const double pen = hasFocus() || isChecked() ? 2.5 : 1;
+    p.setPen(QPen(hasFocus() ? t.focus : isChecked() ? t.accent : isEnabled() && underMouse() ? t.accent_text : t.border, pen));
     p.setBrush(isDown() ? t.border : t.surface);
     p.drawRoundedRect(QRectF(rect()).adjusted(pen / 2, pen / 2, -pen / 2, -pen / 2), 10, 10);
-    p.drawPixmap(QRect(16, 14, 28, 28), launcher::icon(QString::fromStdString(icon_), isEnabled() ? t.accent_text : t.muted).pixmap(QSize(28, 28), devicePixelRatioF()));
+    const QSize picture = picture_size();
+    p.save();
+    paint_picture(p, {QPoint(14, 14), picture});
+    p.restore();
+    const int x = 14 + picture.width() + 14, right = isCheckable() ? 36 : 12;
     QFont bold = font();
     bold.setWeight(QFont::Bold);
     p.setFont(bold);
     p.setPen(isEnabled() ? t.text : t.muted);
-    p.drawText(QRect(58, 11, width() - 70, 22), Qt::AlignLeft | Qt::AlignVCenter, text());
+    p.drawText(QRect(x, 11, width() - x - right, 23), Qt::AlignLeft | Qt::AlignVCenter, text());
     p.setFont(font());
     p.setPen(t.muted);
-    p.drawText(QRect(58, 34, width() - 70, height() - 38), Qt::TextWordWrap | Qt::AlignLeft | Qt::AlignTop, description_);
+    p.drawText(QRect(x, 35, width() - x - 12, height() - 39), Qt::TextWordWrap | Qt::AlignLeft | Qt::AlignTop, description_);
+    if (!isCheckable()) return;
+    const QRectF mark(width() - 31, 13, 18, 18);
+    p.setPen(QPen(isChecked() ? t.accent : t.control, 2));
+    p.setBrush(Qt::NoBrush);
+    p.drawEllipse(mark);
+    if (isChecked()) { p.setPen(Qt::NoPen); p.setBrush(t.accent); p.drawEllipse(mark.adjusted(5, 5, -5, -5)); }
+}
+
+PresetTile::PresetTile(const QString& title, const QString& text, Look look) : Tile("", title, text), look_(look) { setCheckable(true); }
+void PresetTile::paint_picture(QPainter& p, const QRect& place) {
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor("#0b1219"));
+    p.drawRoundedRect(place, look_.handheld ? 12 : 5, look_.handheld ? 12 : 5);
+    QRect screen = place.adjusted(4, 4, -4, -4);
+    if (look_.handheld) {
+        screen = place.adjusted(15, 7, -15, -7);
+        p.setBrush(QColor("#8b9bb5"));
+        for (const double x : {place.left() + 8.0, place.right() - 7.0}) p.drawEllipse(QPointF(x, place.center().y() - 6), 3.2, 3.2);
+    } else if (!look_.wide) screen = QRect(place.center().x() - 27, place.top() + 7, 56, 40);
+    // Drawn at the preset's own resolution and then enlarged, so the difference is a real one.
+    const double ratio = devicePixelRatioF();
+    const QSize drawn(std::max(1, look_.lines * screen.width() / screen.height()), look_.lines);
+    p.setRenderHint(QPainter::SmoothPixmapTransform, look_.smooth);
+    const QPixmap art = svg_pixmap(":/art/preview.svg", {look_.lines * 2, look_.lines}, 1);
+    const QRect part((art.width() - drawn.width()) / 2, 0, drawn.width(), drawn.height());
+    const QImage picture = art.copy(part).toImage().scaled(screen.size() * ratio, Qt::IgnoreAspectRatio, look_.smooth ? Qt::SmoothTransformation : Qt::FastTransformation);
+    p.drawImage(screen, picture);
+    if (look_.glow > 0) {
+        const QPointF centre(screen.center().x() + 0.5, screen.bottom() - screen.height() * 0.2);
+        QRadialGradient light(centre, screen.height() * 0.75);
+        light.setColorAt(0, QColor(150, 255, 240, int(200 * look_.glow)));
+        light.setColorAt(1, QColor(150, 255, 240, 0));
+        p.fillRect(screen, light);
+    }
 }
 
 TileGrid::TileGrid(std::vector<Tile*> tiles) : layout_(new QGridLayout(this)), tiles_(std::move(tiles)) {
@@ -331,7 +258,7 @@ void ResourceList::show_resources(const std::vector<installer::MissingResource>&
         grid->addWidget(text_label(state, "muted"), row++, 2);
     };
     QStringList there;
-    for (const auto r : {Program, GameData, Levels, MultiplayerLevels, Logos, Films, Music, Settings, Manual}) {
+    for (const auto r : {Program, GameData, Levels, Sounds, Films, Music, Saves, Libraries}) {
         const auto found = std::ranges::find(missing, r, &installer::MissingResource::resource);
         if (found == missing.end()) there << resource_name(r);
         else add(found->required ? Tone::Bad : Tone::Warn, resource_name(r), missing_text(*found));
@@ -398,12 +325,13 @@ void Card::add_row(const QString& title, const QString& description, QWidget* co
     auto* words = new QVBoxLayout;
     words->setSpacing(2);
     auto* name = text_label(title, "rowtitle");
+    words->addStretch(1);
     words->addWidget(name);
     if (!description.isEmpty()) words->addWidget(text_label(description, "muted"));
+    words->addStretch(1);
     row->addLayout(words, 1);
     if (control) {
-        if (auto* segmented = dynamic_cast<Segmented*>(control)) segmented->set_accessible_name(title);
-        else control->setAccessibleName(title);
+        control->setAccessibleName(title);
         control->setAccessibleDescription(description);
         name->setBuddy(control);
         row->addWidget(control, 0, Qt::AlignVCenter | Qt::AlignRight);
@@ -416,6 +344,7 @@ Page::Page(const QString& title, const QString& subtitle, QWidget* parent) : QSc
     setFrameShape(QFrame::NoFrame);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setFocusPolicy(Qt::NoFocus);
+    scroll_by_touch(this);
     auto* content = new QWidget;
     content->setObjectName("page");
     outer_ = new QVBoxLayout(content);
@@ -458,6 +387,14 @@ QLayout* button_row(std::initializer_list<QWidget*> buttons) {
     return row;
 }
 void repolish(QWidget* w) { w->style()->unpolish(w); w->style()->polish(w); }
+void scroll_by_touch(QAbstractScrollArea* area) {
+    QScroller::grabGesture(area->viewport(), QScroller::TouchGesture);
+    auto* scroller = QScroller::scroller(area->viewport());
+    auto properties = scroller->scrollerProperties();
+    properties.setScrollMetric(QScrollerProperties::VerticalOvershootPolicy, QScrollerProperties::OvershootAlwaysOff);
+    properties.setScrollMetric(QScrollerProperties::HorizontalOvershootPolicy, QScrollerProperties::OvershootAlwaysOff);
+    scroller->setScrollerProperties(properties);
+}
 
 QString human_size(uint64_t bytes) { return QLocale().formattedDataSize(qint64(bytes), 1, QLocale::DataSizeTraditionalFormat); }
 

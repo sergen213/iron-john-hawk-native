@@ -1,6 +1,7 @@
-#include <QCoreApplication>
+#include <QApplication>
 #include <QDateTime>
 #include <QProgressBar>
+#include <algorithm>
 #include "launcher/media_picker.h"
 #include "launcher/pages.h"
 #include "launcher/texts.h"
@@ -42,7 +43,7 @@ public:
         current->body->addLayout(button_row({verify_, repair_, again_, open_, saves, cancel_}));
         body->addWidget(current);
 
-        parts_card_ = new Card(tr("Parts of the original game"));
+        parts_card_ = new Card(tr("Parts of the game"));
         parts_ = new ResourceList;
         parts_->setObjectName("resources");
         parts_card_->body->addWidget(parts_);
@@ -80,7 +81,7 @@ public:
         connect(open_, &QPushButton::clicked, this, [this] { if (context_.state.installation) open_folder(context_.state.installation->game_dir); });
         connect(cancel_, &QPushButton::clicked, this, [this] { if (progress_) { progress_->cancel = true; cancel_->setEnabled(false); } });
         connect(import_, &QPushButton::clicked, this, [this] { emit context_.wizard_requested({}); });
-        connect(folder_, &QPushButton::clicked, this, [this] { choose_folder(this, tr("Choose the folder that contains ijwin.exe"), [this](const std::filesystem::path& dir) { use(dir); }); });
+        connect(folder_, &QPushButton::clicked, this, [this] { choose_folder(this, tr("Choose the folder that contains IJWIN.EXE"), [this](const std::filesystem::path& dir) { use(dir); }); });
         connect(search_, &QPushButton::clicked, this, [this] {
             run_async(context_, this, context_.services.installer.detect_external, [this](std::vector<installer::Installation> found) {
                 detected_ = std::move(found);
@@ -161,8 +162,8 @@ private:
     void show_validation(const installer::Validation& v) {
         const Condition condition = condition_of(*context_.state.installation, v);
         if (condition == Condition::Incomplete || condition == Condition::Unsupported)
-            return banner_->show_message(Tone::Bad, condition == Condition::Incomplete ? tr("The game program is missing") : tr("This edition cannot be started"),
-                                         program_text(v.version.program) + "\n" + tr("Import the USA edition, or add its program to this copy with “Add missing parts”."));
+            return banner_->show_message(Tone::Bad, condition == Condition::Incomplete ? tr("The game program is missing") : tr("This copy cannot be started"),
+                                         program_text(v.version.program) + "\n" + tr("Import an original disc, or this copy; an import restores the original program."));
         if (v.ok && v.missing.empty()) return banner_->show_message(Tone::Good, tr("All files are in order"), tr("%n files checked.", nullptr, int(v.checked_files)));
         if (v.ok) return banner_->show_message(Tone::Warn, tr("The game can be played, but it is not complete"), tr("The list below shows what is missing. Add it from another original of yours."));
         QStringList lines;
@@ -189,11 +190,13 @@ private:
 
     void verify() {
         busy_look(true, false);
+        QPointer<QWidget> pressed = QApplication::focusWidget();
         job_title_->setText(tr("Reading every file…"));
         job_text_->clear();
         const auto dir = context_.state.installation->game_dir;
-        run_async(context_, this, [validate = context_.services.installer.validate, dir] { return validate(dir, true); }, [this](const installer::Validation& v) {
+        run_async(context_, this, [validate = context_.services.installer.validate, dir] { return validate(dir, true); }, [this, pressed](const installer::Validation& v) {
             busy_look(false, false);
+            if (pressed) pressed->setFocus(); // it lost the focus when it was disabled
             context_.set_validation(v);
             show_validation(v);
         });
@@ -225,7 +228,7 @@ private:
     }
     void import_again(const std::filesystem::path& media) {
         run_job(media, tr("Import cancelled; the installation is unchanged"), [](const Services& s, const installer::Installation& i, const auto& from, const installer::ProgressFn& progress, const std::atomic<bool>& cancel) {
-            return s.installer.import_media(s.paths, {.media = from, .destination_root = i.game_dir.parent_path(), .supplements = {}, .replace = true}, progress, cancel);
+            return s.installer.import_media(s.paths, {.media = from, .destination_root = i.game_dir, .supplements = {}, .replace = true}, progress, cancel);
         });
     }
 

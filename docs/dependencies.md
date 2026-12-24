@@ -1,7 +1,7 @@
 # Dependencies
 
-Read on 2026-12-23 from the import table of the original program and from the `CMakeLists.txt` files of this tree. The modules are being
-adapted at the moment; check this list again before a release.
+Read on 2026-12-23 from the import table of the original program and from the `CMakeLists.txt` files of this tree. Check this list again
+before a release.
 
 ## What the original needs
 
@@ -46,11 +46,11 @@ translation tools and Python 3. Tests: [GoogleTest](https://github.com/google/go
 "Checked with" is the version on the development machine, not the lowest one that works. `scripts/install-deps.sh --check` reports what is
 missing.
 
-## Open point in the packaging
+Packages contain small builds of FFmpeg and libarchive of our own ([packaging.md](packaging.md#ffmpeg-and-libarchive)).
 
-`packaging/container/build-libraries.sh` still builds FFmpeg 8.1.4 for the other game: demuxer `avi`, decoders `indeo5`, `pcm_s16le` and
-`rawvideo`. This game needs the demuxer `smacker` and the decoders `smackvid` and `smackaud`. Until that is changed, films work with the
-system's FFmpeg but **not in an AppImage**. The comment there, `packaging/licences/THIRD_PARTY_NOTICES.md` and the smoke test must follow.
+## Code taken over
+
+xBRZ (GPL-3.0), FSR 1 (MIT) and rardecode (BSD-2-Clause): see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md#code-taken-over).
 
 ## Considered, not used
 
@@ -60,5 +60,5 @@ system's FFmpeg but **not in an AppImage**. The comment there, `packaging/licenc
 | libsmacker | FFmpeg already decodes Smacker |
 | libcdio | The importer reads images itself and asks the Linux kernel for real drives |
 | unshield | The game files lie uncompressed on the disc |
-| xBRZ, FSR 1, slang-shaders | Allowed, but not in the tree; see [external-research.md](external-research.md) |
+| slang-shaders | Allowed, but not in the tree; see [external-research.md](external-research.md) |
 | cnc-ddraw, DDrawCompat, dxwrapper, DxWnd | Windows programs |

@@ -1,4 +1,5 @@
 #include "launcher/settings_store.h"
+#include <QFile>
 
 namespace ijh::launcher {
 SettingsStore::SettingsStore(std::filesystem::path file, QObject* parent) : QObject(parent), file_(std::move(file)), settings_(Settings::load(file_)) {
@@ -22,14 +23,39 @@ void SettingsStore::reload() {
     emit changed();
 }
 
-Profile profile_of(const Settings& s) {
-    const auto matches = [&](void (Settings::*apply)()) {
-        Settings p = s;
-        (p.*apply)();
-        return p.aspect == s.aspect && p.game_height == s.game_height && p.filter == s.filter && p.cursor == s.cursor && p.edge_scroll == s.edge_scroll && p.scroll_speed == s.scroll_speed;
-    };
-    if (matches(&Settings::apply_classic)) return Profile::Classic;
-    if (matches(&Settings::apply_enhanced)) return Profile::Enhanced;
-    return Profile::Custom;
+void SettingsStore::apply(Settings::Preset preset) {
+    chosen_ = preset;
+    change([preset](Settings& s) { s.apply(preset); });
+}
+
+namespace {
+// Everything a preset decides.
+auto look(const Settings& s) {
+    return std::tie(s.aspect, s.filter, s.gamma, s.contrast, s.saturation, s.sharpness, s.enhanced, s.background_upscaler, s.sprite_upscaler, s.upscale_factor, s.smooth_edges,
+                    s.smooth_motion, s.camera, s.camera_smoothing, s.lighting, s.shadows, s.shadow_opacity, s.shadow_softness, s.contact_shadows);
+}
+bool matches(const Settings& s, Settings::Preset preset) {
+    Settings p;
+    p.apply(preset);
+    return look(p) == look(s);
+}
+} // namespace
+
+bool on_steam_deck() {
+    static const bool deck = [] {
+        QFile product("/sys/class/dmi/id/product_name");
+        if (!product.open(QIODevice::ReadOnly)) return false;
+        const QByteArray name = product.readAll().trimmed();
+        return name == "Jupiter" || name == "Galileo";
+    }();
+    return deck;
+}
+
+std::optional<Settings::Preset> SettingsStore::preset() const {
+    using enum Settings::Preset;
+    if (chosen_ && matches(settings_, *chosen_)) return chosen_;
+    if (on_steam_deck() && matches(settings_, SteamDeck)) return SteamDeck;
+    for (const auto p : {Classic, Low, Medium, High, Ultra, SteamDeck}) if (matches(settings_, p)) return p;
+    return std::nullopt;
 }
 } // namespace ijh::launcher

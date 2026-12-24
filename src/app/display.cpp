@@ -15,7 +15,7 @@ namespace fs = std::filesystem;
 namespace ijh::app {
 using clock = std::chrono::steady_clock;
 
-Display::Display(const Settings& s, const Paths& p) : settings_(s), paths_(p), view_(settings_), overlay_on_(s.overlay), input_(settings_) {}
+Display::Display(const Settings& s, const Paths& p) : settings_(s), paths_(p), view_(settings_, paths_), overlay_on_(s.overlay), input_(settings_) {}
 Display::~Display() { close(); }
 void Display::close() {
     release_canvas();
@@ -149,6 +149,7 @@ void Display::draw() {
     take_scenes();
     moving_ = false;
     LayerId shown = 0;
+    SceneView::Enlarged large;
     if (view_.active()) {
         const int64_t now = std::chrono::steady_clock::now().time_since_epoch() / std::chrono::nanoseconds(1);
         const auto f = view_.draw(*canvas_, now, layout().scale);
@@ -160,11 +161,20 @@ void Display::draw() {
         if (created) { layer_ = canvas_->create_layer(picture_.width, picture_.height, 1); layer_w_ = picture_.width; layer_h_ = picture_.height; }
         if (fresh || created || scene_shown_) canvas_->upload_layer(layer_, {0, 0, picture_.width, picture_.height}, picture_.pixels.data(), size_t(picture_.pitch()), PixelFormat::RGB565, false);
         shown = layer_;
+        if (scene_shown_ || crop_w_ != large_w_) { view_.forget_picture(); large_w_ = crop_w_; large_from_ = 0; }
+        if (settings_.enhanced && picture_.bpp == 16) {
+            const bool news = large_from_ != picture_.sequence;
+            large = view_.picture(*canvas_, news ? reinterpret_cast<const uint16_t*>(picture_.pixels.data()) : nullptr, picture_.width, crop_w_, picture_.height);
+            if (view_.picture_waits()) moving_ = true;                    // look again soon
+            else large_from_ = picture_.sequence;
+        }
     }
     scene_shown_ = view_.active();
     const Layout l = layout();
+    const Grade grade{float(settings_.gamma), float(settings_.contrast), float(settings_.saturation), float(settings_.sharpness) / 100};
     std::vector<PresentQuad> quads;
-    if (shown) quads.push_back({shown, 0, {0, 0, float(l.view_w), float(l.view_h)}, {float(l.x), float(l.y), float(l.view_w * l.scale), float(l.view_h * l.scale)}, scene_shown_ ? Filter::Smooth : settings_.filter, Blend::Opaque, Grade{float(settings_.gamma), float(settings_.contrast), float(settings_.saturation), float(settings_.sharpness) / 100}});
+    if (large.texture) quads.push_back({0, large.texture, {0, 0, float(large.w), float(large.h)}, {float(l.x), float(l.y), float(l.view_w * l.scale), float(l.view_h * l.scale)}, Filter::Smooth, Blend::Opaque, grade});
+    else if (shown) quads.push_back({shown, 0, {0, 0, float(l.view_w), float(l.view_h)}, {float(l.x), float(l.y), float(l.view_w * l.scale), float(l.view_h * l.scale)}, scene_shown_ ? Filter::Smooth : settings_.filter, Blend::Opaque, grade});
     if (overlay_on_) {
         const auto s = canvas_->stats();
         const auto& iv = stats_.intervals;

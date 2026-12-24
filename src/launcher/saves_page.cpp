@@ -1,33 +1,15 @@
 #include <QCoreApplication>
 #include <QDateTime>
-#include <QHeaderView>
 #include <QListWidget>
-#include <QTableWidget>
-#include "game/saves.h"
 #include "launcher/media_picker.h"
 #include "launcher/pages.h"
+#include "launcher/saves.h"
 #include "launcher/theme.h"
 
 namespace fs = std::filesystem;
 namespace ijh::launcher {
 namespace {
-// "20261223-154210" and an optional suffix as a local date and a note.
-QString backup_name(const fs::path& path) {
-    const QString name = qs(path.filename());
-    const auto time = QDateTime::fromString(name.left(15), "yyyyMMdd-HHmmss");
-    if (!time.isValid()) return name;
-    const QString date = QLocale().toString(time, QLocale::ShortFormat);
-    return name.size() > 15 ? QCoreApplication::translate("SavesPage", "%1 (made automatically)").arg(date) : date;
-}
-
-std::vector<fs::path> list_backups(const fs::path& root) { // newest first
-    std::vector<fs::path> out;
-    std::error_code ec;
-    for (fs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec))
-        if (std::error_code type; it->is_directory(type) && game::profiles_file(it->path())) out.push_back(it->path());
-    std::ranges::sort(out, std::greater{});
-    return out;
-}
+QString date(std::time_t time) { return time ? QLocale().toString(QDateTime::fromSecsSinceEpoch(time), QLocale::ShortFormat) : QString("–"); }
 
 class SavesView : public Page {
     Q_DECLARE_TR_FUNCTIONS(SavesPage)
@@ -35,38 +17,40 @@ public:
     explicit SavesView(Context& context) : Page(tr("Saves")), context_(context) {
         banner_ = new Banner;
         body->addWidget(banner_);
-        auto* import = button(tr("Import saves…"), "disc");
-        import->setObjectName("import_saves");
-        auto* open = button(tr("Open save folder"), "folder");
-        auto* card = new Card(tr("Your saves"));
-        players_ = text_label({}, "facts");
-        players_->setObjectName("players");
-        card->body->addWidget(players_);
-        table_ = new QTableWidget(0, 5);
-        table_->setObjectName("saves");
-        table_->setAccessibleName(tr("Your saves"));
-        table_->setHorizontalHeaderLabels({tr("Name"), tr("Player"), tr("Mission"), tr("Saved"), tr("State")});
-        table_->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-        table_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
-        table_->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-        table_->horizontalHeader()->setHighlightSections(false);
-        table_->verticalHeader()->hide();
-        table_->setShowGrid(false);
-        table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-        table_->setSelectionBehavior(QAbstractItemView::SelectRows);
-        table_->setTabKeyNavigation(false);
-        empty_ = text_label({}, "muted");
+        auto* card = new Card(tr("Saved games"));
+        auto* list = new QWidget;
+        list->setObjectName("slots");
+        slots_ = new QVBoxLayout(list);
+        slots_->setContentsMargins(0, 0, 0, 0);
+        slots_->setSpacing(10);
+        empty_ = text_label(tr("No saved games yet. Play the game, or import saves from another installation."), "muted");
         empty_->setObjectName("no_saves");
-        card->body->addWidget(table_);
+        card->body->addWidget(list);
         card->body->addWidget(empty_);
-        card->body->addLayout(button_row({import, open}));
-        card->body->addWidget(text_label(tr("Import takes over the players and saves of another game folder or backup. Saves belong to their players, so both are replaced together; what you have now is backed up first, and the source is only read."), "muted"));
+        import_ = button(tr("Import saves…"), "disc");
+        import_->setObjectName("import_saves");
+        auto* open = button(tr("Open save folder"), "folder");
+        card->body->addLayout(button_row({import_, open}));
         body->addWidget(card);
+
+        auto* automatic = new Card(tr("Automatic saves"));
+        std::vector<Option<int>> counts{{tr("Off"), 0}};
+        for (const int n : {1, 3, 5, 10}) counts.push_back({tr("Keep the last %n", nullptr, n), n});
+        auto* autosaves = bind_choice(context, &Settings::autosaves, counts, [](int n) { return tr("Keep the last %n", nullptr, n); });
+        autosaves->setObjectName("autosaves");
+        automatic->add_row(tr("Save at level changes"), tr("They are kept apart from your own six saves. The original game has none."), autosaves);
+        auto* automatic_list = new QWidget;
+        automatic_slots_ = new QVBoxLayout(automatic_list);
+        automatic_slots_->setContentsMargins(0, 0, 0, 0);
+        automatic_slots_->setSpacing(10);
+        automatic->body->addWidget(automatic_list);
+        body->addWidget(automatic);
 
         auto* backups = new Card(tr("Backups"));
         backup_list_ = new QListWidget;
         backup_list_->setObjectName("backups");
         backup_list_->setAccessibleName(tr("Backups"));
+        scroll_by_touch(backup_list_);
         no_backups_ = text_label(tr("No backups yet."), "muted");
         backups->body->addWidget(backup_list_);
         backups->body->addWidget(no_backups_);
@@ -87,28 +71,22 @@ public:
         place->body->addLayout(button_row({change, standard_}));
         body->addWidget(place);
 
-        connect(import, &QPushButton::clicked, this, [this] {
-            choose_folder(this, tr("Choose the game folder or save folder to import from"), [this](const fs::path& from) {
-                if (table_->rowCount() == 0 && !game::profiles_file(context_.save_dir())) return take(from, tr("Saves imported"));
-                ask(this, tr("Replace your saves?"), tr("Players and saves are replaced by those in %1. The present ones are backed up first.").arg(qs(from)), tr("Import"), [this, from] { take(from, tr("Saves imported")); });
-            });
+        connect(import_, &QPushButton::clicked, this, [this] {
+            choose_folder(this, tr("Choose the game folder or save folder to import from"), [this](const fs::path& from) { import(from); });
         });
         connect(open, &QPushButton::clicked, this, [this] { open_folder(context_.save_dir()); });
         connect(open_backups, &QPushButton::clicked, this, [this] { open_folder(context_.backup_dir()); });
         connect(backup_list_, &QListWidget::currentRowChanged, this, [this](int row) { restore_->setEnabled(row >= 0); });
         connect(backup_, &QPushButton::clicked, this, [this] {
-            if (context_.busy()) return;
-            run_async(context_, this, [root = context_.save_dir(), to = context_.backup_dir()] { return game::backup_saves(root, to); }, [this](const game::BackupResult& r) {
-                refresh();
-                if (r.ok) banner_->show_message(Tone::Good, tr("Backup made"), qs(r.folder));
-                else banner_->show_message(r.nothing ? Tone::Info : Tone::Bad, r.nothing ? tr("There are no saves to back up") : tr("The backup was not made"), QString::fromStdString(r.detail));
-            });
+            work([save = context_.save_dir(), to = context_.backup_dir()] { return saves::backup(save, to); }, tr("Backup made"));
         });
         connect(restore_, &QPushButton::clicked, this, [this] {
             const int row = backup_list_->currentRow();
             if (row < 0) return;
-            const fs::path chosen = backups_[size_t(row)];
-            ask(this, tr("Restore this backup?"), tr("Your saves go back to %1. The present saves are backed up first.").arg(backup_name(chosen)), tr("Restore"), [this, chosen] { take(chosen, tr("Backup restored")); });
+            const auto chosen = backups_[size_t(row)];
+            ask(this, tr("Restore this backup?"), tr("Your saves go back to %1. The present saves are backed up first.").arg(date(chosen.time)), tr("Restore"), [this, from = chosen.folder] {
+                work([from, save = context_.save_dir(), to = context_.backup_dir()] { return saves::restore(from, save, to); }, tr("Backup restored"));
+            });
         });
         connect(change, &QPushButton::clicked, this, [this] {
             choose_folder(this, tr("Choose the save folder"), [this](const fs::path& dir) {
@@ -121,81 +99,109 @@ public:
         refresh();
     }
 
+    void import(const fs::path& from) {
+        const auto run = [this, from](bool replace) {
+            work([from, replace, save = context_.save_dir(), to = context_.backup_dir()] { return saves::import(from, save, to, replace); }, tr("Saves imported"));
+        };
+        if (saves::fits(from, context_.save_dir())) return run(false);
+        ask(this, tr("Replace your saves?"), tr("The game has only six places for saves, and not enough are free. Saves in %1 take the places with the same number. Yours are backed up first.").arg(qs(from)), tr("Import"), [run] { run(true); });
+    }
+
 protected:
     void showEvent(QShowEvent* e) override { refresh(); Page::showEvent(e); }
 
 private:
-    void take(const fs::path& from, const QString& headline) {
+    template <class Work> void work(Work job, const QString& headline) {
         if (context_.busy()) return;
-        run_async(context_, this, [from, root = context_.save_dir(), backups = context_.backup_dir()] { return game::import_saves(from, root, backups); }, [this, headline](const game::ImportResult& r) {
+        run_async(context_, this, std::move(job), [this, headline](const saves::Outcome& r) {
             refresh();
-            if (!r.ok) return banner_->show_message(Tone::Bad, tr("Nothing was changed"), QString::fromStdString(r.detail));
-            QStringList lines{tr("%n players", nullptr, r.profiles) + ", " + tr("%n saves", nullptr, r.saves)};
-            if (!r.damaged.empty()) lines << tr("%n damaged saves were left out:", nullptr, int(r.damaged.size()));
-            for (size_t i = 0; i < std::min<size_t>(5, r.damaged.size()); ++i) lines << qs(r.damaged[i].file.filename());
-            if (!r.backup.empty()) lines << tr("The saves from before are kept in %1").arg(qs(r.backup));
-            banner_->show_message(r.damaged.empty() ? Tone::Good : Tone::Warn, headline, lines.join('\n'));
+            if (r.game_running) return banner_->show_message(Tone::Warn, tr("The game is running"), tr("Close it first, then try again."));
+            if (!r) return banner_->show_message(Tone::Bad, tr("Nothing was changed"), QString::fromStdString(r.error));
+            QStringList lines{tr("%n saved games", nullptr, r.copied)};
+            QStringList damaged;
+            for (const int n : r.damaged) damaged << QString::number(n + 1);
+            if (!damaged.isEmpty()) lines << tr("Damaged and left out: %1").arg(damaged.join(", "));
+            if (!r.backup.empty()) lines << tr("Backup: %1").arg(qs(r.backup));
+            banner_->show_message(damaged.isEmpty() ? Tone::Good : Tone::Warn, headline, lines.join('\n'));
         });
+    }
+
+    QWidget* slot_row(const saves::Slot& s) {
+        auto* box = new QWidget;
+        box->setObjectName("slot");
+        auto* row = new QHBoxLayout(box);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(14);
+        auto* picture = new QLabel;
+        picture->setFixedSize(64, 64);
+        if (const auto& t = s.thumbnail; !t.rgba.empty()) {
+            const QImage image(reinterpret_cast<const uchar*>(t.rgba.data()), t.width, t.height, t.width * 4, QImage::Format_RGBA8888);
+            auto pixmap = QPixmap::fromImage(image.scaled(picture->size() * devicePixelRatioF(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+            pixmap.setDevicePixelRatio(devicePixelRatioF());
+            picture->setPixmap(pixmap);
+        } else picture->setPixmap(icon("warning", theme().bad).pixmap(QSize(40, 40), devicePixelRatioF()));
+        picture->setAlignment(Qt::AlignCenter);
+        row->addWidget(picture);
+        auto* words = new QVBoxLayout;
+        words->setSpacing(2);
+        words->addStretch(1);
+        const QString name = s.name.empty() ? tr("Without a name") : QString::fromLatin1(s.name.c_str());
+        words->addWidget(text_label(s.automatic() ? name : QString("%1.  %2").arg(s.number + 1).arg(name), "rowtitle"));
+        QStringList facts;
+        if (!s.level.empty()) facts << QString::fromLatin1(s.level.c_str());
+        if (s.levels) facts << tr("%n levels visited", nullptr, s.levels);
+        facts << date(s.time) << human_size(s.bytes);
+        words->addWidget(text_label(facts.join("  ·  "), "muted"));
+        if (!s.problem.empty()) {
+            auto* problem = text_label(tr("Damaged: %1").arg(QString::fromStdString(s.problem)));
+            problem->setStyleSheet("color: " + theme().bad.name());
+            words->addWidget(problem);
+        }
+        words->addStretch(1);
+        row->addLayout(words, 1);
+        if (!s.own) {
+            auto* badge = new QLabel(tr("From the disc"));
+            badge->setObjectName("badge");
+            row->addWidget(badge, 0, Qt::AlignVCenter);
+        }
+        return box;
     }
 
     void refresh() {
         shown_dir_ = context_.save_dir();
-        const auto file = game::profiles_file(shown_dir_);
-        std::string why;
-        const auto profiles = file ? game::read_profiles(*file, why) : std::nullopt;
-        const auto saves = game::list_saves(shown_dir_);
-        QStringList players;
-        if (profiles)
-            for (const auto& p : profiles->players) players << tr("%1 (%2): missions up to %3 of 11").arg(QString::fromStdString(p.name), p.club.empty() ? tr("no club name") : QString::fromStdString(p.club)).arg(p.unlocked_mission + 1);
-        else if (file) players << tr("The player file cannot be read: %1").arg(QString::fromStdString(why));
-        players_->setText(players.join('\n'));
-        players_->setVisible(!players.isEmpty());
-
-        table_->setRowCount(int(saves.size()));
-        for (int row = 0; row < int(saves.size()); ++row) {
-            const auto& s = saves[size_t(row)];
-            const bool known = profiles && s.profile >= 0 && size_t(s.profile) < profiles->players.size();
-            const auto& t = s.saved;
-            const QDateTime when(QDate(t.year, t.month, t.day), QTime(t.hour, t.minute, t.second));
-            const QString columns[] = {s.title.empty() ? qs(s.file.stem()) : QString::fromStdString(s.title), known ? QString::fromStdString(profiles->players[size_t(s.profile)].name) : QString("–"),
-                                       s.mission < 0 ? QString("–") : QString::number(s.mission + 1), when.isValid() ? QLocale().toString(when, QLocale::ShortFormat) : QString("–"), s.complete ? tr("complete") : tr("damaged")};
-            for (int c = 0; c < 5; ++c) {
-                auto* item = new QTableWidgetItem(columns[c]);
-                item->setToolTip(QString("%1, %2").arg(qs(s.file.filename()), human_size(s.size)) + (s.problem.empty() ? QString() : "\n" + QString::fromStdString(s.problem)));
-                if (!s.complete) item->setForeground(theme().bad);
-                table_->setItem(row, c, item);
-            }
+        const auto found = saves::list(shown_dir_, context_.state.installation ? context_.state.installation->game_dir : fs::path());
+        for (auto* list : {slots_, automatic_slots_}) while (auto* item = list->takeAt(0)) { delete item->widget(); delete item; }
+        for (const auto& s : found) {
+            auto* list = s.automatic() ? automatic_slots_ : slots_;
+            if (list->count() || s.automatic()) { auto* line = new QFrame; line->setObjectName("line"); list->addWidget(line); }
+            list->addWidget(slot_row(s));
         }
-        table_->resizeRowsToContents();
-        // As high as the content, up to about eight rows; longer lists scroll.
-        int height = table_->horizontalHeader()->sizeHint().height() + 6;
-        for (int row = 0; row < std::min(8, table_->rowCount()); ++row) height += table_->rowHeight(row);
-        table_->setFixedHeight(height);
-        table_->setVisible(!saves.empty());
-        const auto& game_dir = context_.settings.get().game_dir;
-        empty_->setText(!file && !game_dir.empty() && game::profiles_file(game_dir) ? tr("The game folder holds players and saves of its own. Import them to keep playing with them here.")
-                                                                                   : tr("No saved games yet. Play the game, or import saves from an earlier installation."));
-        empty_->setVisible(saves.empty());
-        backups_ = list_backups(context_.backup_dir());
+        for (auto* list : {slots_, automatic_slots_}) list->parentWidget()->setVisible(list->count() > 0);
+        empty_->setVisible(slots_->count() == 0);
+
+        backups_ = saves::list_backups(context_.backup_dir());
         backup_list_->clear();
-        for (const auto& b : backups_) backup_list_->addItem(backup_name(b));
-        backup_list_->setFixedHeight(std::max(1, int(std::min<size_t>(5, backups_.size()))) * std::max(20, backup_list_->sizeHintForRow(0)) + 8);
+        for (const auto& b : backups_) {
+            auto* item = new QListWidgetItem((b.time ? date(b.time) : qs(b.folder.filename())) + "   " + tr("%n saved games", nullptr, b.saves) + (b.automatic ? "   " + tr("(made automatically)") : QString()), backup_list_);
+            item->setSizeHint({0, 42});
+        }
+        backup_list_->setFixedHeight(std::max(1, int(std::min<size_t>(5, backups_.size()))) * 42 + 8);
         backup_list_->setVisible(!backups_.empty());
         no_backups_->setVisible(backups_.empty());
         restore_->setEnabled(backup_list_->currentRow() >= 0);
-        backup_->setEnabled(file || !saves.empty());
+        backup_->setEnabled(std::ranges::any_of(found, [](const saves::Slot& s) { return s.own && !s.automatic(); }));
         folder_->setText(qs(shown_dir_));
         standard_->setEnabled(!context_.settings.get().save_dir.empty());
     }
 
     Context& context_;
     Banner* banner_;
-    QTableWidget* table_;
-    QLabel *players_, *empty_, *no_backups_, *folder_;
+    QVBoxLayout *slots_, *automatic_slots_;
+    QLabel *empty_, *no_backups_, *folder_;
     QListWidget* backup_list_;
-    QPushButton *backup_, *restore_, *standard_;
+    QPushButton *import_, *backup_, *restore_, *standard_;
     fs::path shown_dir_;
-    std::vector<fs::path> backups_;
+    std::vector<saves::Backup> backups_;
 };
 } // namespace
 

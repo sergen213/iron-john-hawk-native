@@ -1,8 +1,6 @@
-#include <QCoreApplication>
+#include <QApplication>
 #include <QDateTime>
-#include <QDir>
 #include <QFile>
-#include <QFileDialog>
 #include <QFormLayout>
 #include <QHeaderView>
 #include <QPlainTextEdit>
@@ -10,6 +8,7 @@
 #include <QTableWidget>
 #include <QTemporaryDir>
 #include "launcher/diagnostics.h"
+#include "launcher/media_picker.h"
 #include "launcher/pages.h"
 #include "launcher/theme.h"
 
@@ -62,6 +61,7 @@ public:
         output_->setReadOnly(true);
         output_->setAccessibleName(tr("Program output"));
         output_->setMinimumHeight(140);
+        for (auto* area : std::initializer_list<QAbstractScrollArea*>{results_, output_}) scroll_by_touch(area);
         output_->hide();
         tests->body->addWidget(output_);
         body->addWidget(tests);
@@ -96,8 +96,9 @@ public:
             });
         });
         connect(export_, &QPushButton::clicked, this, [this] {
-            const QString file = QFileDialog::getSaveFileName(this, tr("Save the diagnostic report"), QDir::home().filePath("ijh-diagnostics-" + QDate::currentDate().toString(Qt::ISODate) + ".txt"));
-            if (!file.isEmpty()) export_report(file);
+            choose_folder(this, tr("Choose where to save the report"), [this](const std::filesystem::path& folder) {
+                export_report(qs(folder / ("ijh-diagnostics-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss").toStdString() + ".txt")));
+            });
         });
         connect(logs, &QPushButton::clicked, this, [this] { open_folder(context_.services.paths.log_file().parent_path()); });
         connect(stop_, &QPushButton::clicked, this, [this] { stopped_ = true; if (process_) process_->kill(); });
@@ -118,16 +119,18 @@ private:
         results_->hide();
         output_->hide();
         stopped_ = false;
+        QPointer<QWidget> pressed = QApplication::focusWidget();
         for (auto* b : {self_test_, benchmark_, export_}) b->setEnabled(false);
         bar_->show();
         stop_->show();
         stop_->setFocus();
         context_.begin_job();
-        process_ = run_tool(this, context_.services.game_binary, context_.game_arguments(arguments), [this, done = std::move(done)](const ToolResult& r) {
+        process_ = run_tool(this, context_.services.game_binary, context_.game_arguments(arguments), [this, pressed, done = std::move(done)](const ToolResult& r) {
             context_.end_job();
             for (auto* b : {self_test_, benchmark_, export_}) b->setEnabled(true);
             bar_->hide();
             stop_->hide();
+            if (pressed) pressed->setFocus(); // it lost the focus when it was disabled
             if (stopped_) return banner_->show_message(Tone::Info, tr("Stopped"), tr("There is no result."));
             done(r);
         });

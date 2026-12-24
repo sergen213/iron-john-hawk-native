@@ -1,5 +1,6 @@
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QStandardPaths>
 #include <QThreadPool>
 #include <QtConcurrent/QtConcurrentRun>
 #include <cstdio>
@@ -24,10 +25,31 @@ fs::path find_game_binary() {
     if (const fs::path build = here.parent_path() / "app" / "ijh-native"; !fs::exists(here / "ijh-native", ec) && fs::exists(build, ec)) return build;
     return here / "ijh-native";
 }
+// Qt reads its scale while the application object is made, which is before the options are parsed. The setting enlarges
+// what the desktop asks for; a QT_SCALE_FACTOR of the user's own wins.
+bool apply_scale(int argc, char** argv) {
+    if (qEnvironmentVariableIsSet("QT_SCALE_FACTOR")) return false;
+    Paths paths = Paths::from_environment();
+    constexpr std::string_view option = "--config-dir";
+    for (int i = 1; i < argc; ++i) {
+        const std::string_view a = argv[i];
+        if (a == option && i + 1 < argc) paths.config = argv[++i];
+        else if (a.starts_with(option) && a.size() > option.size() && a[option.size()] == '=') paths.config = a.substr(option.size() + 1);
+    }
+    const int percent = Settings::load(paths.config_file()).launcher_scale;
+    return percent > 100 && qputenv("QT_SCALE_FACTOR", QByteArray::number(percent / 100.0));
+}
+fs::path find_inspector() {
+    const fs::path here = fp(QCoreApplication::applicationDirPath()) / "ijh-inspector";
+    std::error_code ec;
+    return fs::exists(here, ec) ? here : fp(QStandardPaths::findExecutable("ijh-inspector"));
+}
 } // namespace
 
 int main(int argc, char** argv) {
+    const bool scaled = apply_scale(argc, argv);
     QApplication app(argc, argv);
+    if (scaled) qunsetenv("QT_SCALE_FACTOR"); // not for the inspector, which this program starts
     QApplication::setApplicationName("ijh-launcher");
     QApplication::setApplicationVersion(IJH_VERSION);
     QGuiApplication::setDesktopFileName("ijh-native");
@@ -60,7 +82,7 @@ int main(int argc, char** argv) {
 
     int result = 0;
     {
-        MainWindow window({paths, native_installer(), find_game_binary(), directories});
+        MainWindow window({paths, native_installer(), find_game_binary(), directories, find_inspector()});
         const bool wants_import = arguments.isSet(import);
         const bool direct = !wants_import && !arguments.isSet(show) && (arguments.isSet(skip) || window.context().settings.get().skip_launcher);
         if (direct && window.context().ready()) {

@@ -10,7 +10,7 @@ class GameRunner : public QObject {
     Q_OBJECT
 public:
     GameRunner(Paths, std::filesystem::path binary, QStringList arguments, QObject* parent = nullptr);
-    void start();
+    void start(const QStringList& more = {});
     bool running() const { return process_.state() != QProcess::NotRunning; }
 
 signals:

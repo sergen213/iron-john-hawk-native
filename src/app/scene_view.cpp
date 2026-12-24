@@ -1,4 +1,5 @@
 #include "app/scene_view.h"
+#include "enhance/key.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -21,14 +22,98 @@ uint32_t tint(const std::array<uint8_t, 3>& l, double alpha, double gain = 1) {
 }
 } // namespace
 
+SceneView::SceneView(const Settings& s, const Paths& p) : settings_(s) {
+    if (!s.enhanced || (s.background_upscaler == Upscaler::Off && s.sprite_upscaler == Upscaler::Off)) return;
+    arts_ = std::make_unique<enhance::LevelArts>(s.game_dir);
+    service_ = std::make_unique<enhance::Service>(enhance::Cache::folder_in(p.cache));
+}
+void SceneView::request(uint64_t key, enhance::Kind kind, int priority, bool keep, std::function<enhance::Source()> source) {
+    if (!service_) return;
+    const auto v = enhance::variant(kind, settings_);
+    if (v.algorithm != Upscaler::Off) service_->request({key, v, priority, keep, std::move(source)});
+}
+void SceneView::take_results(Canvas& c) {
+    if (!service_) return;
+    enhance::Result r;
+    for (size_t bytes = 0; bytes < (24u << 20) && service_->poll(r);) {   // spread large uploads over several pictures
+        if (!r.picture) continue;
+        const auto& p = *r.picture;
+        bytes += p.bytes();
+        if (r.key == display_.wanted) { put(c, display_, p); continue; }
+        if (r.key == picture_.wanted) { put(c, picture_, p); continue; }
+        Texture& t = textures_[r.key];
+        if (t.id && t.factor == float(r.variant.factor)) continue;
+        if (t.id) { c.destroy_texture(t.id); texture_bytes_ -= t.bytes; }
+        t.used = frame_;
+        t.id = c.create_texture(p.w, p.h, PixelFormat::RGBA8, false);
+        c.update_texture(t.id, {0, 0, p.w, p.h}, p.pixels.data(), size_t(p.w) * 4);
+        t.factor = float(r.variant.factor); t.bytes = p.bytes();
+        texture_bytes_ += t.bytes;
+    }
+}
+void SceneView::put(Canvas& c, Live& l, const enhance::Picture& p) {
+    if (l.id && (l.w != p.w || l.h != p.h)) { c.destroy_texture(l.id); l.id = 0; }
+    if (!l.id) { l.id = c.create_texture(p.w, p.h, PixelFormat::RGBA8, false); l.w = p.w; l.h = p.h; }
+    c.update_texture(l.id, {0, 0, p.w, p.h}, p.pixels.data(), size_t(p.w) * 4);
+    l.key = l.wanted;
+}
+SceneView::Enlarged SceneView::picture(Canvas& c, const uint16_t* pixels, int stride, int w, int h) {
+    take_results(c);
+    if (pixels && service_ && picture_.wanted == picture_.key) {          // one at a time; the caller tries again
+        std::vector<uint32_t> px(size_t(w) * size_t(h));
+        for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+            const uint32_t v = pixels[size_t(y) * size_t(stride) + size_t(x)], r = v >> 11, g = v >> 5 & 63, b = v & 31;
+            px[size_t(y) * size_t(w) + size_t(x)] = 0xff000000u | (b << 3 | b >> 2) << 16 | (g << 2 | g >> 4) << 8 | (r << 3 | r >> 2);
+        }
+        if (const uint64_t key = enhance::hash(px.data(), px.size() * 4, uint64_t(w) << 32 | uint64_t(h)); key != picture_.key) {
+            picture_.wanted = key;
+            request(key, enhance::Kind::Background, 100, false, [key, w, h, px = std::move(px)] { return enhance::Source{key, enhance::Kind::Background, w, h, px, {}}; });
+        }
+    }
+    return picture_.key ? Enlarged{picture_.id, picture_.w, picture_.h} : Enlarged{};
+}
+// Fire, explosions, shots: the mean colour of the bright part.
+const SceneView::Shine& SceneView::shine(const Image& i, bool additive) {
+    const auto [it, fresh] = shines_.try_emplace(i.key ^ uint64_t(additive));
+    Shine& s = it->second;
+    if (!fresh) return s;
+    double sum[3] = {}, bright = 0, seen = 0;
+    for (const uint32_t v : i.rgba) {
+        if (!(v >> 24)) continue;
+        const double r = v & 255, g = v >> 8 & 255, b = v >> 16 & 255, m = std::max({r, g, b});
+        ++seen;
+        if (!additive && (r < 230 || g < 120)) continue;                  // yellow to white
+        const double weight = additive ? m / 255 : 1;
+        bright += weight; sum[0] += r * weight; sum[1] += g * weight; sum[2] += b * weight;
+    }
+    if (seen < 12 || bright <= 0 || (!additive && bright < seen * 0.25)) return s;
+    for (int k = 0; k < 3; ++k) s.rgb[size_t(k)] = uint8_t(sum[k] / bright);
+    s.strength = float(std::clamp(bright / seen, 0.0, 1.0));
+    return s;
+}
+
 void SceneView::add(ScenePtr s) {
-    if (!s) { history_.clear(); return; }
-    if (!history_.empty() && (history_.back()->level != s->level || history_.back()->width != s->width)) history_.clear();
+    if (!s) { history_.clear(); eased_.set = false; return; }
+    if (!history_.empty() && (history_.back()->level != s->level || history_.back()->width != s->width)) { history_.clear(); eased_.set = false; }
+    if (level_ != s->level) { tiles_.clear(); level_ = s->level; }
+    for (const auto& q : s->tiles) tiles_[{q.tile_x, q.tile_y}] = q;
+    // Ahead of the moment the picture is shown, so that new phases of an animation are ready by then.
+    for (const auto* list : {&s->tiles, &s->sprites}) for (const auto& q : *list) if (!textures_.contains(q.image->key)) enlarge(*q.image, list == &s->tiles, int(s->level >> 16));
     history_.push_back(std::move(s));
     while (history_.size() > 4) history_.pop_front();
 }
 
-const SceneView::Texture& SceneView::texture(Canvas& c, const Image& i) {
+// The enlarged picture replaces the original one when it is ready. Pieces of the map need the pixels around them.
+void SceneView::enlarge(const Image& i, bool tile, int level) {
+    if (!service_ || (i.shadow && settings_.shadows == Shadows::Soft)) return;
+    const auto kind = i.shadow ? enhance::Kind::Shadow : i.scenery ? enhance::Kind::Scenery : tile ? enhance::Kind::Background : enhance::Kind::Sprite;
+    request(i.key, kind, tile ? 3 : i.scenery ? 1 : 2, true, [kind, level, arts = arts_.get(), key = i.key, w = i.w, h = i.h, px = i.rgba]() mutable {
+        if (kind == enhance::Kind::Background || kind == enhance::Kind::Scenery)
+            if (const auto art = arts->get(level)) if (const auto* item = art->find(key)) return art->source(*item);
+        return enhance::Source{key, kind, w, h, std::move(px), {}};
+    });
+}
+const SceneView::Texture& SceneView::texture(Canvas& c, const Image& i, bool tile) {
     Texture& t = textures_[i.key];
     t.used = frame_;
     if (!t.id && i.shadow && settings_.shadows == Shadows::Soft) upload_shadow(c, i, t);
@@ -37,6 +122,7 @@ const SceneView::Texture& SceneView::texture(Canvas& c, const Image& i) {
         c.update_texture(t.id, {0, 0, i.w, i.h}, i.rgba.data(), size_t(i.w) * 4);
         t.factor = 1; t.bytes = i.rgba.size() * 4;
         texture_bytes_ += t.bytes;
+        enlarge(i, tile, int(history_.back()->level >> 16));
     }
     return t;
 }
@@ -84,6 +170,7 @@ void SceneView::release(Canvas& c) {
     textures_.clear(); texture_bytes_ = 0;
     if (layer_) c.destroy_layer(layer_);
     if (overlay_) c.destroy_texture(overlay_);
+    for (Live* l : {&display_, &picture_}) { if (l->id) c.destroy_texture(l->id); *l = {}; }
     if (blob_) c.destroy_texture(blob_);
     layer_ = 0; overlay_ = 0; blob_ = 0; overlay_of_ = nullptr;
 }
@@ -92,6 +179,7 @@ SceneFrame SceneView::draw(Canvas& c, int64_t now, double scale) {
     SceneFrame out;
     if (history_.empty()) return out;
     ++frame_;
+    take_results(c);
     // The newest picture whose time has come, and the one before it.
     const bool interpolate = settings_.smooth_motion || settings_.camera != Camera::Original;
     size_t n = history_.size() - 1;
@@ -115,11 +203,23 @@ SceneFrame SceneView::draw(Canvas& c, int64_t now, double scale) {
     Point camera{double(b.camera_x), double(b.camera_y)};
     if (settings_.camera != Camera::Original && std::abs(b.camera_x - a.camera_x) < kJump && std::abs(b.camera_y - a.camera_y) < kJump)
         camera = {snap(mix(a.camera_x, b.camera_x, t)), snap(mix(a.camera_y, b.camera_y, t))};
+    // On top of that the picture may follow the program's camera softly. It stays within a tenth of the view, so the hero never
+    // leaves the middle, and within the map; the program's own camera, which decides about the game, knows nothing of it.
+    if (settings_.camera_smoothing > 0 && settings_.camera != Camera::Original) {
+        const double tau = settings_.camera_smoothing / 100.0 * 0.35, dt = double(now - eased_.time) / 1e9, limit = out.view_h * 0.1;
+        if (!eased_.set || dt < 0 || dt > 0.5 || std::abs(camera.x - eased_.x) > kJump || std::abs(camera.y - eased_.y) > kJump) { eased_.x = camera.x; eased_.y = camera.y; eased_.set = true; }
+        const double k = 1 - std::exp(-std::max(dt, 0.0) / tau);
+        eased_.x = std::clamp(mix(eased_.x, camera.x, k), camera.x - limit, camera.x + limit);
+        eased_.y = std::clamp(mix(eased_.y, camera.y, k), camera.y - limit, camera.y + limit);
+        eased_.time = now;
+        out.moving |= std::abs(eased_.x - camera.x) > 0.05 || std::abs(eased_.y - camera.y) > 0.05;
+        camera = {snap(eased_.x), snap(eased_.y)};
+    }
     const Point view{b.camera_x - camera.x, b.camera_y - camera.y};       // from b's screen coordinates to the ones shown
 
     draws_.clear();
     const auto add = [&](const Sprite& s, double x, double y, Rect clip) {
-        const Texture& tex = texture(c, *s.image);
+        const Texture& tex = texture(c, *s.image, s.tile_x >= 0);
         const float pad = float(tex.pad), w = (float(s.image->w) + 2 * pad) * tex.factor, h = (float(s.image->h) + 2 * pad) * tex.factor;
         SpriteDraw d;
         d.texture = tex.id;
@@ -151,6 +251,15 @@ SceneFrame SceneView::draw(Canvas& c, int64_t now, double scale) {
             if (l.range > 0 && strength > 0) glows.push_back({float(l.x + s.camera_x - camera.x), float(l.y - l.z + s.camera_y - camera.y), float(l.range), tint(l.rgb, 1, gain * strength)});
         };
         for (const auto& l : b.lights) if (l.passing) glow(l, b, 1);
+        // What glows also lights the ground: everything that is added to the picture, and flashes that have just appeared.
+        for (const auto& s : b.sprites) {
+            if (s.image->scenery || s.image->shadow || s.object < 0 || (s.mix != Mix::Add && s.age > 3)) continue;
+            const Shine& g = shine(*s.image, s.mix == Mix::Add);
+            if (g.strength <= 0 || std::ranges::any_of(b.lights, [&](const Light& l) { return l.passing && std::hypot(l.x - s.x, l.y - l.z - s.y) < 60; })) continue;
+            const float size = float(std::min(s.image->w, s.image->h));
+            glows.push_back({float(s.x + s.image->w / 2 + b.camera_x - camera.x), float(s.y + s.image->h / 2 + b.camera_y - camera.y), std::clamp(size * 0.35f, 12.0f, 50.0f), tint(g.rgb, 1, gain * std::sqrt(g.strength))});
+        }
+        if (glows.size() > 12) glows.resize(12);
         if (t < 1) for (const auto& l : a.lights) if (l.passing && std::ranges::none_of(b.lights, [&](const Light& o) { return o.slot == l.slot; })) glow(l, a, 1 - t); // dies down
     }
     const auto light_up = [&](SpriteDraw d) {       // the same picture once more, as bright as the light makes it
@@ -168,13 +277,13 @@ SceneFrame SceneView::draw(Canvas& c, int64_t now, double scale) {
         }
     };
 
-    // Moving the camera back towards a needs the tiles that only a saw.
-    std::map<std::pair<int, int>, const Sprite*> tiles;
-    for (const Scene* s : {&a, &b}) for (const auto& q : s->tiles) tiles[{q.tile_x, q.tile_y}] = &q;
-    for (const auto& [at, q] : tiles) {
-        Sprite plain = *q;
+    // All tiles seen so far, not only b's: between two positions of the camera more of them show.
+    for (const auto& [at, q] : tiles_) {
+        const double x = at.first * b.tile_w - camera.x, y = at.second * b.tile_h - camera.y;
+        if (x >= out.view_w || y >= out.view_h || x + b.tile_w <= 0 || y + b.tile_h <= 0) continue;
+        Sprite plain = q;
         plain.mix = Mix::Opaque; plain.light = {255, 255, 255};
-        add(plain, at.first * b.tile_w - camera.x, at.second * b.tile_h - camera.y, {});
+        add(plain, x, y, {});
     }
     for (size_t i = 0, n_tiles = draws_.size(); i < n_tiles && !glows.empty(); ++i) light_up(draws_[i]);
 
@@ -234,11 +343,21 @@ SceneFrame SceneView::draw(Canvas& c, int64_t now, double scale) {
         if (overlay_ && (overlay_w_ != o.w || overlay_h_ != o.h)) { c.destroy_texture(overlay_); overlay_ = 0; }
         if (!overlay_) { overlay_ = c.create_texture(o.w, o.h, PixelFormat::RGBA8, false); overlay_w_ = o.w; overlay_h_ = o.h; overlay_of_ = nullptr; }
         if (overlay_of_ != &b) { c.update_texture(overlay_, {0, 0, o.w, o.h}, o.rgba.data(), size_t(o.w) * 4); overlay_of_ = &b; }
+        if (service_ && overlay_of_shown_ != &b && display_.wanted == display_.key) {
+            overlay_of_shown_ = &b;
+            std::vector<uint32_t> px(size_t(b.width) * size_t(b.height));    // always the whole screen, so that nothing moves
+            for (int y = 0; y < o.h; ++y) std::copy_n(&o.rgba[size_t(y) * size_t(o.w)], o.w, &px[size_t(y + o.y) * size_t(b.width) + size_t(o.x)]);
+            if (const uint64_t key = enhance::hash(px.data(), px.size() * 4, 1); key != display_.key) {
+                display_.wanted = key;
+                request(key, enhance::Kind::Interface, 90, false, [key, w = b.width, h = b.height, px = std::move(px)] { return enhance::Source{key, enhance::Kind::Interface, w, h, px, {}}; });
+            }
+        }
         SpriteDraw d;
-        d.texture = overlay_;
-        d.source = {0, 0, float(o.w), float(o.h)};
-        d.dest = {float(o.x), float(o.y), float(o.w), float(o.h)};
-        d.linear = false;
+        const bool large = display_.id && display_.key;
+        d.texture = large ? display_.id : overlay_;
+        d.source = large ? RectF{0, 0, float(display_.w), float(display_.h)} : RectF{0, 0, float(o.w), float(o.h)};
+        d.dest = large ? RectF{0, 0, float(b.width), float(b.height)} : RectF{float(o.x), float(o.y), float(o.w), float(o.h)};
+        d.linear = large;
         draws_.push_back(d);
     }
     c.draw(layer_, draws_);

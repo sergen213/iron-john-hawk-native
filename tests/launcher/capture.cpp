@@ -8,8 +8,8 @@
 #include "fixture.h"
 #include "launcher/import_wizard.h"
 #include "launcher/main_window.h"
-#include "game/saves.h"
-#include "saves/synthetic.h"
+#include "launcher/file_picker.h"
+#include "launcher/saves.h"
 
 using namespace ijh;
 using namespace ijh::launcher;
@@ -42,8 +42,17 @@ exit 1)");
     };
     int failures = 0;
     const auto shot = [&](MainWindow& window, const QString& name) {
-        QTest::qWait(30);
+        QTest::qWait(80);
         failures += !window.grab().save(out + "/" + name + ".png");
+    };
+    // Dialogs are windows of their own.
+    const auto dialog_shot = [&](MainWindow& window, const char* object, const QString& name) {
+        auto* dialog = window.findChild<QDialog*>(object);
+        if (!dialog) { ++failures; return; }
+        QTest::qWait(30);
+        failures += !dialog->grab().save(out + "/" + name + ".png");
+        dialog->reject();
+        QTest::qWait(10);
     };
     const auto bottom = [](QWidget* page) { if (auto* area = qobject_cast<QScrollArea*>(page)) area->verticalScrollBar()->setValue(area->verticalScrollBar()->maximum()); };
     const auto idle = [](MainWindow& window) { return QTest::qWaitFor([&] { return !window.context().busy(); }, 5000); };
@@ -52,27 +61,25 @@ exit 1)");
         World world;
         settings(world);
         const auto dir = world.install();
-        world.installer.known[0].media = "/home/ada/IronJohn (USA).cue";
-        world.installer.lacks[dir] = {{installer::Resource::Films, {"intro.m13"}, false, true}};
-        world.install("eu");
-        world.installer.known[1].version.label = "Iron John Hawk: The Shards of Power (EU)";
-        world.installer.locked = {world.installer.known[1].game_dir};
-        for (int i = 1; i <= 7; ++i) put(dir / "MPlevels" / ("MPlevel" + std::to_string(i) + ".x13"), "map");
-        using namespace ijh::game::test;
-        const fs::path saves = world.paths.saves();
-        put(saves / "Profiles", profiles({profile("ADA", 4), profile("TOM", 0)}));
-        put(saves / "save/Save000001.x13", save("Harbour, before the match"));
-        put(saves / "save/Save000002.x13", save("Second try"));
-        put(saves / "save/Save001001.x13", save("Tom at home"));
-        put(saves / "save/Save000003.x13", "damaged");
-        game::backup_saves(saves, world.paths.data / "save-backups");
-        game::backup_saves(saves, world.paths.data / "save-backups", "-before-import");
+        world.installer.known[0].media = "/home/ada/IJ980826.cue";
+        world.installer.lacks[dir] = {{installer::Resource::Films, {"VIDEOS/INTRO.SMK"}, false, true}};
+        world.installer.known.push_back(FakeInstaller::at(world.paths.installs() / "old-copy", false));
+        const fs::path own = world.paths.saves(), backups = world.paths.data / "save-backups";
+        put_slot(dir, 0, "Level 4", 9);
+        put_slot(dir, 1, "Level 2", 4);
+        put_slot(own, 1, "Before the bridge", 5);
+        put_slot(own, 2, "Second try");
+        saves::backup(own, backups);
+        saves::restore(saves::list_backups(backups)[0].folder, own, backups);
+        put(own / "SAVE/00004/SAVE.SAV", "damaged");
+        put(world.paths.cache / "enhanced/a.bin", std::string(3'400'000, 'x'));
         MainWindow window(world.services());
         window.resize(size);
         window.show();
-        const char* names[] = {"play", "installation", "display", "audio", "input", "gameplay", "saves", "multiplayer", "diagnostics"};
+        const char* names[] = {"play", "installation", "display", "graphics", "cache", "sound", "controls", "saves", "tools", "diagnostics"};
         for (int i = 0; i < PageCount; ++i) {
             window.open_page(PageId(i));
+            QTest::qWait(60); // sizes are measured beside the window
             shot(window, QString("%1-%2").arg(i + 1, 2, 10, QChar('0')).arg(names[i]));
             auto* area = window.centralWidget()->findChildren<QStackedWidget*>().first()->currentWidget();
             if (qobject_cast<QScrollArea*>(area)->verticalScrollBar()->maximum() > 0) {
@@ -83,11 +90,20 @@ exit 1)");
         QTest::mouseClick(window.centralWidget()->findChild<QPushButton*>("self_test"), Qt::LeftButton);
         idle(window);
         qobject_cast<QScrollArea*>(window.centralWidget()->findChildren<QStackedWidget*>().first()->currentWidget())->verticalScrollBar()->setValue(0);
-        shot(window, "10-diagnostics-results");
+        shot(window, "11-diagnostics-results");
         window.open_page(InstallationPage);
         QTest::mouseClick(window.centralWidget()->findChild<QPushButton*>("verify"), Qt::LeftButton);
         idle(window);
-        shot(window, "11-installation-verified");
+        shot(window, "12-installation-verified");
+        window.open_page(ControlsPage);
+        QTest::mouseClick(window.centralWidget()->findChild<QPushButton*>("key_jump"), Qt::LeftButton);
+        dialog_shot(window, "bind_dialog", "13-change-key");
+        window.open_page(CachePage);
+        script(world.binary, "echo progress 1234 5021 Objects.gob/HERO/WALK07.GAV; sleep 0.6\n");
+        QTest::mouseClick(window.centralWidget()->findChild<QPushButton*>("generate"), Qt::LeftButton);
+        QTest::qWait(250);
+        shot(window, "14-cache-working");
+        idle(window);
     }
     {
         World world;
@@ -97,9 +113,15 @@ exit 1)");
         window.show();
         const auto press = [&](const char* name) { QTest::mouseClick(window.centralWidget()->findChild<QAbstractButton*>(name), Qt::LeftButton); };
         shot(window, "20-wizard-choose");
+        const fs::path media = world.temp.path / "Downloads";
+        for (const char* name : {"IJ980826.cue", "IJ980826.bin", "holiday.iso", "notes.txt"}) put(media / name, std::string(300'000, 'x'));
+        fs::create_directories(media / "Old games");
+        press("choose_cue");
+        if (auto* picker = window.findChild<FilePicker*>("file_picker")) picker->show_folder(qs(media));
+        dialog_shot(window, "file_picker", "20-wizard-file-dialog");
         bottom(window.centralWidget()->findChildren<QStackedWidget*>().first()->currentWidget());
         shot(window, "20-wizard-choose-end");
-        window.wizard()->open_media("/home/ada/IronJohn (USA).cue");
+        window.wizard()->open_media("/home/ada/IJ980826.cue");
         idle(window);
         shot(window, "21-wizard-check");
         world.installer.hold = true;
@@ -136,9 +158,9 @@ exit 1)");
 
         unusual = FakeInstaller::good_disc();
         unusual.code = installer::Error::MissingCompanion;
-        unusual.missing_companions = {"IronJohn (USA) (Track 03).bin", "IronJohn (USA) (Track 07).bin"};
+        unusual.missing_companions = {"IJ980826 (Track 03).bin", "IJ980826 (Track 07).bin"};
         world.installer.info = unusual;
-        window.wizard()->open_media("/home/ada/IronJohn (USA).cue");
+        window.wizard()->open_media("/home/ada/IJ980826.cue");
         idle(window);
         shot(window, "27-wizard-missing-track");
 
@@ -147,13 +169,12 @@ exit 1)");
         unusual.inside = installer::MediaKind::GameFolder;
         unusual.label.clear();
         unusual.region.clear();
-        unusual.edition = "modified";
         unusual.audio_tracks = 0;
-        unusual.program = installer::Program::Cracked;
-        unusual.missing = {{installer::Resource::Program, {"ijwin.exe"}, true, false}, {installer::Resource::Films, {"intro.m13"}, false, true}, FakeInstaller::music()};
+        unusual.program = installer::Program::Unknown;
+        unusual.missing = {{installer::Resource::Program, {"IJWIN.EXE"}, true, false}, {installer::Resource::Films, {"VIDEOS/INTRO.SMK"}, false, true}, FakeInstaller::music()};
         world.installer.info = unusual;
         window.open_wizard();
-        window.wizard()->open_media("/home/ada/IronJohn-RIP.zip");
+        window.wizard()->open_media("/home/ada/IronJohnHawk.rar");
         idle(window);
         world.installer.info = FakeInstaller::good_disc();
         window.wizard()->add_supplement("/home/ada/music.cue");
@@ -208,7 +229,7 @@ exit 1)");
         MainWindow window(world.services());
         window.resize(size);
         window.show();
-        for (const auto& [page, name] : {std::pair{PlayPage, "50-empty-play"}, {InstallationPage, "51-empty-installation"}, {SavesPage, "52-empty-saves"}, {MultiplayerPage, "53-empty-multiplayer"}}) {
+        for (const auto& [page, name] : {std::pair{PlayPage, "50-empty-play"}, {InstallationPage, "51-empty-installation"}, {CachePage, "52-empty-cache"}, {SavesPage, "53-empty-saves"}, {ToolsPage, "54-empty-tools"}}) {
             window.open_page(page);
             shot(window, name);
         }

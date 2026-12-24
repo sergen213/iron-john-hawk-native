@@ -1,4 +1,4 @@
-// DirectInput 5 as the game uses it: a buffered keyboard with an event, a relative mouse and one two-button joystick.
+// DirectInput 5 as the game uses it: a buffered keyboard with an event and a relative mouse.
 // The application feeds all three through the functions in host.h; the original had no other way to receive input.
 #include "win32/internal.h"
 #include <algorithm>
@@ -13,7 +13,7 @@ namespace ijh::win32 {
 namespace {
 constexpr uint32_t DI_OK = 0, DI_BUFFEROVERFLOW = 1, DIERR_UNSUPPORTED = 0x80004001, E_NOINTERFACE = 0x80004002, DIERR_DEVICENOTREG = 0x80040154,
                    DIERR_INVALIDPARAM = 0x80070057, DIERR_NOTACQUIRED = 0x8007000c;
-enum class Kind { Keyboard, Mouse, Joystick };
+enum class Kind { Keyboard, Mouse };
 struct Event { uint32_t offset, data, time, sequence; }; // DIDEVICEOBJECTDATA
 struct Device { Kind kind; bool acquired = false; uint32_t buffer = 0, event = 0; std::deque<Event> events; bool overflow = false; };
 
@@ -22,7 +22,6 @@ std::vector<Device*> g_devices;
 std::array<uint8_t, 256> g_keys{};
 std::array<uint8_t, 4> g_buttons{};
 int32_t g_dx = 0, g_dy = 0, g_wheel = 0;
-struct { int32_t x = 0, y = 0; bool button[2]{}; bool present = false; } g_stick;
 uint32_t g_sequence = 0;
 MouseSource g_mouse_source = nullptr;
 addr g_di_vtable = 0, g_device_vtable = 0;
@@ -66,14 +65,6 @@ uint32_t dev_GetDeviceState(ComObject* self, uint32_t size, void* out) {
         std::memcpy(out, &s, std::min<size_t>(size, sizeof s));
         break;
     }
-    case Kind::Joystick: {
-        if (size < 0x50) return DIERR_INVALIDPARAM;
-        auto* p = static_cast<uint8_t*>(out);
-        std::memcpy(p, &g_stick.x, 4); std::memcpy(p + 4, &g_stick.y, 4);
-        std::memset(p + 0x20, 0xff, 16);            // no hats
-        p[0x30] = g_stick.button[0] ? 0x80 : 0; p[0x31] = g_stick.button[1] ? 0x80 : 0;
-        break;
-    }
     }
     return DI_OK;
 }
@@ -100,7 +91,6 @@ uint32_t di_CreateDevice(ComObject*, const uint32_t* guid, addr* out, uint32_t) 
     switch (guid[0]) {
     case 0x6f1d2b60: kind = Kind::Mouse; break;     // GUID_SysMouse
     case 0x6f1d2b61: kind = Kind::Keyboard; break;  // GUID_SysKeyboard
-    case 0x6f1d2b70: kind = Kind::Joystick; break;  // GUID_Joystick
     default: return DIERR_DEVICENOTREG;
     }
     auto* d = new Device;
@@ -109,21 +99,7 @@ uint32_t di_CreateDevice(ComObject*, const uint32_t* guid, addr* out, uint32_t) 
     *out = make_com_object(g_device_vtable, d);
     return DI_OK;
 }
-uint32_t di_EnumDevices(ComObject*, uint32_t type, addr callback, uint32_t context, uint32_t) {
-    if (type != 4) return DI_OK;                    // DIDEVTYPE_JOYSTICK is all the game asks for
-    { std::lock_guard l(g_mutex); if (!g_stick.present) return DI_OK; }
-    constexpr uint32_t kSize = 0x244;               // DIDEVICEINSTANCEA
-    const addr a = alloc(kSize);
-    uint32_t* w = ptr<uint32_t>(a);
-    constexpr uint32_t guid[4] = {0x6f1d2b70, 0x11cfd5a0, 0x4544c7bf, 0x00005453};
-    w[0] = kSize;
-    std::memcpy(w + 1, guid, 16); std::memcpy(w + 5, guid, 16);
-    w[9] = 4 | 4 << 8;                              // joystick, gamepad
-    std::strcpy(ptr<char>(a + 0x28), "Gamepad"); std::strcpy(ptr<char>(a + 0x12c), "Gamepad");
-    call(callback, {a, context});
-    guest::free(a);
-    return DI_OK;
-}
+uint32_t di_EnumDevices(ComObject*, uint32_t, addr, uint32_t, uint32_t) { return DI_OK; } // asks for joysticks only; controllers are mapped to keys (src/input)
 uint32_t di_ok(ComObject*, uint32_t, uint32_t) { return DI_OK; }
 uint32_t DirectInputCreateA(uint32_t, uint32_t, addr* out, uint32_t) { *out = make_com_object(g_di_vtable, nullptr); return DI_OK; }
 
@@ -147,12 +123,10 @@ void feed_key(uint32_t dik, bool down) {
 }
 void feed_mouse_motion(int dx, int dy) { std::lock_guard l(g_mutex); g_dx += dx; g_dy += dy; }
 void feed_mouse_button(int button, bool down) { std::lock_guard l(g_mutex); if (button >= 0 && button < 4) g_buttons[size_t(button)] = down ? 0x80 : 0; }
-void feed_joystick(int x, int y, bool a, bool b) { std::lock_guard l(g_mutex); g_stick.x = std::clamp(x, -150, 150); g_stick.y = std::clamp(y, -150, 150); g_stick.button[0] = a; g_stick.button[1] = b; }
-void set_joystick_present(bool p) { std::lock_guard l(g_mutex); g_stick.present = p; }
 void release_all_input() {
     for (uint32_t k = 0; k < 256; ++k) feed_key(k, false);
     std::lock_guard l(g_mutex);
-    g_buttons = {}; g_dx = g_dy = 0; g_stick.x = g_stick.y = 0; g_stick.button[0] = g_stick.button[1] = false;
+    g_buttons = {}; g_dx = g_dy = 0;
 }
 
 void register_dinput() {
