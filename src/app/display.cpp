@@ -96,15 +96,25 @@ void Display::take_scenes() {
     { std::lock_guard l(scenes_mutex_); todo.swap(scenes_); }
     for (auto& s : todo) view_.add(std::move(s));
 }
-// Menus, films and dialogs are made for 640 pixels. In a wider picture they stand at its left edge with black beside them.
+// Menus, films and dialogs are made for 640 pixels. In a wider picture they stand at its left edge, with black beside them or,
+// when a page such as the inventory opens in a level, with what is left of the level. Small windows over a level stay in it.
 void Display::crop_picture() {
     crop_w_ = picture_.width;
     if (picture_.bpp != 16 || picture_.width <= 640) return;
-    for (int y = 0; y < picture_.height; ++y) {
-        const auto* row = reinterpret_cast<const uint16_t*>(picture_.pixels.data() + size_t(y) * size_t(picture_.pitch()));
-        if (std::any_of(row + 640, row + picture_.width, [](uint16_t v) { return v != 0; })) return;
+    const size_t w = size_t(picture_.width), h = size_t(picture_.height);
+    const auto* now = reinterpret_cast<const uint16_t*>(picture_.pixels.data());
+    if (view_.active()) { level_picture_.assign(now, now + w * h); return; }
+    bool black = true, left_over = level_picture_.size() == w * h;
+    size_t changed = 0;
+    for (size_t y = 0; y < h && (black || left_over); ++y) {
+        const uint16_t* row = now + y * w;
+        black = black && std::all_of(row + 640, row + w, [](uint16_t v) { return v == 0; });
+        if (!left_over) continue;
+        const uint16_t* before = level_picture_.data() + y * w;
+        left_over = std::equal(row + 640, row + w, before + 640);
+        for (size_t x = 0; x < 640; ++x) changed += row[x] != before[x];
     }
-    crop_w_ = 640;
+    if (black || (left_over && changed > 640 * h * 3 / 4)) crop_w_ = 640;
 }
 int Display::message_box(std::string_view text, std::string_view caption, uint32_t flags) {
     const auto answer = std::make_shared<std::promise<int>>(); // the caller may give up first when the game is told to exit
@@ -136,8 +146,12 @@ void Display::draw() {
     if (canvas_ && canvas_->lost()) {
         log::warn(log::Cat::Renderer, "the graphics device was lost; starting it again");
         release_canvas();
+        // A graphics card without free memory loses the new device at once. Try for a while, then say so instead of flickering.
+        const auto now = clock::now();
+        if (now - first_loss_ > std::chrono::seconds(30)) { first_loss_ = now; losses_ = 0; }
         std::string error;
-        if (!create_canvas(error)) {
+        if (++losses_ > 1) std::this_thread::sleep_for(std::chrono::milliseconds(200 * losses_));
+        if (losses_ > 8 ? (error = "It was lost again each time.", true) : !create_canvas(error)) {
             log::error(log::Cat::Renderer, "{}", error);
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Iron John Hawk: The Shards of Power", ("The graphics device was lost and could not be started again.\n" + error).c_str(), nullptr);
             guest::request_exit(1);
@@ -145,8 +159,8 @@ void Display::draw() {
     }
     if (!canvas_ || win_w_ <= 0 || win_h_ <= 0) return;
     const bool fresh = frames_.take(picture_);
-    if (fresh) { ++stats_.content; crop_picture(); }
     take_scenes();
+    if (fresh) { ++stats_.content; crop_picture(); }
     moving_ = false;
     LayerId shown = 0;
     SceneView::Enlarged large;

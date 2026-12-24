@@ -70,6 +70,7 @@ private:
     int layer_w_ = 0, layer_h_ = 0;
     Picture picture_;
     int shown_w_ = 640, shown_h_ = 400;               // the part of the game's picture, or of the composed one, that is shown
+    std::vector<uint16_t> level_picture_;             // the last one of a level, only for a wide view
     int crop_w_ = 640;                                // of the game's own picture
     SceneView view_;
     std::mutex scenes_mutex_;
@@ -78,6 +79,8 @@ private:
     int large_w_ = 0;
     bool scene_shown_ = false, moving_ = false;
     double refresh_ = 60;
+    std::chrono::steady_clock::time_point first_loss_{}; // of the graphics device
+    int losses_ = 0;
     FrameStore frames_;
     Overlay overlay_;
     FrameStats stats_;

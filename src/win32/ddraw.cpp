@@ -11,7 +11,7 @@
 
 namespace ijh::win32 {
 namespace {
-constexpr uint32_t DD_OK = 0, DDERR_UNSUPPORTED = 0x80004001, DDERR_INVALIDPARAMS = 0x80070057, E_NOINTERFACE = 0x80004002, DDERR_INVALIDRECT = 0x88760096,
+constexpr uint32_t DD_OK = 0, DDERR_UNSUPPORTED = 0x80004001, DDERR_INVALIDPARAMS = 0x80070057, DDERR_INVALIDRECT = 0x88760096,
                    DDERR_NOTFOUND = 0x887600ff, DDERR_NOCOLORKEY = 0x887600d7, DDERR_OUTOFMEMORY = 0x8007000e;
 
 struct Surface {
@@ -68,7 +68,10 @@ uint32_t surface_release(ComObject* o) {
     guest::free(to_guest(o));
     return 0;
 }
-uint32_t surface_query(ComObject* self, const uint32_t*, addr* out) { *out = to_guest(self); add_ref(self); return DD_OK; } // every version is this object
+// Every version is this object. The program asks for a newer one right after creating a surface (0x42e9a4), forgets the first
+// pointer and expects 0 from the Release of the second, because Windows counts each version by itself. So this one is not counted;
+// otherwise every level that is loaded would leave a megabyte behind.
+uint32_t surface_query(ComObject* self, const uint32_t*, addr* out) { *out = to_guest(self); return DD_OK; }
 
 void fill_desc(const Surface& s, Desc* d) {
     const uint32_t size = d->size;

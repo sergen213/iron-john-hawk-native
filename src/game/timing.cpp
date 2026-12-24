@@ -12,7 +12,6 @@
 namespace ijh::game {
 using namespace guest;
 namespace {
-addr g_read_clock = 0;
 std::atomic<uint64_t> g_steps{0};
 std::ofstream g_state_log;
 // One line per step of a level: what the simulation has made of it. Equal files mean equal games.
@@ -40,7 +39,7 @@ void read_clock(Call& c) {
 }
 } // namespace
 
-void install_timing(const Settings&) { g_read_clock = hook(0x427760, "read clock", &read_clock, 0, 5); }
+void install_timing(const Settings&) { hook(0x427760, "read clock", &read_clock, 0, 5); }
 void log_states(const std::filesystem::path& file) { g_state_log.open(file); }
 uint64_t level_steps() { return g_steps; }
 Rates rates() {

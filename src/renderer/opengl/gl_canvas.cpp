@@ -109,6 +109,7 @@ private:
     GLuint program_ = 0, vao_ = 0, scratch_framebuffer_ = 0;
     GLint pixel_to_ndc_ = -1;
     GLint max_size_ = 0, max_words_ = 0;
+    int failed_swaps_ = 0;
     Slot slots_[kSlots];
     int slot_index_ = 0;
     bool recording_ = false;
@@ -330,6 +331,7 @@ Stream GlCanvas::stream(size_t bytes) {
             }
             if (!c.data) {
                 log::error(Cat::Renderer, "no streaming memory");
+                lost_ = true;                         // out of resources; the caller starts again with a new context
                 gl_.DeleteBuffers(1, &c.buffer);
                 return {};
             }
@@ -460,7 +462,11 @@ bool GlCanvas::begin_present(int& w, int& h) {
 void GlCanvas::end_present(const Pass& pass) {
     draw_pass(pass, 0, true);
     submit();
-    if (!SDL_GL_SwapWindow(window_)) log::warn(Cat::Renderer, "swapping failed: {}", SDL_GetError());
+    if (SDL_GL_SwapWindow(window_)) failed_swaps_ = 0;
+    else if (++failed_swaps_ >= 3) {                  // one alone happens while a window is resized or hidden
+        log::error(Cat::Renderer, "swapping failed: {}", SDL_GetError());
+        lost_ = true;
+    }
 }
 
 bool GlCanvas::read_image(Image& image, uint32_t* rgba) {

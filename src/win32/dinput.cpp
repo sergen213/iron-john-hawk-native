@@ -11,7 +11,7 @@
 
 namespace ijh::win32 {
 namespace {
-constexpr uint32_t DI_OK = 0, DI_BUFFEROVERFLOW = 1, DIERR_UNSUPPORTED = 0x80004001, E_NOINTERFACE = 0x80004002, DIERR_DEVICENOTREG = 0x80040154,
+constexpr uint32_t DI_OK = 0, DI_BUFFEROVERFLOW = 1, DIERR_UNSUPPORTED = 0x80004001, DIERR_DEVICENOTREG = 0x80040154,
                    DIERR_INVALIDPARAM = 0x80070057, DIERR_NOTACQUIRED = 0x8007000c;
 enum class Kind { Keyboard, Mouse };
 struct Event { uint32_t offset, data, time, sequence; }; // DIDEVICEOBJECTDATA

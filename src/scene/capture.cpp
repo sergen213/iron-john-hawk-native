@@ -13,7 +13,6 @@ namespace ijh::scene {
 using namespace guest;
 namespace {
 // ---- the program's data -----------------------------------------------------------------------------------------
-constexpr addr kCameraX = 0x512428, kCameraY = 0x512424;
 constexpr addr kObjects = 0x47d6e8, kObjectsEnd = 0x4c12e8;       // 256 objects
 constexpr uint32_t kObjectSize = 0x43c, kLightTable = 0x20b;
 constexpr addr kClasses = 0x471fc4;                               // animations of an object class; 0x29d bytes each

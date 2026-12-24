@@ -122,6 +122,13 @@ int main(int argc, char** argv) {
 
     std::signal(SIGTERM, [](int) { guest::request_exit(0); });
     std::signal(SIGINT, [](int) { guest::request_exit(0); });
+    // A graphics driver or a compositor that has died can block the main thread for ever. The program still has to end.
+    std::thread([] {
+        while (!guest::has_exited()) std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        std::this_thread::sleep_for(std::chrono::seconds(15));
+        log::error(log::Cat::App, "the program did not end by itself within 15 s");
+        _exit(1);
+    }).detach();
     guest::set_crash_hook([](const char* r) { g_crash = r; });
 
     if (!cl.state_log.empty()) game::log_states(cl.state_log);
