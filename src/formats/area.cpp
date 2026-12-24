@@ -95,15 +95,16 @@ void move_areas(AreaFile& file, int dx, int dy) {
 bool decode_mask(const Area::Mask& mask, std::vector<MaskRun>& runs) {
     runs.clear();
     if (!mask.kind) return true;
-    for (size_t row = 0; row < mask.rows.size(); ++row) {
+    const auto rows = static_cast<size_t>(std::max(0, mask.bottom - mask.top));
+    for (size_t row = 0; row < std::min(rows, mask.rows.size()); ++row) {
         const size_t end = row + 1 < mask.rows.size() ? mask.rows[row + 1] : mask.runs.size();
         if (end < mask.rows[row] || end > mask.runs.size()) return false;
         int x = mask.left;
-        bool inside = false;
-        for (size_t at = mask.rows[row]; at < end; ++at, inside = !inside) {
+        bool shown = true;
+        for (size_t at = mask.rows[row]; at < end; ++at, shown = !shown) {
             const int count = mask.runs[at];
-            if (x + count > mask.right + 1) return false;
-            if (inside && count) runs.push_back({x, mask.top + static_cast<int>(row), count});
+            if (x + count > mask.right) return false;
+            if (shown && count) runs.push_back({x, mask.top + static_cast<int>(row), count});
             x += count;
         }
     }

@@ -174,7 +174,8 @@ CommandLine parse(int argc, char** argv, Paths& paths, Settings& s) {
             c.inspect = {"list"};
             if (!pattern.empty()) c.inspect.push_back(pattern);
         }
-        else if (enhance::is_command(a)) break;               // the rest is for it
+        else if (enhance::is_command(a)) {}                   // main() runs it with these settings
+        else if (a == "--threads") value(i);                  // for it
         else c.error = "unknown option: " + a;
     }
     if (c.load_slot >= 0 && !c.game_arguments.empty()) c.error = "--load and --level exclude each other";

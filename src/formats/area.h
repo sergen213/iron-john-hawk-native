@@ -24,14 +24,14 @@ struct Area {
     // The part of the map picture that shows this area. The program draws these map pixels again over objects behind it.
     struct Mask {
         int kind = 0; // 0: no mask; 1 and rarely 2, which the program treats alike
-        int left = 0, top = 0, right = -1, bottom = -1; // inclusive, on the map
-        std::vector<uint16_t> rows;                     // where the runs of each row start
-        std::vector<uint8_t> runs;                      // lengths: outside, inside, outside ... until the row passes `right`
+        int left = 0, top = 0, right = 0, bottom = 0; // on the map, right and bottom are exclusive
+        std::vector<uint16_t> rows;                     // where the runs of each row start; one row more than is used
+        std::vector<uint8_t> runs;                      // lengths: shown, hidden, shown ... The first is often 0
     } mask;
 };
 
 struct MaskRun { int x, y, count; };
-// The inside runs of the mask. The files leave the last column out and often the end of the last row too; both count as outside.
+// The shown runs of the mask: the map pixels that are drawn again over objects behind the area.
 // False if the data is damaged.
 bool decode_mask(const Area::Mask&, std::vector<MaskRun>& runs);
 

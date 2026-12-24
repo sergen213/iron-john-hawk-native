@@ -341,9 +341,9 @@ SceneFrame SceneView::draw(Canvas& c, int64_t now, double scale) {
     if (o.w > 0 && o.h > 0) {
         if (overlay_ && (overlay_w_ != o.w || overlay_h_ != o.h)) { c.destroy_texture(overlay_); overlay_ = 0; }
         if (!overlay_) { overlay_ = c.create_texture(o.w, o.h, PixelFormat::RGBA8, false); overlay_w_ = o.w; overlay_h_ = o.h; overlay_of_ = nullptr; }
-        if (overlay_of_ != &b) { c.update_texture(overlay_, {0, 0, o.w, o.h}, o.rgba.data(), size_t(o.w) * 4); overlay_of_ = &b; }
-        if (service_ && overlay_of_shown_ != &b && display_.wanted == display_.key) {
-            overlay_of_shown_ = &b;
+        if (overlay_of_ != history_[n]) { c.update_texture(overlay_, {0, 0, o.w, o.h}, o.rgba.data(), size_t(o.w) * 4); overlay_of_ = history_[n]; }
+        if (service_ && overlay_of_shown_ != history_[n] && display_.wanted == display_.key) {
+            overlay_of_shown_ = history_[n];
             std::vector<uint32_t> px(size_t(b.width) * size_t(b.height));    // always the whole screen, so that nothing moves
             for (int y = 0; y < o.h; ++y) std::copy_n(&o.rgba[size_t(y) * size_t(o.w)], o.w, &px[size_t(y + o.y) * size_t(b.width) + size_t(o.x)]);
             if (const uint64_t key = enhance::hash(px.data(), px.size() * 4, 1); key != display_.key) {

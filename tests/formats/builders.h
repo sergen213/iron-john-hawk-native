@@ -90,7 +90,7 @@ inline std::vector<uint8_t> yaf() {
 }
 
 struct AreaSpec { int id = 0; bool trigger = false, light = false, mask = false; };
-// Every area is the square 10,20 to 30,40 with heights from 5 to 50; masks are 4x2 at 100,200.
+// Every area is the square 10,20 to 30,40 with heights from 5 to 50; masks are 3x1 at 100,200.
 inline std::vector<uint8_t> arm(const std::vector<AreaSpec>& areas) {
     Writer w;
     w.u32(7).u32(0).u32(static_cast<uint32_t>(areas.size())).u32(2).zeros(16);

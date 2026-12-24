@@ -125,10 +125,12 @@ TEST(Areas, KindsMasksAndPaths) {
     EXPECT_EQ(file->areas[0].points[2].x, 1030);
     std::vector<MaskRun> runs;
     ASSERT_TRUE(decode_mask(file->areas[0].mask, runs));
-    ASSERT_EQ(runs.size(), 2u);
-    EXPECT_EQ(runs[0].x, 1101);
+    ASSERT_EQ(runs.size(), 2u); // the first run of a row is shown, and the last stored row is not used
+    EXPECT_EQ(runs[0].x, 1100);
+    EXPECT_EQ(runs[0].y, 200);
     EXPECT_EQ(runs[0].count, 1);
-    EXPECT_EQ(runs[1].y, 201);
-    EXPECT_EQ(runs[1].count, 2);
+    EXPECT_EQ(runs[1].x, 1102);
+    EXPECT_EQ(runs[1].y, 200);
+    EXPECT_EQ(runs[1].count, 1);
 }
 } // namespace

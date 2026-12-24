@@ -55,7 +55,7 @@ private:
     std::unique_ptr<enhance::LevelArts> arts_;         // outlives the service, whose threads use it
     std::unique_ptr<enhance::Service> service_;
     int overlay_w_ = 0, overlay_h_ = 0;
-    const scene::Scene *overlay_of_ = nullptr, *overlay_of_shown_ = nullptr;
+    scene::ScenePtr overlay_of_, overlay_of_shown_;    // kept: the address of a freed scene may be that of the next one
     uint64_t frame_ = 0;
     size_t texture_bytes_ = 0;
     std::vector<SpriteDraw> draws_;
