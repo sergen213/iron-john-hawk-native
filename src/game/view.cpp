@@ -51,6 +51,12 @@ void on_lock(Call& c) {
     }
     c.r.eax = call_with(g_lock, c.r);
 }
+void limit_pointer(addr instruction, addr width) {          // mov bx, [0x447050]
+    const std::array<uint8_t, 7> old{0x66, 0x8b, 0x1d, 0x50, 0x70, 0x44, 0x00};
+    std::array<uint8_t, 7> now{0x66, 0x8b, 0x1d};
+    std::memcpy(&now[3], &width, 4);
+    patch(instruction, old, now);
+}
 void read_game_width(addr instruction) {                    // mov eax, [0x447050]
     const std::array<uint8_t, 5> old{0xa1, 0x50, 0x70, 0x44, 0x00};
     std::array<uint8_t, 5> now{0xa1};
@@ -67,6 +73,9 @@ void install_view(int width) {
     ref<int32_t>(g_game_width) = 640;
     read_game_width(0x41c648);                                   // the script variable ScrWidth
     for (const addr a : {0x411013u, 0x423a7fu, 0x423e14u}) read_game_width(a); // where sounds are heard from
+    const addr page_width = alloc(4);                            // all pages with a pointer are this wide
+    ref<int32_t>(page_width) = 640;
+    for (const addr a : {0x40345cu, 0x4087a4u, 0x408962u, 0x408ad7u}) limit_pointer(a, page_width);
     g_camera = hook(0x42a910, "camera", &on_camera, 0, 6);
     g_lock = hook(0x42ee94, "lock picture", &on_lock, 0, 5);
     set_operand(0x42b1ab, 0xbb, 1280, uint32_t(width) * 2);      // bytes of the last row, which is made black

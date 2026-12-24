@@ -1,4 +1,5 @@
 #include "app/display.h"
+#include "app/backdrop.h"
 #include "app/script.h"
 #include "core/log.h"
 #include "formats/png.h"
@@ -26,8 +27,9 @@ void Display::release_canvas() {
         overlay_.release(*canvas_);
         view_.release(*canvas_);
         if (layer_) canvas_->destroy_layer(layer_);
+        if (backdrop_) canvas_->destroy_layer(backdrop_);
     }
-    layer_ = 0;
+    layer_ = backdrop_ = 0;
     canvas_.reset();
     if (window_) SDL_DestroyWindow(window_);
     window_ = nullptr;
@@ -81,10 +83,18 @@ void Display::wake() {
 }
 void Display::present(const win32::Frame& f) {
     auto s = f.bpp == 16 ? scene::take(f.pixels, f.pitch, f.width, f.height) : nullptr;
-    const bool news = frames_.store(f);
+    const bool news = frames_.store(f, win32::film_playing());
     bool changed = news;
     if (settings_.enhanced) {
+        auto pointer = scene::take_pointer();
         std::lock_guard l(scenes_mutex_);
+        if (pointer.image) {
+            const auto at = scene::pointer_place(0, 0);
+            changed |= at != new_pointer_at_;
+            new_pointer_at_ = at;
+        }
+        changed |= pointer != new_pointer_;
+        new_pointer_ = std::move(pointer);
         changed |= s != nullptr || scenes_.empty() || scenes_.back() != nullptr;
         if (s || scenes_.empty() || scenes_.back()) scenes_.push_back(std::move(s));
         if (scenes_.size() > 8) scenes_.erase(scenes_.begin());       // the window is not drawn at the moment
@@ -93,28 +103,18 @@ void Display::present(const win32::Frame& f) {
 }
 void Display::take_scenes() {
     std::vector<scene::ScenePtr> todo;
-    { std::lock_guard l(scenes_mutex_); todo.swap(scenes_); }
+    { std::lock_guard l(scenes_mutex_); todo.swap(scenes_); pointer_ = new_pointer_; }
     for (auto& s : todo) view_.add(std::move(s));
 }
-// Menus, films and dialogs are made for 640 pixels. In a wider picture they stand at its left edge, with black beside them or,
-// when a page such as the inventory opens in a level, with what is left of the level. Small windows over a level stay in it.
-void Display::crop_picture() {
-    crop_w_ = picture_.width;
-    if (picture_.bpp != 16 || picture_.width <= 640) return;
-    const size_t w = size_t(picture_.width), h = size_t(picture_.height);
-    const auto* now = reinterpret_cast<const uint16_t*>(picture_.pixels.data());
-    if (view_.active()) { level_picture_.assign(now, now + w * h); return; }
-    bool black = true, left_over = level_picture_.size() == w * h;
-    size_t changed = 0;
-    for (size_t y = 0; y < h && (black || left_over); ++y) {
-        const uint16_t* row = now + y * w;
-        black = black && std::all_of(row + 640, row + w, [](uint16_t v) { return v == 0; });
-        if (!left_over) continue;
-        const uint16_t* before = level_picture_.data() + y * w;
-        left_over = std::equal(row + 640, row + w, before + 640);
-        for (size_t x = 0; x < 640; ++x) changed += row[x] != before[x];
-    }
-    if (black || (left_over && changed > 640 * h * 3 / 4)) crop_w_ = 640;
+void Display::draw_backdrop(const Layout& l, bool fresh) {
+    const bool wanted = settings_.enhanced && !view_.active() && !picture_.film && picture_.bpp == 16 && crop_w_ == 640 && (l.x > 0 || l.y > 0);
+    const double w = win_w_ / l.scale, h = win_h_ / l.scale;
+    const int cells_w = int(std::ceil(w / kBackdropCell)), cells_h = int(std::ceil(h / kBackdropCell));
+    if (backdrop_ && (!wanted || cells_w != backdrop_w_ || cells_h != backdrop_h_)) { canvas_->destroy_layer(backdrop_); backdrop_ = 0; }
+    if (!wanted || (backdrop_ && !fresh)) return;
+    const Backdrop b = make_backdrop(reinterpret_cast<const uint16_t*>(picture_.pixels.data()), picture_.width, crop_w_, picture_.height, w, h);
+    if (!backdrop_) { backdrop_ = canvas_->create_layer(b.w, b.h, kBackdropCell); backdrop_w_ = b.w; backdrop_h_ = b.h; }
+    canvas_->upload_layer(backdrop_, {0, 0, b.w, b.h}, b.pixels.data(), size_t(b.w) * 4, PixelFormat::RGBA8, true);
 }
 int Display::message_box(std::string_view text, std::string_view caption, uint32_t flags) {
     const auto answer = std::make_shared<std::promise<int>>(); // the caller may give up first when the game is told to exit
@@ -160,7 +160,15 @@ void Display::draw() {
     if (!canvas_ || win_w_ <= 0 || win_h_ <= 0) return;
     const bool fresh = frames_.take(picture_);
     take_scenes();
-    if (fresh) { ++stats_.content; crop_picture(); }
+    if (fresh) {
+        ++stats_.content;
+        if (!view_.active()) {
+            if (const int w = page_width(picture_, level_picture_); w != std::exchange(crop_w_, w)) log::debug(log::Cat::Renderer, "showing {} of {} pixels", w, picture_.width);
+        } else if (picture_.bpp == 16 && picture_.width > 640) {
+            const auto* px = reinterpret_cast<const uint16_t*>(picture_.pixels.data());
+            level_picture_.assign(px, px + size_t(picture_.width) * size_t(picture_.height));
+        }
+    }
     moving_ = false;
     LayerId shown = 0;
     SceneView::Enlarged large;
@@ -181,14 +189,27 @@ void Display::draw() {
             large = view_.picture(*canvas_, news ? reinterpret_cast<const uint16_t*>(picture_.pixels.data()) : nullptr, picture_.width, crop_w_, picture_.height);
             if (view_.picture_waits()) moving_ = true;                    // look again soon
             else large_from_ = picture_.sequence;
+            // A new page is shown as it is when its enlargement takes long. Films run on: there an older picture does no harm.
+            if (large_from_ == picture_.sequence) outdated_ = {};
+            else if (outdated_ == clock::time_point{}) outdated_ = clock::now();
+            else if (!picture_.film && clock::now() - outdated_ > std::chrono::milliseconds(120)) large = {};
         }
     }
-    scene_shown_ = view_.active();
+    const bool scene_was_shown = std::exchange(scene_shown_, view_.active());
     const Layout l = layout();
     const Grade grade{float(settings_.gamma), float(settings_.contrast), float(settings_.saturation), float(settings_.sharpness) / 100};
     std::vector<PresentQuad> quads;
+    draw_backdrop(l, fresh || scene_was_shown);
+    if (backdrop_) quads.push_back({backdrop_, 0, {0, 0, float(backdrop_w_), float(backdrop_h_)}, {0, 0, float(win_w_), float(win_h_)}, Filter::Smooth, Blend::Opaque, grade});
     if (large.texture) quads.push_back({0, large.texture, {0, 0, float(large.w), float(large.h)}, {float(l.x), float(l.y), float(l.view_w * l.scale), float(l.view_h * l.scale)}, Filter::Smooth, Blend::Opaque, grade});
     else if (shown) quads.push_back({shown, 0, {0, 0, float(l.view_w), float(l.view_h)}, {float(l.x), float(l.y), float(l.view_w * l.scale), float(l.view_h * l.scale)}, scene_shown_ ? Filter::Smooth : settings_.filter, Blend::Opaque, grade});
+    if (pointer_.image) {
+        const auto image = view_.single(*canvas_, *pointer_.image);
+        pointer_at_ = scene::pointer_place(input_.rest_x(), input_.rest_y());
+        const float w = float(pointer_.image->w), h = float(pointer_.image->h);
+        quads.push_back({0, image.texture, {0, 0, w * image.factor, h * image.factor},
+            {float(l.window_x(pointer_at_.x + pointer_.x)), float(l.window_y(pointer_at_.y + pointer_.y)), float(w * l.scale), float(h * l.scale)}, Filter::Smooth, Blend::Alpha, grade});
+    }
     if (overlay_on_) {
         const auto s = canvas_->stats();
         const auto& iv = stats_.intervals;
@@ -263,7 +284,7 @@ void Display::run(const std::function<bool()>& keep_going, bool uncapped) {
         const auto now = clock::now();
         input_.update();
         const int limit = !focused_ ? settings_.background_fps : settings_.fps_limit;
-        const bool paced = moving_ && settings_.vsync && limit <= 0;  // the monitor sets the pace, unless nobody waits for it
+        const bool paced = (moving_ || pointer_.image) && settings_.vsync && limit <= 0;  // the monitor sets the pace, unless nobody waits for it
         const auto due = paced ? last + std::chrono::nanoseconds(int64_t(0.6e9 / refresh_)) : limit > 0 && !uncapped ? last + std::chrono::nanoseconds(1'000'000'000 / limit) : last;
         SDL_Event e;
         // Sleep until something happens: a new guest picture, input, or the frame limiter's slot for a pending picture.
@@ -279,6 +300,7 @@ void Display::run(const std::function<bool()>& keep_going, bool uncapped) {
         std::vector<std::function<void()>> todo;
         { std::lock_guard l(tasks_mutex_); todo.swap(tasks_); }
         for (auto& f : todo) f();
+        if (pointer_.image && scene::pointer_place(input_.rest_x(), input_.rest_y()) != pointer_at_) dirty_ = true;
         if (!visible_ && !uncapped) continue;
         if ((!dirty_ || clock::now() < due) && !uncapped) continue;
         draw();

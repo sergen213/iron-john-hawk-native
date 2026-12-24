@@ -4,6 +4,7 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace ijh::input {
 namespace {
@@ -76,7 +77,7 @@ void Input::handle(const SDL_Event& e, double pixels) {
     case SDL_EVENT_MOUSE_WHEEL:
         if (const int steps = e.wheel.integer_y; steps) { const int p = steps > 0 ? kWheelUp : kWheelDown; router_.press(p, true, now); router_.press(p, false, now); }
         break;
-    case SDL_EVENT_MOUSE_MOTION: router_.motion(e.motion.xrel * pixels * settings_.mouse_sensitivity, e.motion.yrel * pixels * settings_.mouse_sensitivity); break;
+    case SDL_EVENT_MOUSE_MOTION: router_.motion(e.motion.xrel * settings_.mouse_sensitivity, e.motion.yrel * settings_.mouse_sensitivity, pixels); break;
     case SDL_EVENT_GAMEPAD_ADDED: add_pad(e.gdevice.which); break;
     case SDL_EVENT_GAMEPAD_REMOVED: remove_pad(e.gdevice.which); break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN: if (const auto it = pads_.find(e.gbutton.which); it != pads_.end()) use_pad(it->second); break;
@@ -96,6 +97,8 @@ PadState Input::read_pad() const {
 void Input::update() {
     if (!focused_) return;
     router_.update(look_at_game(), read_pad(), Clock::now());
+    // The desktop's speed and acceleration for the pointer; the bare motion, as DirectInput gave it, for turning.
+    if (const bool now = router_.points(); now != std::exchange(pointing_, now)) SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, now ? "1" : "0");
     if (const auto r = router_.take_rumble(); r && pad_) SDL_RumbleGamepad(pad_, Uint16(r->low * 65535), Uint16(r->high * 65535), Uint32(r->ms));
 }
 int Input::patience() const { return router_.pending() ? 2 : pad_ && focused_ ? 8 : 250; }

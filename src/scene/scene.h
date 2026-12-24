@@ -64,6 +64,16 @@ void install();                          // hooks; after the module is mapped
 void set_enabled(bool);                  // capturing costs a little; off for the original picture
 // On the guest thread, when the program shows a picture: the scene that belongs to it, or null for menus, films and dialogs.
 ScenePtr take(const uint8_t* pixels, int pitch, int width, int height);
+// The program's own pointer. While scenes are captured it is not drawn into the picture: the presentation shows it, at once
+// and at the rate of the monitor, where the program will have it after reading the motion that waits.
+struct Pointer {
+    ImagePtr image;                      // null: there is none
+    int x = 0, y = 0;                    // of the image's left top corner, from the pointer's place
+    bool operator==(const Pointer&) const = default;
+};
+Pointer take_pointer();                  // guest thread, when the program shows a picture
+struct Place { double x = 0, y = 0; bool operator==(const Place&) const = default; };
+Place pointer_place(double rest_x, double rest_y); // any thread, in game pixels; `rest`: motion below one pixel, not yet passed on
 struct Check { uint64_t pictures = 0, exact = 0; uint64_t worst = 0; };  // software replay against the program's own pixels
 void set_check(bool);
 Check check();

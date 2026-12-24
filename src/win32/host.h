@@ -43,9 +43,8 @@ void feed_key(uint32_t dik, bool down);                      // DirectInput scan
 void feed_mouse_motion(int dx, int dy);                      // game pixels
 void feed_mouse_button(int button, bool down);               // 0 left, 1 right, 2 middle
 void release_all_input();                                    // the window lost the focus
-// Adjusts the motion the game is about to read, on the guest thread. For placing its pointer exactly.
-using MouseSource = void (*)(int32_t& dx, int32_t& dy);
-void set_mouse_source(MouseSource);
+struct Motion { int x = 0, y = 0; };
+Motion waiting_motion();                                     // of the mouse: fed, but not yet read by the game
 
 void post_focus(bool focused);
 void post_close();

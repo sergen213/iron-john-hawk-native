@@ -19,6 +19,7 @@ The scripts see the table, not the events. A key that is pressed and released wi
 - The mouse turns by its sideways movement: 10 to 260 counts for one direction, depending on `MouseSensitivity` in the options. The rest is kept for the next step. At most 8 directions per step.
 - A joystick counts as a key when its value is above 100 in one direction.
 - Up and down on the mouse matter only while climbing.
+- In menus one count moves the pointer by one pixel of the 640x400 picture. `MouseSensitivity` has no effect there.
 
 The keys are fixed in the scripts. The original has no way to change them.
 
@@ -30,6 +31,10 @@ The keys are fixed in the scripts. The original has no way to change them.
 | Actions, assignments, controllers | `src/input` |
 | Which screen is open, state of the hero | `src/input/game_view.cpp` |
 
+- In levels the program gets the plain counts, whatever the size of the window. In menus it gets the movement of the desktop's pointer, divided by the enlargement
+  of the picture.
+- In the enhanced picture the pointer is not drawn by the program but by the window (`scene::take_pointer`), at the rate of the monitor and at the place it will
+  have after the next look at the mouse. The program itself draws the inventory only 14 times a second.
 - The window gets events from SDL and hands on the key codes of the original. Assignments and controllers are translated into such codes and into mouse movements; the program does not notice.
 - A short press is held until the program has seen it, at most 250 ms.
 - The joystick is reported as missing. A controller reaches more as keys, and it works in menus, which never knew the joystick.

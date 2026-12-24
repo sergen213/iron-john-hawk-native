@@ -1,5 +1,5 @@
 find_package(nlohmann_json REQUIRED)
-add_library(ijh_app STATIC display.cpp scene_view.cpp overlay.cpp options.cpp diagnostics.cpp session.cpp script.cpp frame_store.cpp)
+add_library(ijh_app STATIC display.cpp backdrop.cpp scene_view.cpp overlay.cpp options.cpp diagnostics.cpp session.cpp script.cpp frame_store.cpp)
 target_link_libraries(ijh_app PUBLIC ijh_input_game ijh_win32 ijh_game ijh_scene ijh_enhance ijh_renderer ijh_audio ijh_formats ijh_installer ijh_core SDL3::SDL3 nlohmann_json::nlohmann_json)
 add_executable(ijh-native main.cpp)
 target_link_libraries(ijh-native PRIVATE ijh_app)

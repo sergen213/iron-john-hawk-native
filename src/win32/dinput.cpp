@@ -23,7 +23,6 @@ std::array<uint8_t, 256> g_keys{};
 std::array<uint8_t, 4> g_buttons{};
 int32_t g_dx = 0, g_dy = 0, g_wheel = 0;
 uint32_t g_sequence = 0;
-MouseSource g_mouse_source = nullptr;
 addr g_di_vtable = 0, g_device_vtable = 0;
 
 Device& device(ComObject* o) { return *reinterpret_cast<Device*>(o->host); }
@@ -51,7 +50,7 @@ uint32_t dev_Acquire(ComObject* self) {
 }
 uint32_t dev_Unacquire(ComObject* self) { std::lock_guard l(g_mutex); return std::exchange(device(self).acquired, false) ? 0 : 1; }
 uint32_t dev_GetDeviceState(ComObject* self, uint32_t size, void* out) {
-    std::unique_lock l(g_mutex);
+    std::lock_guard l(g_mutex);
     const Device& d = device(self);
     if (!d.acquired) return DIERR_NOTACQUIRED;
     std::memset(out, 0, size);
@@ -60,8 +59,6 @@ uint32_t dev_GetDeviceState(ComObject* self, uint32_t size, void* out) {
     case Kind::Mouse: {
         struct { int32_t x, y, z; uint8_t b[4]; } s{std::exchange(g_dx, 0), std::exchange(g_dy, 0), std::exchange(g_wheel, 0), {}};
         std::ranges::copy(g_buttons, s.b);
-        l.unlock();
-        if (g_mouse_source) g_mouse_source(s.x, s.y);
         std::memcpy(out, &s, std::min<size_t>(size, sizeof s));
         break;
     }
@@ -113,7 +110,7 @@ void queue(Device& d, uint32_t offset, uint32_t data) { // with the lock held
 }
 } // namespace
 
-void set_mouse_source(MouseSource s) { g_mouse_source = s; }
+Motion waiting_motion() { std::lock_guard l(g_mutex); return {g_dx, g_dy}; }
 void feed_key(uint32_t dik, bool down) {
     if (dik >= 256) return;
     std::lock_guard l(g_mutex);

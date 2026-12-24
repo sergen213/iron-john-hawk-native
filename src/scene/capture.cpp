@@ -32,7 +32,10 @@ static_assert(sizeof(Surface) == 0x2c && sizeof(Effects) == 0x1e && sizeof(Point
 std::atomic<bool> g_enabled{false}, g_checking{false};
 std::shared_ptr<Scene> g_scene;                                   // being captured; guest thread only
 bool g_in_tiles = false, g_complete = false;
-addr g_tiles = 0, g_blit = 0, g_display = 0, g_cover = 0;
+addr g_tiles = 0, g_blit = 0, g_display = 0, g_cover = 0, g_draw = 0;
+Pointer g_pointer;                                                // drawn since the last picture was shown; guest thread only
+constexpr addr kPointer = 0x46935c;                               // its surface; its place in 16 bits, and where it may go:
+constexpr addr kPointerX = 0x4693c4, kPointerY = 0x4693c0, kLeft = 0x4693cc, kRight = 0x4693ca, kTop = 0x4693c8, kBottom = 0x4693c6;
 addr g_tile_pitch = 0;                                            // read by the patched mask painter
 std::vector<uint16_t> g_before;                                   // the picture before the scripts drew on it
 std::vector<uint8_t> g_overlay_mask;                              // display pixels of the last picture
@@ -137,6 +140,25 @@ void on_tiles(Call& c) {
     g_in_tiles = true;
     c.r.eax = call_with(g_tiles, c.r);
     g_in_tiles = false;
+}
+
+// void 0x42fe80(eax x, edx y, ebx surface, ecx unused). Its blitter (0x40120c) leaves out pure blue in surfaces of type 2.
+void on_draw(Call& c) {
+    if (c.r.ebx == kPointer && g_enabled && !g_checking) {
+        const Surface& s = ref<Surface>(kPointer);
+        static ImagePtr plain, cut;                               // the same one all the time
+        if (auto image = s.type == 2 ? image_of(s, nullptr, false) : nullptr) {
+            if (image != plain) {
+                auto i = std::make_shared<Image>(*image);
+                for (uint32_t& v : i->rgba) if (v == from_565(0x1f)) v = 0;
+                i->key = hash(i->rgba.data(), i->rgba.size() * 4, uint64_t(i->w) << 32 | uint64_t(i->h));
+                plain = std::move(image); cut = std::move(i);
+            }
+            g_pointer = {cut, -s.origin_x, -s.origin_y};
+            return;
+        }
+    }
+    c.r.eax = call_with(g_draw, c.r);
 }
 
 // byte* 0x430960(eax x, edx y, ebx surface, ecx effects)
@@ -325,6 +347,16 @@ void install() {
     g_cover = hook(0x401b64, "paint mask", &on_cover, 0, 7);
     g_blit = hook(0x430960, "blit", &on_blit, 0, 6);
     g_display = hook(0x410e20, "draw display", &on_display, 0, 7);
+    g_draw = hook(0x42fe80, "draw picture", &on_draw, 0, 6);
+}
+Pointer take_pointer() { return std::exchange(g_pointer, {}); }
+Place pointer_place(double rest_x, double rest_y) {
+    const auto waits = win32::waiting_motion();
+    const auto at = [](addr place, addr low, addr high, double more) {
+        const double from = ref<int16_t>(low), to = ref<int16_t>(high);
+        return std::clamp(ref<int16_t>(place) + more, from, std::max(from, to));
+    };
+    return {at(kPointerX, kLeft, kRight, waits.x + rest_x), at(kPointerY, kTop, kBottom, waits.y + rest_y)};
 }
 void set_enabled(bool on) { g_enabled = on; }
 void set_check(bool on) { g_checking = on; }

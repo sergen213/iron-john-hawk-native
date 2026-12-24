@@ -117,11 +117,11 @@ TEST_F(DirectInput, MouseMotionIsConsumedByReading) {
         EXPECT_EQ(m.x, 15); EXPECT_EQ(m.y, -2); EXPECT_EQ(m.buttons[0], 0); EXPECT_EQ(m.buttons[1], 0x80);
         m = read_state();
         EXPECT_EQ(m.x, 0); EXPECT_EQ(m.y, 0); EXPECT_EQ(m.buttons[1], 0x80);
-        ijh::win32::set_mouse_source([](int32_t& dx, int32_t& dy) { dx += 100; dy = 7; });
-        ijh::win32::feed_mouse_motion(1, 1);
+        ijh::win32::feed_mouse_motion(1, 4);
+        EXPECT_EQ(ijh::win32::waiting_motion().x, 1); EXPECT_EQ(ijh::win32::waiting_motion().y, 4);
         m = read_state();
-        EXPECT_EQ(m.x, 101); EXPECT_EQ(m.y, 7);
-        ijh::win32::set_mouse_source(nullptr);
+        EXPECT_EQ(m.x, 1); EXPECT_EQ(m.y, 4);
+        EXPECT_EQ(ijh::win32::waiting_motion().x, 0); EXPECT_EQ(ijh::win32::waiting_motion().y, 0);
         ijh::win32::release_all_input();
         m = read_state();
         EXPECT_EQ(m.x, 0); EXPECT_EQ(m.buttons[1], 0);

@@ -5,7 +5,7 @@ original program from your disc, so it plays like in 1998. Window, sound, films,
 
 **No game files are included.** You need the original disc or a copy of it.
 
-> Version 0.1.0 is under development. The game starts and can be played; nobody has played all levels through yet. See
+> Version 0.1.1 is under development. The game starts and can be played; nobody has played all levels through yet. See
 > [COMPATIBILITY.md](COMPATIBILITY.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ## What you need

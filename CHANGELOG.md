@@ -1,5 +1,17 @@
 # Changes
 
+## 0.1.1 (not released)
+
+**Fixed**
+- The main menu stood at the left edge of a wide window after the opening film, with a strip of the film beside it
+- The mouse pointer was slow and lagged behind in the enhanced picture; it now moves like the one of the desktop
+- Turning with the mouse was slower the larger the window was
+- The pointer could leave the menu in a wide picture
+- A new menu page could appear late on a busy computer
+
+**Changed**
+- Menus continue softly to the edges of the window instead of black bars (Enhanced)
+
 ## 0.1.0 (not released)
 
 First version.

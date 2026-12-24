@@ -15,7 +15,12 @@ class Router {
 public:
     Router(const Settings&, Program&);
     void press(int press, bool down, Clock::time_point now); // key or mouse button, see keys.h
-    void motion(double dx, double dy);                      // of the mouse, in game pixels
+    // Of the mouse. A pointer goes as far on the screen as the desktop's would: `pixels` is the size of a step in game pixels.
+    // In a level there is none; the hero turns by the plain motion, as in the original, whatever the size of the window.
+    void motion(double dx, double dy, double pixels);
+    bool points() const { return view_.screen != Screen::Level; }
+    double rest_x() const { return motion_x_; }             // below one game pixel, not yet passed on
+    double rest_y() const { return motion_y_; }
     void update(const GameView&, const PadState&, Clock::time_point now); // often, also when nothing happened
     void release_all();                                     // the window lost the focus
     bool pending() const { return feeder_.pending() || !typing_.empty(); }

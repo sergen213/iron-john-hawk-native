@@ -25,6 +25,9 @@ public:
     // after that it is the newest that is, which may be a frame or two old. `pixels` null: nothing new.
     struct Enlarged { TextureId texture = 0; int w = 0, h = 0; }; // size in texels
     Enlarged picture(Canvas&, const uint16_t* pixels, int stride, int w, int h);
+    // An image that is always there, such as the pointer. Enlarged when that is ready.
+    struct Single { TextureId texture = 0; float factor = 1; };
+    Single single(Canvas& c, const scene::Image& i) { take_results(c); const Texture& t = texture(c, i, false); return {t.id, t.factor}; }
     void forget_picture() { picture_.key = picture_.wanted = 0; }
     bool picture_waits() const { return picture_.wanted != picture_.key; }
     void release(Canvas&);

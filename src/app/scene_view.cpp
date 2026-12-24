@@ -122,7 +122,7 @@ const SceneView::Texture& SceneView::texture(Canvas& c, const Image& i, bool til
         c.update_texture(t.id, {0, 0, i.w, i.h}, i.rgba.data(), size_t(i.w) * 4);
         t.factor = 1; t.bytes = i.rgba.size() * 4;
         texture_bytes_ += t.bytes;
-        enlarge(i, tile, int(history_.back()->level >> 16));
+        enlarge(i, tile, int(level_ >> 16));
     }
     return t;
 }

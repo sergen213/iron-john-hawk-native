@@ -7,6 +7,7 @@ Four kinds of checks. Only the first runs in public CI, because the others need 
 | Automated tests | nothing; more of them run with the game folder | `scripts/build.sh`, or `ctest --preset linux-release` |
 | Test scripts | game folder | `ijh-native --headless --script FILE --output DIR` |
 | Comparison with the original | game folder, Wine | `scripts/reference/run.sh compare SCENARIO...` |
+| Real mouse in the main menu | game folder, KWin | `scripts/headless.sh --size 2560x1440 -- scripts/tests/real-input.sh BUILD_DIR GAME_DIR 2560 1440` |
 | Self-test of a computer | nothing | `ijh-native --self-test` |
 
 No check may open a window on your desktop or play sound. Results are PASS, FAIL, SKIPPED, BLOCKED or UNVERIFIED; exit status 77 means skipped.

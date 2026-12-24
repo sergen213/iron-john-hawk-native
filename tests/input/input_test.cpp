@@ -244,6 +244,17 @@ TEST_F(Input, RightStickPointsAndAClicks) {
     program.pressed.clear();
     tap("dpleft"); tap("a"); EXPECT_EQ(program.pressed, (std::set<Code>{0xcb, 0x16}));
 }
+TEST_F(Input, MouseTurnsByPlainMotionAndPointsAsFastAsTheDesktop) {
+    constexpr double pixels = 1 / 3.6;                      // a window 2560 pixels wide
+    update();
+    r().motion(36, 0, pixels);
+    EXPECT_EQ(program.dx, 36);                              // a level: what DirectInput gave the original
+    for (const Screen s : {Screen::Dialog, Screen::Inventory}) {
+        view.screen = s; update(); program.dx = program.dy = 0;
+        for (int i = 0; i < 360; ++i) r().motion(1, -1, pixels);
+        EXPECT_NEAR(program.dx, 100, 1); EXPECT_NEAR(program.dy, -100, 1); // nothing is lost by rounding
+    }
+}
 TEST_F(Input, WalksWhereTheStickPoints) {
     settings.stick_direct = true;
     view.direction = 8;                                     // looks down the screen

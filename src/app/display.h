@@ -55,7 +55,7 @@ public:
 private:
     Layout layout() const;
     void take_scenes();
-    void crop_picture();
+    void draw_backdrop(const Layout&, bool fresh);
     void draw();
     bool create_canvas(std::string& error);
     void release_canvas();                            // everything that lives on the GPU
@@ -68,13 +68,20 @@ private:
     std::unique_ptr<Canvas> canvas_;
     LayerId layer_ = 0;
     int layer_w_ = 0, layer_h_ = 0;
+    LayerId backdrop_ = 0;                            // beside a page; 0: none is shown
+    int backdrop_w_ = 0, backdrop_h_ = 0;
     Picture picture_;
     int shown_w_ = 640, shown_h_ = 400;               // the part of the game's picture, or of the composed one, that is shown
     std::vector<uint16_t> level_picture_;             // the last one of a level, only for a wide view
     int crop_w_ = 640;                                // of the game's own picture
     SceneView view_;
     std::mutex scenes_mutex_;
+    scene::Pointer new_pointer_;                      // as of the last picture; with scenes_mutex_
+    scene::Place new_pointer_at_;                     // guest thread
+    scene::Pointer pointer_;
+    scene::Place pointer_at_;                         // when it was last drawn
     std::vector<scene::ScenePtr> scenes_;             // from the guest thread, oldest first; null: no level on the screen
+    std::chrono::steady_clock::time_point outdated_{}; // since when the enlarged picture is not the newest
     uint64_t large_from_ = 0;                         // Picture::sequence of the last picture that was enlarged
     int large_w_ = 0;
     bool scene_shown_ = false, moving_ = false;

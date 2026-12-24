@@ -1,10 +1,12 @@
 // The smaller parts around the program: its settings file, the width of the view, the window layout, and test scripts.
+#include "app/backdrop.h"
 #include "app/frame_store.h"
 #include "app/layout.h"
 #include "app/script.h"
 #include "formats/png.h"
 #include "game/game.h"
 #include "support/folder.h"
+#include <cstring>
 #include <gtest/gtest.h>
 #include <thread>
 
@@ -49,6 +51,41 @@ TEST(Layout, PictureIsCentredAndMapsBothWays) {
         EXPECT_TRUE(!whole || l.scale < 1 || l.scale == std::floor(l.scale));
         for (const double x : {0.0, 17.0, 639.5}) { EXPECT_NEAR(l.guest_x(l.window_x(x)), x, 1e-9); EXPECT_NEAR(l.guest_y(l.window_y(x)), x, 1e-9); }
     }
+}
+TEST(PageWidth, OnlyLevelsAndFilmsAreWide) {
+    app::Picture p{.width = 712, .height = 400};
+    std::vector<uint16_t> level;
+    const auto put = [&](int x0, int x1, uint16_t v) { for (int y = 0; y < 400; ++y) for (int x = x0; x < x1; ++x) std::memcpy(&p.pixels[size_t(y * 712 + x) * 2], &v, 2); };
+    p.pixels.assign(712 * 400 * 2, 0);
+    put(0, 640, 7);
+    EXPECT_EQ(app::page_width(p, level), 640);                        // black beside the page
+    put(640, 656, 99);
+    EXPECT_EQ(app::page_width(p, level), 640);                        // the end of the opening film beside the main menu
+    p.film = true; EXPECT_EQ(app::page_width(p, level), 712); p.film = false;
+    level.assign(712 * 400, 5);
+    EXPECT_EQ(app::page_width(p, level), 640);
+    put(0, 712, 5); put(100, 300, 8);
+    EXPECT_EQ(app::page_width(p, level), 712);                        // a small window over the level
+    put(0, 640, 8);
+    EXPECT_EQ(app::page_width(p, level), 640);                        // the inventory, and what is left of the level
+    app::Picture narrow{.width = 640, .height = 400};
+    EXPECT_EQ(app::page_width(narrow, level), 640);
+}
+TEST(Backdrop, ContinuesThePageAndGetsDarker) {
+    std::vector<uint16_t> page(640 * 400);
+    for (int y = 0; y < 400; ++y) for (int x = 0; x < 640; ++x) page[size_t(y * 640 + x)] = x < 320 ? 0xf800 : 0x001f; // red, blue
+    const auto b = app::make_backdrop(page.data(), 640, 640, 400, 1424, 400);
+    ASSERT_EQ(b.w, 178); ASSERT_EQ(b.h, 50); ASSERT_EQ(b.pixels.size(), 178u * 50);
+    const auto at = [&](int x) { return b.pixels[size_t(25 * b.w + x)]; };
+    const auto red = [](uint32_t v) { return int(v & 255); };
+    const auto blue = [](uint32_t v) { return int(v >> 16 & 255); };
+    EXPECT_GT(red(at(48)), 200); EXPECT_EQ(blue(at(48)), 0);          // next to the left edge
+    EXPECT_GT(blue(at(130)), 200); EXPECT_EQ(red(at(130)), 0);
+    EXPECT_LT(red(at(10)), red(at(48))); EXPECT_GT(red(at(10)), 60);
+    for (const uint32_t v : b.pixels) ASSERT_EQ(v >> 24, 255u);
+    const auto above = app::make_backdrop(page.data(), 640, 640, 400, 640, 480); // 4:3
+    EXPECT_EQ(above.w, 80); EXPECT_EQ(above.h, 60);
+    EXPECT_FALSE(app::make_backdrop(page.data(), 640, 640, 400, 7, 3).pixels.empty()); // a tiny window
 }
 TEST(FrameStore, CountsOnlyNewPictures) {
     std::vector<uint8_t> px(3 * 10 * 4);                              // rows of 10 bytes for 4 pixels

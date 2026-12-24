@@ -16,7 +16,7 @@ The height is always 400. The width is a multiple of 8, chosen when the game sta
 ## How it works
 
 The program takes its size from a table of video modes. `src/game/view.cpp` changes the width there; tiles, clipping and text follow by
-themselves. Four instructions that count on 640 are corrected, and in `src/scene/capture.cpp` one that takes the width of a tile for that of the screen.
+themselves. Four instructions that count on 640 are corrected, four that let the pointer go beyond the 640 pixels of a menu page, and in `src/scene/capture.cpp` one that takes the width of a tile for that of the screen.
 
 | Part | In a wide picture |
 |---|---|
@@ -24,7 +24,9 @@ themselves. Four instructions that count on 640 are corrected, and in `src/scene
 | Map narrower than the picture | shown whole, in the middle (Enhanced) |
 | Health, weapon, ammunition | left upper corner, as in the original |
 | Centred texts | middle of the wide picture |
-| Menus, films, loading pictures | original size and proportions, in the middle |
+| Menus, inventory, loading pictures | original proportions, in the middle; beside them the edges of the page go on, soft and darker (Enhanced) |
+| Films | original proportions, in the middle, black beside them |
+| Windows that are narrower than 16:10 | the same above and below; a level has black bars there |
 
 ## Two cameras
 

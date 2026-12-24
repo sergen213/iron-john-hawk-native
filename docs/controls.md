@@ -40,7 +40,7 @@ Level and inventory have assignments of their own, so one key can serve both.
 | Close | `inventory_close`, `inventory`, `menu` | none, I, Escape |
 | Help | `help` | H |
 
-The mouse works on everything. The coffin scroll closes with Space or Enter.
+The mouse works on everything. Its pointer moves as fast as that of the desktop, with the same acceleration. The coffin scroll closes with Space or Enter.
 
 ## In menus and dialogs
 

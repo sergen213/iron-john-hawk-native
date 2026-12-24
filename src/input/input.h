@@ -16,6 +16,8 @@ public:
     void handle(const SDL_Event&, double pixels);
     void update();                                          // once per pass of the main loop
     int patience() const;                                   // milliseconds until update() is wanted again without any event
+    double rest_x() const { return router_.rest_x(); }
+    double rest_y() const { return router_.rest_y(); }
 
 private:
     void add_pad(uint32_t id);
@@ -28,6 +30,6 @@ private:
     Router router_;
     std::map<uint32_t, SDL_Gamepad*> pads_;
     SDL_Gamepad* pad_ = nullptr;                            // the one that is played with
-    bool focused_ = true;
+    bool focused_ = true, pointing_ = false;
 };
 } // namespace ijh::input

@@ -56,7 +56,11 @@ void Router::press(int press, bool down, Clock::time_point now) {
         feeder_.hold(*code, now);
     } else if (held) feeder_.let(*std::exchange(held, std::nullopt), now);
 }
-void Router::motion(double dx, double dy) { motion_x_ += dx; motion_y_ += dy; send_motion(); }
+void Router::motion(double dx, double dy, double pixels) {
+    const double size = points() ? pixels : 1;
+    motion_x_ += dx * size; motion_y_ += dy * size;
+    send_motion();
+}
 void Router::send_motion() {
     const int dx = int(motion_x_), dy = int(motion_y_);
     motion_x_ -= dx; motion_y_ -= dy;

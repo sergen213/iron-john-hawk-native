@@ -1,4 +1,4 @@
-foreach(tool ijh-resources)
+foreach(tool ijh-resources fake-input)
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${tool}/CMakeLists.txt)
         add_subdirectory(${tool})
     endif()
