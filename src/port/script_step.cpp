@@ -1,4 +1,5 @@
 // What a step of the game does for each object: its scripts, the actions of its picture and the next picture.
+#include "port/physics.h"
 #include "port/script.h"
 #include "port/script_engine.h"
 #include <algorithm>
@@ -47,7 +48,7 @@ void next_frame(Object& o) {
 }
 
 void step() {
-    engine::call(0x417014);               // movement and collisions
+    step_objects();                       // movement and collisions
     for (int n = 0; n < kObjects; ++n) {
         Object& o = object(n);
         if (!o.used) continue;

@@ -1,5 +1,6 @@
 // One step of all objects. It is cut into pieces: everything moves up to the next collision, the objects concerned change
 // their way, and so on until the step is used up.
+#include "port/physics.h"
 #include "port/collision.h"
 #include "port/port.h"
 #include <algorithm>
@@ -98,6 +99,8 @@ void begin_step(Object& o) {
 }
 void move(Object& o, double time) { o.x += o.step[0] * time; o.y += o.step[1] * time; o.z += o.step[2] * time; }
 
+} // namespace
+
 void step_objects() {
     int count = 0;                        // up to the last one that takes part
     for (int n = 0; n < kObjects; ++n) if (solid(object(n)) && on_map(object(n))) { begin_step(object(n)); count = n + 1; }
@@ -128,6 +131,7 @@ void step_objects() {
     }
 }
 
+namespace {
 // Objects crowded together, falling and running at each other and at the walls around them.
 void vary(std::mt19937& random, guest::Regs&) {
     const auto in = [&](int from, int to) { return int(random() % uint32_t(to - from + 1)) + from; };

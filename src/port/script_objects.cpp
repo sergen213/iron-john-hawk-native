@@ -3,6 +3,7 @@
 #include "port/script.h"
 #include "port/script_engine.h"
 #include "port/script_math.h"
+#include "port/search.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -11,8 +12,7 @@ namespace ijh::port::script {
 namespace {
 constexpr int kObjects = 256;
 uint32_t address(const Object& o) { return guest::to_guest(&o); }
-struct Place { int x, y, z; };
-Place place(const Object& o) { return {int(o.x), int(o.y), int(o.z)}; }
+Point place(const Object& o) { return {int(o.x), int(o.y), int(o.z)}; }
 int16_t shifted(int from, int by) { return int16_t(from + by); }          // coordinates of scripts have 16 bits
 
 // ---- between two places --------------------------------------------------------------------------------------
@@ -37,44 +37,34 @@ void flat_point_at(Step& s) { put_point(s, flattened(radians(s.value(3))), s.val
 // The area where an object is, by its outline or its body.
 void is_in_area(Step& s) {
     const int o = s.value(2);
-    s.set(1, int(engine::call(0x40dbf8, {.eax = address(object(o)), .edx = guest::to_guest(&area(s.value(3)))})));
+    s.set(1, touches(object(o), area(s.value(3))));
 }
-uint32_t sees(Place from, int x, int y, int z) { return engine::call(0x40ee88, {.eax = uint32_t(from.x), .ecx = uint32_t(y), .edx = uint32_t(from.y), .ebx = uint32_t(x)}, {uint32_t(z)}); }
-Place middle_of(const Object& o) { return {int(o.x), int(o.y), int(o.z + o.height / 2)}; }
+Point middle_of(const Object& o) { return {int(o.x), int(o.y), int(o.z + o.height / 2)}; }
 void sees_object(Step& s) {
-    const Place from = middle_of(object(s.value(2))), to = place(object(s.value(3)));
-    s.set(1, int(sees(from, to.x, to.y, from.z)));
+    const Point from = middle_of(object(s.value(2))), to = place(object(s.value(3)));
+    s.set(1, sees(from, to.x, to.y));
 }
 void sees_place(Step& s) {                // the height that is given does not count, as in the original
-    const Place from = middle_of(object(s.value(2)));
-    s.set(1, int(sees(from, s.value(3), s.value(4), from.z)));
+    const Point from = middle_of(object(s.value(2)));
+    s.set(1, sees(from, s.value(3), s.value(4)));
 }
 
 // ---- the target -------------------------------------------------------------------------------------------------
 Object* used_object(int n) { return object(n).used ? &object(n) : nullptr; }
-Object* object_at_place(int16_t x, int16_t y, int16_t z) {
-    const engine::Shared<addr> found;
-    return engine::call(0x40e37c, {.eax = uint32_t(int32_t(x)), .ecx = found.at(), .edx = uint32_t(int32_t(y)), .ebx = uint32_t(int32_t(z))}) ? ptr<Object>(*found) : nullptr;
-}
+Object* object_at_place(int16_t x, int16_t y, int16_t z) { return object_at({x, y, z}); }
 // The search passes over the one who looks, by hiding it for so long.
 template <class Search> Object* apart_from(Object& self, Search search) {
-    const engine::Shared<addr> found;
     self.used = 0;
-    const bool good = search(found.at());
+    Object* const found = search();
     self.used = 1;
-    return good ? ptr<Object>(*found) : nullptr;
+    return found;
 }
 Object* first_on_line(Object& self, int16_t x, int16_t y, int16_t z) {
-    return apart_from(self, [&](addr found) {
-        return engine::call(0x40e3e4, {.eax = uint32_t(int(self.x)), .ecx = uint32_t(int32_t(y)), .edx = uint32_t(int(self.y)), .ebx = uint32_t(int32_t(x))}, {uint32_t(int32_t(z)), found});
-    });
+    return apart_from(self, [&] { return target_ahead({int(self.x), int(self.y), z}, x, y); });
 }
 constexpr int kAnyHeight = 0x4000;
 Object* aimed_at(Object& self, int16_t x, int16_t y, int16_t z, int angle, int height) {
-    return apart_from(self, [&](addr found) {
-        return engine::call(0x40e77c, {.eax = uint32_t(int(self.x)), .ecx = uint32_t(int32_t(y)), .edx = uint32_t(int(self.y)), .ebx = uint32_t(int32_t(x))},
-                            {uint32_t(int32_t(z)), uint32_t(angle), uint32_t(height), found});
-    });
+    return apart_from(self, [&] { return target_in_cone({int(self.x), int(self.y), z}, x, y, angle, height); });
 }
 Object* first_near(const Object& self, int radius, int height) {
     for (int n = 0; n < kObjects; ++n) {
@@ -90,14 +80,14 @@ Object* first_at_wall(const Object& self, int wall) {
 void set_target(Object& self, const Object* o) { self.target.value = guest::to_guest(o); }
 void target_by_number(Step& s) { set_target(s.self, used_object(s.value(1))); }
 void target_beside(Step& s) {
-    const Place p = place(s.self);
+    const Point p = place(s.self);
     const int16_t x = shifted(p.x, s.value(1)), y = shifted(p.y, s.value(2)), z = shifted(p.z, s.value(3));
     set_target(s.self, object_at_place(x, y, z));
 }
 void find_target(Step& s) {
     enum { Number, At, Beside, OnLineTo, OnLineBy, Near, AtWall, Aimed, OnLineAttractive, AimedHeight };
     Object& self = s.self;
-    const Place p = place(self);
+    const Point p = place(self);
     const auto by_x = [&] { return shifted(p.x, s.value(3)); };
     const auto by_y = [&] { return shifted(p.y, s.value(4)); };
     const auto by_z = [&] { return shifted(p.z, s.value(5)); };
@@ -216,7 +206,6 @@ void next_object(Step& s) { put_next(s, int16_t(s.value(3) + 1)); }
 void previous_object(Step& s) { put_previous(s, s.value(3)); }
 
 // ---- paths -------------------------------------------------------------------------------------------------------------------
-constexpr int kPathLength = 16, kReach = 200;
 void find_path(Object& self, const int16_t* words) {
     enum { ToTarget = 152, ToObject, ToPlace };
     Object::WayPoint to{};
@@ -227,9 +216,9 @@ void find_path(Object& self, const int16_t* words) {
     case ToPlace: to = {uint16_t(value_of(self, words[2])), uint16_t(value_of(self, words[3])), uint16_t(value_of(self, words[4]))}; break;
     default: break;
     }
-    const uint32_t found = engine::call(0x41b5cc, {.eax = address(self), .ecx = to.z, .edx = to.x, .ebx = to.y},
-                                        {kPathLength, guest::to_guest(&self.path_length), guest::to_guest(self.path)});
-    assign(self, words[1], int16_t(found));
+    const int found = port::find_path(self, {to.x, to.y, to.z}, self.path);
+    if (found) self.path_length = uint16_t(found);
+    assign(self, words[1], found != 0);
 }
 void path(Step& s) { find_path(s.self, s.words); }
 void forget_path(Step& s) { s.self.path_length = 0; }
@@ -239,9 +228,9 @@ void path_point(Step& s) {
 }
 void can_walk(Step& s) {
     const Object& o = s.self;
-    const uint32_t x = uint16_t(s.value(2)), y = uint16_t(s.value(3)), z = uint16_t(s.value(4));
-    s.set(1, int(engine::call(0x40f1a8, {.eax = o.height, .ecx = uint16_t(int(o.x)), .edx = uint16_t(climb_height()), .ebx = kReach},
-                              {uint16_t(int(o.y)), uint16_t(int(o.z)), x, y, z})));
+    constexpr uint16_t kDrop = 200;
+    const int x = s.value(2), y = s.value(3), z = s.value(4);
+    s.set(1, port::can_walk({o.height, uint16_t(climb_height()), kDrop}, place(o), {x, y, z}));
 }
 
 // ---- moving the view to a place and back -----------------------------------------------------------------------------------

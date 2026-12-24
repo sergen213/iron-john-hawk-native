@@ -5,6 +5,7 @@
 #include <string>
 #include "port/data.h"
 #include "port/port.h"
+#include "port/search.h"
 #include "port/script_rehearsal.h"
 
 namespace ijh::port::script {
@@ -24,9 +25,8 @@ struct Buffer {                           // that a script can draw to
     uint32_t width, height;
     uint8_t unknown_10[24];
 };
-struct PointLight { uint32_t used; int16_t x, y, z; uint8_t color[3]; uint16_t range; };
 #pragma pack(pop)
-static_assert(sizeof(Procedure) == 10 && sizeof(Module) == 0x6ac && sizeof(PictureSlot) == 50 && sizeof(Buffer) == 40 && sizeof(PointLight) == 15);
+static_assert(sizeof(Procedure) == 10 && sizeof(Module) == 0x6ac && sizeof(PictureSlot) == 50 && sizeof(Buffer) == 40);
 
 inline Module& module(uint32_t n) { return ref<Module>(0x4f2ba0 + n * addr(sizeof(Module))); }
 inline Module& global_module() { return ref<Module>(0x50ddc8); }
@@ -40,7 +40,7 @@ int random();
 const Parameters& parameters();           // of the running procedure
 
 // ---- geometry of the scripts (script_values.cpp) -------------------------------------------------------
-int distance(int x0, int y0, int x1, int y1);                 // close to the real one, without a root
+inline int distance(int x0, int y0, int x1, int y1) { return flat_distance(x0, y0, x1, y1); }
 int direction(int x, int y);              // 0 to 7, 0 is up, clockwise
 int angle(int16_t x, int16_t y);          // 0 to 359, 0 is up, clockwise
 double flattened(double angle);           // as the view shows an angle on the floor; radians

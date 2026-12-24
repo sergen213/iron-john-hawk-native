@@ -1,4 +1,5 @@
 // Numbers and variables of the scripts, and their geometry.
+#include "port/light.h"
 #include "port/script_engine.h"
 #include "port/script_math.h"
 #include "port/script.h"
@@ -178,7 +179,7 @@ bool assign(Object& self, int16_t name, int16_t v) {
 void show_animation(Object& o, uint8_t animation) {
     if (o.animation == animation) return;
     o.animation = animation;
-    if (object_class(o.object_class).animations.get()[animation].palette) engine::call(0x40fa94, {.eax = guest::to_guest(&o)});   // light palette
+    if (object_class(o.object_class).animations.get()[animation].palette) light_palette(o);
 }
 int random() {                            // the generator of the C library that the original was built with
     static const addr seed = guest::call(0x434f65);
@@ -187,10 +188,6 @@ int random() {                            // the generator of the C library that
     return int(s >> 16 & 0x7fff);
 }
 
-int distance(int x0, int y0, int x1, int y1) {
-    const int x = std::abs(x1 - x0), y = std::abs(y1 - y0);
-    return x + y - (std::min(x, y) >> 1);
-}
 int direction(int x, int y) {
     const int across = std::abs(x), along = std::abs(y);
     if (along < across * 2 / 7) return x < 0 ? 6 : 2;

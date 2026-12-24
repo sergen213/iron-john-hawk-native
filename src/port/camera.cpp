@@ -1,3 +1,4 @@
+#include "port/camera.h"
 #include "port/data.h"
 #include "port/port.h"
 #include <algorithm>
@@ -45,6 +46,8 @@ int push(const Barrier& b, int along, int across, Extent along_view, int room, i
     return distance < reach ? side * (reach - distance) : 0;
 }
 
+} // namespace
+
 void move_camera() {
     const View v = view();
     const Extent wide{v.focus_x, v.width - v.focus_x}, high{v.focus_y, v.height - v.focus_y};
@@ -66,6 +69,7 @@ void move_camera() {
     camera_y() = std::min(std::max(at.y + shift_y - v.focus_y, 0), m.tile_h * m.rows - v.height);
 }
 
+namespace {
 // Objects near and far, on and between whole pixels, and barriers of all sides and lengths around them.
 void vary(std::mt19937& random, guest::Regs&) {
     const auto in = [&](int from, int to) { return int(random() % uint32_t(to - from + 1)) + from; };

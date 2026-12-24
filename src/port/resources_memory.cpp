@@ -1,6 +1,7 @@
 // The program's heap: blocks with their size in front, and a count of what is used.
 #include "port/resources.h"
 #include "port/resources_journal.h"
+#include "port/script_rehearsal.h"
 #include <atomic>
 #include <format>
 
@@ -26,12 +27,15 @@ addr allocate_quietly(uint32_t bytes) {
     count(int32_t(bytes + kHeader));
     return block + kHeader;
 }
+// While a script operation only rehearses, memory is only noted.
 addr allocate(uint32_t bytes) {
+    if (rehearsal::active()) { Regs r{}; r.eax = bytes; return rehearsal::call(0x40b898, r, {}); }
     const addr block = allocate_quietly(bytes);
     if (!block && ready()) give_up(std::format("MEM: Allocation Failed. Free Mem:{} Attempt:{}", ref<uint32_t>(0x46934c), bytes));
     return block;
 }
 void release(addr& block) {
+    if (rehearsal::active()) { Regs r{}; r.eax = guest::to_guest(&block); rehearsal::call(0x40b8f8, r, {}); return; }
     const addr start = block - kHeader;
     count(-int32_t(ref<uint32_t>(start) + kHeader));
     journal::release(start);
