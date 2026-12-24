@@ -1,0 +1,31 @@
+# Proprietary media and anything derived from it - never tracked
+/.local/
+/.references/
+/build/
+/dist/
+*.rar
+*.zip
+*.7z
+*.iso
+*.bin
+*.cue
+*.img
+*.mdf
+*.mds
+*.exe
+*.EXE
+*.dll
+*.DLL
+*.gob
+*.GOB
+*.yaf
+*.fnt
+*.SAV
+*.LVL
+*.avi
+*.AVI
+/goal.md
+# Tools
+.cache/
+compile_commands.json
+__pycache__/

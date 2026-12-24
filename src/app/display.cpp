@@ -1,0 +1,271 @@
+#include "app/display.h"
+#include "app/keys.h"
+#include "app/script.h"
+#include "core/log.h"
+#include "formats/png.h"
+#include "game/game.h"
+#include "runtime/guest.h"
+#include <SDL3/SDL.h>
+#include <algorithm>
+#include <cmath>
+#include <ctime>
+#include <thread>
+#include <utility>
+
+namespace fs = std::filesystem;
+namespace ijh::app {
+using clock = std::chrono::steady_clock;
+
+Display::Display(const Settings& s, const Paths& p) : settings_(s), paths_(p), overlay_on_(s.overlay) {}
+Display::~Display() { close(); }
+void Display::close() {
+    release_canvas();
+    if (pad_) SDL_CloseGamepad(pad_);
+    pad_ = nullptr;
+}
+void Display::release_canvas() {
+    if (canvas_) {
+        overlay_.release(*canvas_);
+        if (layer_) canvas_->destroy_layer(layer_);
+    }
+    layer_ = 0;
+    canvas_.reset();
+    if (window_) SDL_DestroyWindow(window_);
+    window_ = nullptr;
+}
+
+bool Display::open(std::string& error) {
+    SDL_SetHint(SDL_HINT_APP_ID, "ijh-native");
+    SDL_SetHint(SDL_HINT_APP_NAME, "Iron John Hawk: The Shards of Power");
+    SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
+    if (!SDL_Init(SDL_INIT_VIDEO)) { error = std::string("no display: ") + SDL_GetError(); return false; }
+    if (settings_.controller && !SDL_InitSubSystem(SDL_INIT_GAMEPAD)) log::warn(log::Cat::Input, "no controller support: {}", SDL_GetError());
+    wake_event_ = SDL_RegisterEvents(1);
+    return create_canvas(error);
+}
+bool Display::create_canvas(std::string& error) {
+    WindowRequest r;
+    r.title = "Iron John Hawk: The Shards of Power";
+    r.mode = settings_.window_mode; r.display = settings_.display; r.vsync = settings_.vsync;
+    r.w = settings_.width; r.h = settings_.height;
+    if (r.w <= 0 || r.h <= 0) {
+        // The largest whole multiple of the original size that leaves room for panels and decorations.
+        SDL_Rect area{0, 0, 1280, 800};
+        int n = 0;
+        SDL_DisplayID* ids = SDL_GetDisplays(&n);
+        if (n > 0) SDL_GetDisplayUsableBounds(ids[std::clamp(settings_.display, 0, n - 1)], &area);
+        SDL_free(ids);
+        const int k = std::max(1, std::min((area.w - 40) / 640, (area.h - 60) / 480));
+        r.h = 480 * k;
+        r.w = 640 * k;
+    }
+    WindowCanvas wc = create_window_and_canvas(r, settings_.renderer);
+    if (!wc.canvas) { error = wc.error; return false; }
+    if (!wc.error.empty()) log::warn(log::Cat::Renderer, "{}", wc.error);
+    window_ = wc.window;
+    canvas_ = std::move(wc.canvas);
+    SDL_SetWindowMinimumSize(window_, 400, 300);
+    SDL_GetWindowSizeInPixels(window_, &win_w_, &win_h_);
+    SDL_SetWindowRelativeMouseMode(window_, true); // the game draws its own pointer and reads motion only
+    log::info(log::Cat::Renderer, "{} window {}x{} px", renderer_name(), win_w_, win_h_);
+    return true;
+}
+std::string Display::renderer_name() const { if (!canvas_) return "none"; const auto s = canvas_->stats(); return s.backend + " (" + s.device + ")"; }
+
+// ---- guest side ----------------------------------------------------------------------------------------------
+void Display::wake() {
+    if (wake_pending_.exchange(true)) return;
+    SDL_Event e{};
+    e.type = wake_event_;
+    SDL_PushEvent(&e);
+}
+void Display::present(const win32::Frame& f) { if (frames_.store(f)) wake(); }
+int Display::message_box(std::string_view text, std::string_view caption, uint32_t flags) {
+    const auto answer = std::make_shared<std::promise<int>>(); // the caller may give up first when the game is told to exit
+    auto result = answer->get_future();
+    on_main([this, answer, t = std::string(text), c = std::string(caption), flags] {
+        const uint32_t kind = flags & 0xf; // 1 OK/Cancel, 4 Yes/No
+        const SDL_MessageBoxButtonData yes_no[] = {{SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 7, "No"}, {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 6, "Yes"}};
+        const SDL_MessageBoxButtonData ok_cancel[] = {{SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 2, "Cancel"}, {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "OK"}};
+        const SDL_MessageBoxButtonData ok[] = {{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 1, "OK"}};
+        SDL_MessageBoxData d{};
+        d.flags = flags & 0x10 ? SDL_MESSAGEBOX_ERROR : SDL_MESSAGEBOX_INFORMATION;
+        d.window = window_; d.title = c.c_str(); d.message = t.c_str();
+        d.buttons = kind == 4 ? yes_no : kind == 1 ? ok_cancel : ok;
+        d.numbuttons = kind == 4 || kind == 1 ? 2 : 1;
+        int id = 1;
+        if (!SDL_ShowMessageBox(&d, &id)) id = kind == 4 ? 7 : 1;
+        answer->set_value(id);
+    });
+    while (result.wait_for(std::chrono::milliseconds(100)) != std::future_status::ready) if (guest::has_exited()) return 2;
+    return result.get();
+}
+void Display::on_main(std::function<void()> f) { { std::lock_guard l(tasks_mutex_); tasks_.push_back(std::move(f)); } wake(); }
+
+// ---- presentation ----------------------------------------------------------------------------------------------
+Layout Display::layout() const {
+    return Layout::fit(win_w_, win_h_, 0, picture_.width ? picture_.width : 640, picture_.height ? picture_.height : 480, settings_.filter == Filter::Integer);
+}
+void Display::draw() {
+    if (canvas_ && canvas_->lost()) {
+        log::warn(log::Cat::Renderer, "the graphics device was lost; starting it again");
+        release_canvas();
+        std::string error;
+        if (!create_canvas(error)) {
+            log::error(log::Cat::Renderer, "{}", error);
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Iron John Hawk: The Shards of Power", ("The graphics device was lost and could not be started again.\n" + error).c_str(), nullptr);
+            guest::request_exit(1);
+        }
+    }
+    if (!canvas_ || win_w_ <= 0 || win_h_ <= 0) return;
+    const bool fresh = frames_.take(picture_);
+    if (fresh) ++stats_.content;
+    if (picture_.width) {
+        if (layer_ && (layer_w_ != picture_.width || layer_h_ != picture_.height)) { canvas_->destroy_layer(layer_); layer_ = 0; }
+        const bool created = !layer_;
+        if (created) { layer_ = canvas_->create_layer(picture_.width, picture_.height, 1); layer_w_ = picture_.width; layer_h_ = picture_.height; }
+        if (fresh || created) canvas_->upload_layer(layer_, {0, 0, picture_.width, picture_.height}, picture_.pixels.data(), size_t(picture_.pitch()), PixelFormat::RGB565, false);
+    }
+    const Layout l = layout();
+    std::vector<PresentQuad> quads;
+    if (layer_) quads.push_back({layer_, 0, {0, 0, float(l.view_w), float(l.view_h)}, {float(l.x), float(l.y), float(l.view_w * l.scale), float(l.view_h * l.scale)}, settings_.filter, Blend::Opaque});
+    if (overlay_on_) {
+        const auto s = canvas_->stats();
+        const auto& iv = stats_.intervals;
+        float mean = 0;
+        const size_t n = std::min<size_t>(iv.size(), 120);
+        for (size_t i = iv.size() - n; i < iv.size(); ++i) mean += iv[i];
+        mean = n ? mean / float(n) : 0;
+        std::vector<std::string> lines{
+            std::format("{} {}", s.backend, s.device),
+            std::format("present {:.1f}/s  {:.2f} ms  gpu {:.2f} ms", mean > 0 ? 1000 / mean : 0, mean, s.gpu_ms),
+            std::format("game pictures {}  changed {}", frames_.stored(), frames_.changed()),
+            std::format("window {}x{}  view {}x{}  scale {:.3f}", win_w_, win_h_, l.view_w, l.view_h, l.scale),
+            std::format("game clock {:.1f}/s", game::rates().ticks),
+            std::format("draws {}  upload {} KiB  textures {} MiB", s.draws, s.uploaded_bytes / 1024, s.texture_bytes >> 20)};
+        overlay_.update(*canvas_, lines, iv);
+        quads.push_back(overlay_.quad(std::max(1.0, std::round(win_h_ / 900.0))));
+    }
+    canvas_->present(quads);
+}
+
+// ---- input --------------------------------------------------------------------------------------------------------
+void Display::set_fullscreen(bool on) {
+    if (on && settings_.window_mode != WindowMode::Fullscreen) SDL_SetWindowFullscreenMode(window_, nullptr);
+    SDL_SetWindowFullscreen(window_, on);
+}
+void Display::pad_update() {
+    if (!pad_) return;
+    const auto axis = [&](SDL_GamepadAxis a) { return int(SDL_GetGamepadAxis(pad_, a) * 150 / 32767); };
+    win32::feed_joystick(axis(SDL_GAMEPAD_AXIS_LEFTX), axis(SDL_GAMEPAD_AXIS_LEFTY), SDL_GetGamepadButton(pad_, SDL_GAMEPAD_BUTTON_SOUTH), SDL_GetGamepadButton(pad_, SDL_GAMEPAD_BUTTON_EAST));
+}
+void Display::handle(const SDL_Event& e) {
+    const float density = SDL_GetWindowPixelDensity(window_);
+    switch (e.type) {
+    case SDL_EVENT_QUIT: case SDL_EVENT_WINDOW_CLOSE_REQUESTED: win32::post_close(); break;
+    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: SDL_GetWindowSizeInPixels(window_, &win_w_, &win_h_); if (canvas_) canvas_->resize(); dirty_ = true; break;
+    case SDL_EVENT_WINDOW_EXPOSED: case SDL_EVENT_WINDOW_RESTORED: case SDL_EVENT_WINDOW_SHOWN: visible_ = true; dirty_ = true; break;
+    case SDL_EVENT_WINDOW_MINIMIZED: case SDL_EVENT_WINDOW_OCCLUDED: case SDL_EVENT_WINDOW_HIDDEN:
+        visible_ = false;
+        break;
+    case SDL_EVENT_WINDOW_FOCUS_GAINED: focused_ = true; win32::post_focus(true); dirty_ = true; break;
+    case SDL_EVENT_WINDOW_FOCUS_LOST:
+        focused_ = false;
+        win32::post_focus(false);
+        break;
+    case SDL_EVENT_MOUSE_MOTION: {
+        const double k = density / layout().scale * settings_.mouse_sensitivity;
+        motion_x_ += e.motion.xrel * k; motion_y_ += e.motion.yrel * k;
+        const int dx = int(motion_x_), dy = int(motion_y_);
+        motion_x_ -= dx; motion_y_ -= dy;
+        win32::feed_mouse_motion(dx, dy);
+        break;
+    }
+    case SDL_EVENT_MOUSE_BUTTON_DOWN: case SDL_EVENT_MOUSE_BUTTON_UP: {
+        const bool down = e.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+        if (e.button.button == SDL_BUTTON_LEFT) win32::feed_mouse_button(0, down);
+        else if (e.button.button == SDL_BUTTON_RIGHT) win32::feed_mouse_button(1, down);
+        else if (e.button.button == SDL_BUTTON_MIDDLE) win32::feed_mouse_button(2, down);
+        break;
+    }
+    case SDL_EVENT_KEY_DOWN: case SDL_EVENT_KEY_UP: {
+        const bool down = e.type == SDL_EVENT_KEY_DOWN;
+        if (down && !e.key.repeat) {
+            const bool alt = e.key.mod & SDL_KMOD_LALT;
+            if (e.key.scancode == SDL_SCANCODE_F11 || (alt && e.key.scancode == SDL_SCANCODE_RETURN)) { set_fullscreen(!(SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN)); break; }
+            if (e.key.scancode == SDL_SCANCODE_F10) { overlay_on_ = !overlay_on_; dirty_ = true; break; }
+            if (e.key.scancode == SDL_SCANCODE_F12) {
+                char name[64];
+                const time_t t = time(nullptr);
+                tm v; localtime_r(&t, &v);
+                std::strftime(name, sizeof name, "ijh-%Y%m%d-%H%M%S.png", &v);
+                if (!canvas_) break;
+                int w, h;
+                const auto px = canvas_->read_window(w, h);
+                formats::Image image{w, h, px};
+                std::string err;
+                std::error_code ec;
+                fs::create_directories(paths_.data / "screenshots", ec);
+                if (!px.empty() && formats::write_png(paths_.data / "screenshots" / name, image, err)) log::info(log::Cat::App, "saved screenshot {}", name);
+                else log::warn(log::Cat::App, "screenshot not saved: {}", err);
+                break;
+            }
+        }
+        if (const auto k = to_dik(e.key.scancode)) win32::feed_key(*k, down);
+        break;
+    }
+    case SDL_EVENT_GAMEPAD_ADDED: if (!pad_ && settings_.controller) pad_ = SDL_OpenGamepad(e.gdevice.which); break;
+    case SDL_EVENT_GAMEPAD_REMOVED: if (pad_ && SDL_GetGamepadID(pad_) == e.gdevice.which) { SDL_CloseGamepad(pad_); pad_ = nullptr; } break;
+    default: break;
+    }
+}
+
+void Display::run(const std::function<bool()>& keep_going, bool uncapped) {
+    auto last = clock::now();
+    const auto begin = last;
+    while (keep_going()) {
+        const auto now = clock::now();
+        pad_update();
+        const int limit = !focused_ ? settings_.background_fps : settings_.fps_limit;
+        const auto due = limit > 0 && !uncapped ? last + std::chrono::nanoseconds(1'000'000'000 / limit) : last;
+        SDL_Event e;
+        // Sleep until something happens: a new guest picture, input, or the frame limiter's slot for a pending picture.
+        int timeout = pad_ ? 8 : overlay_on_ ? 100 : 250;
+        if (dirty_ && visible_) timeout = std::max(0, int(std::chrono::ceil<std::chrono::milliseconds>(due - now).count()));
+        if (uncapped) timeout = 0;
+        if (SDL_WaitEventTimeout(&e, timeout)) {
+            do {
+                if (e.type == wake_event_) { wake_pending_ = false; dirty_ = true; }
+                else handle(e);
+            } while (SDL_PollEvent(&e));
+        } else if (overlay_on_) dirty_ = true;
+        std::vector<std::function<void()>> todo;
+        { std::lock_guard l(tasks_mutex_); todo.swap(tasks_); }
+        for (auto& f : todo) f();
+        if (!visible_ && !uncapped) continue;
+        if ((!dirty_ || clock::now() < due) && !uncapped) continue;
+        dirty_ = false;
+        draw();
+        const auto done = clock::now();
+        stats_.intervals.push_back(std::chrono::duration<float, std::milli>(done - last).count());
+        if (stats_.intervals.size() > 1'000'000) stats_.intervals.erase(stats_.intervals.begin(), stats_.intervals.begin() + 500'000);
+        ++stats_.presents;
+        last = done;
+    }
+    stats_.seconds += std::chrono::duration<double>(clock::now() - begin).count();
+}
+FrameStats Display::take_stats() { return std::exchange(stats_, {}); }
+
+bool Display::save_window(const fs::path& file) {
+    const auto done = std::make_shared<std::promise<bool>>();
+    auto f = done->get_future();
+    on_main([this, done, file] {
+        draw();
+        int w = 0, h = 0;
+        auto px = canvas_ ? canvas_->read_window(w, h) : decltype(canvas_->read_window(w, h)){};
+        std::string err;
+        done->set_value(!px.empty() && formats::write_png(file, formats::Image{w, h, std::move(px)}, err));
+    });
+    return f.wait_for(std::chrono::seconds(20)) == std::future_status::ready && f.get();
+}
+} // namespace ijh::app

@@ -1,0 +1,8 @@
+{"about": "from the start to the main menu; a first start opens on the I.D. page, which has to be confirmed",
+ "steps": [
+  ["wait_timer", 41],
+  ["wait_pixel", 20, 20, [181, 36, 24], 60, 24],
+  ["stable", 0.6, 20],
+  ["click", 511, 438],
+  ["stable", 0.4, 5]
+]}

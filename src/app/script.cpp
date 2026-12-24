@@ -1,0 +1,101 @@
+#include "app/script.h"
+#include "app/keys.h"
+#include "core/log.h"
+#include "formats/png.h"
+#include "runtime/guest.h"
+#include "win32/host.h"
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <thread>
+
+namespace fs = std::filesystem;
+using namespace std::chrono_literals;
+namespace ijh::app {
+bool save_picture(const Picture& p, const fs::path& file) {
+    formats::Image image;
+    image.width = p.width; image.height = p.height;
+    image.rgba.resize(size_t(p.width) * size_t(p.height));
+    for (size_t i = 0; i < image.rgba.size(); ++i) {
+        uint16_t v;
+        std::memcpy(&v, &p.pixels[i * 2], 2);
+        uint32_t r = v >> 11, g = v >> 5 & 63, b = v & 31;
+        r = r << 3 | r >> 2; g = g << 2 | g >> 4; b = b << 3 | b >> 2;
+        image.rgba[i] = r | g << 8 | b << 16 | 0xff000000u;
+    }
+    std::string error;
+    return formats::write_png(file, image, error);
+}
+
+ScriptResult run_script(const fs::path& file, const fs::path& out, FrameStore& frames, const std::function<bool(const fs::path&)>& save_window) {
+    std::ifstream in(file);
+    if (!in) return {false, "cannot read " + file.string()};
+    fs::create_directories(out);
+    std::string line;
+    int number = 0;
+    using clock = std::chrono::steady_clock;
+    const auto sleep = [](int ms) {
+        const auto end = clock::now() + std::chrono::milliseconds(ms);
+        while (clock::now() < end && !guest::has_exited()) std::this_thread::sleep_for(std::min<std::chrono::nanoseconds>(10ms, end - clock::now()));
+    };
+    while (std::getline(in, line)) {
+        ++number;
+        std::istringstream s(line);
+        std::string op, a;
+        if (!(s >> op) || op[0] == '#') continue;
+        const auto wrong = [&](const std::string& what) { return ScriptResult{false, std::format("line {}: {}", number, what)}; };
+        if (guest::has_exited() && op != "wait_exit") return wrong("the game has exited");
+        int x = 0, y = 0;
+        const auto button = [&] { std::string b; s >> b; return b == "right" ? 1 : 0; };
+        const auto key = [&]() -> std::optional<uint32_t> { std::string n; if (s >> std::ws && s.peek() == '"') { s.get(); std::getline(s, n, '"'); } else s >> n; return dik_from_name(n); };
+        if (op == "wait") { s >> x; sleep(x); }
+        else if (op == "move") { s >> x >> y; win32::feed_mouse_motion(x, y); sleep(40); }
+        else if (op == "press" || op == "release") { win32::feed_mouse_button(button(), op == "press"); sleep(40); }
+        else if (op == "click") { const int b = button(); win32::feed_mouse_button(b, true); sleep(100); win32::feed_mouse_button(b, false); sleep(60); }
+        else if (op == "key" || op == "hold" || op == "let") {
+            const auto k = key();
+            if (!k) return wrong("unknown key in: " + line);
+            if (op != "let") win32::feed_key(*k, true);
+            if (op == "key") { if (!(s >> x)) x = 100; sleep(x); }
+            if (op != "hold") { win32::feed_key(*k, false); sleep(40); }
+        }
+        else if (op == "pad") { int p = 0, q = 0; s >> x >> y >> p >> q; win32::feed_joystick(x, y, p, q); sleep(40); }
+        else if (op == "ticks") { s >> x; for (const uint64_t end = win32::clock_ticks() + uint64_t(x); win32::clock_ticks() < end && !guest::has_exited();) std::this_thread::sleep_for(1ms); }
+        else if (op == "change") { s >> x; if (!frames.wait_change(frames.changed(), std::chrono::milliseconds(x))) return wrong("the picture did not change"); }
+        else if (op == "stable") {
+            s >> x >> y;
+            const auto end = clock::now() + std::chrono::milliseconds(y);
+            for (uint64_t seen = frames.changed(); clock::now() < end; seen = frames.changed())
+                if (!frames.wait_change(seen, std::chrono::milliseconds(x))) break;
+        }
+        else if (op == "film_end") {
+            s >> x;
+            for (const auto end = clock::now() + std::chrono::milliseconds(x); win32::film_playing() && !guest::has_exited(); sleep(10))
+                if (clock::now() > end) return wrong("the film is still playing");
+        }
+        else if (op == "shot") {
+            s >> a;
+            Picture p;
+            if (!frames.take(p)) return wrong("no picture yet");
+            if (!save_picture(p, out / a)) return {false, "cannot write " + (out / a).string()};
+        }
+        else if (op == "window") { s >> a; if (save_window && !save_window(out / a)) return wrong("cannot save the window picture"); }
+        else if (op == "mark") { std::getline(s >> std::ws, a); log::info(log::Cat::App, "script: {} (tick {}, pictures {}, changed {})", a, win32::clock_ticks(), frames.stored(), frames.changed()); }
+        else if (op == "copy") { // a file the game wrote, by its Windows path
+            std::string to;
+            s >> a >> to;
+            const fs::path from = win32::host_path(a, false);
+            std::error_code ec;
+            if (from.empty() || !fs::copy_file(from, out / to, fs::copy_options::overwrite_existing, ec)) return wrong(a + " does not exist");
+        }
+        else if (op == "wait_exit") {
+            s >> x;
+            const auto end = clock::now() + std::chrono::seconds(x ? x : 20);
+            while (!guest::has_exited()) if (clock::now() > end) return wrong("the game did not exit"); else std::this_thread::sleep_for(20ms);
+        }
+        else if (op == "quit") { win32::post_close(); return {true, {}}; }
+        else return wrong("unknown command " + op);
+    }
+    return {true, {}};
+}
+} // namespace ijh::app

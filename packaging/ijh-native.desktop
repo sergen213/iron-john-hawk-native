@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Iron John Hawk: The Shards of Power Native
+GenericName=Strategy Game
+Comment=Play your own copy of Iron John Hawk: The Shards of Power without Wine
+Comment[de]=Die eigene Kopie von Iron John Hawk: The Shards of Power ohne Wine spielen
+Exec=ijh-launcher
+Icon=ijh-native
+Terminal=false
+Categories=Game;StrategyGame;
+Keywords=ijh;football;strategy;rts;
+StartupNotify=true
+StartupWMClass=ijh-native
