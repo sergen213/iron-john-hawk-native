@@ -24,7 +24,8 @@ themselves. Four instructions that count on 640 are corrected, four that let the
 | Map narrower than the picture | shown whole, in the middle (Enhanced) |
 | Health, weapon, ammunition | left upper corner, as in the original |
 | Centred texts | middle of the wide picture |
-| Menus, inventory, loading pictures | original proportions, in the middle; beside them the edges of the page go on, soft and darker (Enhanced) |
+| Main menu | fills the window: its plain right side goes on to the edge. At 4:3 and 5:4 its height is stretched, as on the monitors of 1998 (Enhanced) |
+| Inventory, loading pictures | original proportions, in the middle; beside them the edges of the page go on, soft and darker (Enhanced) |
 | Films | original proportions, in the middle, black beside them |
 | Windows that are narrower than 16:10 | the same above and below; a level has black bars there |
 

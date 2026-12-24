@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.2 (2026-12-24)
+
+First public release.
+
+**Changed**
+- The main menu fills the whole window in every shape, without bars or soft sides (Enhanced)
+
 ## 0.1.1 (not released)
 
 **Fixed**

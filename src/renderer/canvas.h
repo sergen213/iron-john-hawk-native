@@ -55,7 +55,8 @@ struct PresentQuad {         // one piece of the final picture, in window pixels
     // when reducing. Integer: largest whole multiple of the source that fits dest, centred (see present_rect).
     Filter filter = Filter::Smooth;
     Blend blend = Blend::Opaque;
-    Grade grade;
+    Grade grade{};
+    RectF within{};          // like source, when not empty: nothing outside is read, and the pixels at its edge are repeated there
 };
 
 // Where the quad really ends up in the window: dest, except for Filter::Integer. Map the mouse through this.

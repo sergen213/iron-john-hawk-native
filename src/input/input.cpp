@@ -67,7 +67,7 @@ void Input::remove_pad(uint32_t id) {
     SDL_CloseGamepad(gone);
 }
 
-void Input::handle(const SDL_Event& e, double pixels) {
+void Input::handle(const SDL_Event& e, double pixels, double pixels_down) {
     const auto now = Clock::now();
     switch (e.type) {
     case SDL_EVENT_WINDOW_FOCUS_GAINED: focused_ = true; break;
@@ -77,7 +77,7 @@ void Input::handle(const SDL_Event& e, double pixels) {
     case SDL_EVENT_MOUSE_WHEEL:
         if (const int steps = e.wheel.integer_y; steps) { const int p = steps > 0 ? kWheelUp : kWheelDown; router_.press(p, true, now); router_.press(p, false, now); }
         break;
-    case SDL_EVENT_MOUSE_MOTION: router_.motion(e.motion.xrel * settings_.mouse_sensitivity, e.motion.yrel * settings_.mouse_sensitivity, pixels); break;
+    case SDL_EVENT_MOUSE_MOTION: router_.motion(e.motion.xrel * settings_.mouse_sensitivity, e.motion.yrel * settings_.mouse_sensitivity * pixels_down / pixels, pixels); break;
     case SDL_EVENT_GAMEPAD_ADDED: add_pad(e.gdevice.which); break;
     case SDL_EVENT_GAMEPAD_REMOVED: remove_pad(e.gdevice.which); break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN: if (const auto it = pads_.find(e.gbutton.which); it != pads_.end()) use_pad(it->second); break;

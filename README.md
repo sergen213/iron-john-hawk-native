@@ -5,7 +5,7 @@ original program from your disc, so it plays like in 1998. Window, sound, films,
 
 **No game files are included.** You need the original disc or a copy of it.
 
-> Version 0.1.1 is under development. The game starts and can be played; nobody has played all levels through yet. See
+> This is an early version. The game starts and can be played; nobody has played all levels through yet. See
 > [COMPATIBILITY.md](COMPATIBILITY.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ## What you need
@@ -19,7 +19,7 @@ Only an image with a `.cue` sheet, or the CD, brings the music along.
 
 ## Installation
 
-1. Get the AppImage, make it executable and start it. There is no download yet; [building it](docs/packaging.md) takes one command.
+1. Get `iron-john-hawk-native-….AppImage` from the [releases](https://github.com/sergen213/iron-john-hawk-native/releases), make it executable and start it. You can also [build it](docs/packaging.md).
 2. The launcher asks for your disc, image or folder. Choose it and wait for the import. Your copy is only read, never changed.
 3. Press **Play**.
 

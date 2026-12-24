@@ -128,7 +128,8 @@ private:
     void limit_stream();
     void prepare_source(Image&);
     void quad(Image* image, const Stream* pixels, uint32_t row_words, RectF source, RectF dest, Span clip,
-              uint32_t tint, Blend, Kind, PixelFormat = PixelFormat::RGB565, const float* light = nullptr, const Grade* = nullptr);
+              uint32_t tint, Blend, Kind, PixelFormat = PixelFormat::RGB565, const float* light = nullptr, const Grade* = nullptr,
+              const RectF* within = nullptr);
     void window_quads(std::span<const PresentQuad>);
     void end_frame();
 

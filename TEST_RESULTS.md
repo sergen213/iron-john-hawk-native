@@ -28,6 +28,7 @@ PASS, FAIL, SKIPPED, BLOCKED (cannot be run here), UNVERIFIED (not run). How to 
 | `--check-scene`, 22 levels in 16:9: 3664 of 3664 pictures equal | PASS |
 | Same input recording in 16:10, 16:9 and 32:9, 22 levels, 26 to 1276 steps each: position, class and animation of all objects and the game's own camera equal in every step | PASS |
 | From the intro to the end of the program with a virtual gamepad only | PASS |
+| Main menu fills the window, and mouse events of the compositor hit QUIT: 16:10, 16:9, 21:9, 32:9, 4:3, 5:4 (`scripts/tests/real-input.sh`) | PASS, 6 of 6 |
 | Comparison with the original under Wine 11.23, 28 level scenarios, menu, credits, film, saving: 191 comparisons of pictures, game state and saved games | PASS, 191 of 191 ([docs/reference-baseline.md](docs/reference-baseline.md)) |
 | Saved games: 28 tests with the real menus, automatic saves, killed process, full disk, damaged slots | PASS ([docs/save-compatibility.md](docs/save-compatibility.md)) |
 | AppImages in a clean Ubuntu 24.04: start, import, check, play, start again (`packaging/smoke-test.sh`) | PASS, without a graphics card |

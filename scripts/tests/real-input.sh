@@ -27,7 +27,8 @@ python3 - "$width" "$height" <<'P' | "$feeder"
 import sys
 w, h = map(int, sys.argv[1:])
 scale = min(w / 640, h / 400)
-x, y = 460 * scale, 367 * scale                 # from the left top corner of the page to QUIT
+scale_y = h / 400                               # the main menu fills the height of the window
+x, y = 460 * scale, 367 * scale_y                 # from the left top corner of the page to QUIT
 print("rel -9000 -9000\nsleep 100")
 steps = 250                                     # two seconds at 125 events a second, as an old mouse
 for i in range(steps): print(f"rel {x / steps} {y / steps}\nsleep 8")

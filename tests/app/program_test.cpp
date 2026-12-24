@@ -52,6 +52,34 @@ TEST(Layout, PictureIsCentredAndMapsBothWays) {
         for (const double x : {0.0, 17.0, 639.5}) { EXPECT_NEAR(l.guest_x(l.window_x(x)), x, 1e-9); EXPECT_NEAR(l.guest_y(l.window_y(x)), x, 1e-9); }
     }
 }
+TEST(Layout, AFillingPageLeavesNoBarsButOnTheRight) {
+    using app::Layout;
+    for (const auto& [w, h] : {std::pair{2560, 1440}, {1280, 800}, {3440, 1440}, {5120, 1440}, {1024, 768}, {1280, 1024}}) {
+        const Layout l = Layout::fill(w, h, 640, 400);
+        EXPECT_EQ(l.x, 0); EXPECT_EQ(l.y, 0);
+        EXPECT_NEAR(l.scale_y * 400, h, 1e-9); EXPECT_LE(l.scale * 640, w + 1e-9);
+        EXPECT_LE(l.scale_y, l.scale * 1.2801);
+        EXPECT_NEAR(l.guest_y(l.window_y(367)), 367, 1e-9); EXPECT_NEAR(l.guest_x(l.window_x(460)), 460, 1e-9);
+    }
+    const Layout high = Layout::fill(500, 900, 640, 400);             // stretching it so far would spoil it
+    EXPECT_EQ(high.scale_y, high.scale); EXPECT_GT(high.y, 0);
+}
+TEST(ContinuesRight, NeedsAPlainRightEdgeOnly) {
+    app::Picture p{.width = 712, .height = 400};
+    p.pixels.assign(712 * 400 * 2, 0);
+    const auto put = [&](int x, int y, uint16_t v) { std::memcpy(&p.pixels[size_t(y * 712 + x) * 2], &v, 2); };
+    EXPECT_FALSE(app::continues_right(p, 640));                       // all black: nothing to continue
+    for (int y = 0; y < 400; ++y) for (int x = 0; x < 640; ++x) put(x, y, x < 300 ? uint16_t(x * 977 + y * 31) : uint16_t((y / 40) << 11 | (y / 60))); // a gradient downwards
+    EXPECT_TRUE(app::continues_right(p, 640));
+    for (int y = 0; y < 400; ++y) put(645, y, 0xffff);                // what is left beside the page does not matter
+    EXPECT_TRUE(app::continues_right(p, 640));
+    p.film = true; EXPECT_FALSE(app::continues_right(p, 640)); p.film = false;
+    put(630, 200, 0xffff);
+    EXPECT_FALSE(app::continues_right(p, 640));
+    put(630, 200, uint16_t(5 << 11 | 3)); EXPECT_TRUE(app::continues_right(p, 640));
+    for (int y = 200; y < 400; ++y) for (int x = 600; x < 640; ++x) put(x, y, 0xffff); // an edge across
+    EXPECT_FALSE(app::continues_right(p, 640));
+}
 TEST(PageWidth, OnlyLevelsAndFilmsAreWide) {
     app::Picture p{.width = 712, .height = 400};
     std::vector<uint16_t> level;

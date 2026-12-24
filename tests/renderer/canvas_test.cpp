@@ -439,6 +439,33 @@ TEST_P(CanvasTest, GradedPicturesMatchTheModel) {
     canvas->destroy_layer(id);
 }
 
+TEST_P(CanvasTest, AnEdgeIsContinued) {
+    Layer big(100, 60, 3);
+    const LayerId id = noisy_layer(big);
+    Picture part(80 * 3, 60 * 3);                                     // what may be read; the rest of the layer must not show
+    for (int y = 0; y < part.h; ++y) for (int x = 0; x < part.w; ++x) part.at(x, y) = big.picture.at(x, y);
+    int w, h;
+    SDL_GetWindowSizeInPixels(window, &w, &h);
+    for (const Filter filter : {Filter::Nearest, Filter::Smooth}) for (const float sharpness : {0.f, 0.5f}) {
+        const PresentQuad q{.layer = id, .source = {0, 0, 150, 60}, .dest = {0, 0, 540, 216}, .filter = filter, .grade = {.sharpness = sharpness}, .within = {0, 0, 80, 60}};
+        pump();
+        canvas->present({&q, 1});
+        int got_w, got_h;
+        const auto got = canvas->read_window(got_w, got_h);
+        const auto at = [&](int x, int y) { return got[size_t(y * got_w + x)]; };
+        PresentQuad plain = q;
+        plain.source.w = 80; plain.dest.w = 288;
+        Picture want(w, h, 0xff000000u);
+        present(want, plain, part, 3);
+        for (int y = 0; y < 216; ++y) {
+            for (int x = 0; x < 286; ++x) for (int c = 0; c < 24; c += 8) ASSERT_NEAR(int(at(x, y) >> c & 255), int(want.at(x, y) >> c & 255), 2) << x << "," << y;
+            for (int x = 291; x < 540; ++x) ASSERT_EQ(at(x, y), at(290, y)) << x << "," << y;
+        }
+        if (filter == Filter::Nearest && sharpness == 0) { for (int y = 0; y < 216; ++y) ASSERT_EQ(at(539, y), at(287, y)) << y; }
+    }
+    canvas->destroy_layer(id);
+}
+
 TEST(PresentRect, IntegerFloorsAndCentres) {
     const RectF r = present_rect({.source = {0, 0, 800, 600}, .dest = {0, 0, 2560, 1440}, .filter = Filter::Integer});
     EXPECT_EQ(r.x, 480);

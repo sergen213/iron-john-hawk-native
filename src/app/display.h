@@ -74,6 +74,7 @@ private:
     int shown_w_ = 640, shown_h_ = 400;               // the part of the game's picture, or of the composed one, that is shown
     std::vector<uint16_t> level_picture_;             // the last one of a level, only for a wide view
     int crop_w_ = 640;                                // of the game's own picture
+    bool fills_ = false;                              // the page is continued to the edges of the window
     SceneView view_;
     std::mutex scenes_mutex_;
     scene::Pointer new_pointer_;                      // as of the last picture; with scenes_mutex_

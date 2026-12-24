@@ -17,6 +17,10 @@ struct Picture { std::vector<uint8_t> pixels; int width = 0, height = 0, bpp = 1
 // centred by the program, and small windows over a level stay in it. `level`: its last picture, or empty.
 int page_width(const Picture&, const std::vector<uint16_t>& level);
 
+// Whether the picture of a page ends at the right in a plain gradient but not at the left, so that its last column can be
+// continued to the edge of a wide window. Of all pages on the disc only the main menu is like that.
+bool continues_right(const Picture&, int page_width);
+
 class FrameStore {
 public:
     // Returns false when the pixels equal the previous picture, so unchanged frames are not counted as content.

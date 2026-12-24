@@ -161,7 +161,7 @@ void CanvasCore::prepare_source(Image& image) {
 }
 
 void CanvasCore::quad(Image* image, const Stream* pixels, uint32_t row_words, RectF source, RectF dest, Span clip,
-                      uint32_t tint, Blend blend, Kind kind, PixelFormat format, const float* light, const Grade* grade) {
+                      uint32_t tint, Blend blend, Kind kind, PixelFormat format, const float* light, const Grade* grade, const RectF* within) {
     if (!(dest.w > 0 && dest.h > 0)) return;
     const int x0 = std::max({first_pixel(dest.x), clip.x0, 0}), y0 = std::max({first_pixel(dest.y), clip.y0, 0});
     const int x1 = std::min({first_pixel(double(dest.x) + dest.w), clip.x1, pass_.w});
@@ -178,10 +178,11 @@ void CanvasCore::quad(Image* image, const Stream* pixels, uint32_t row_words, Re
         const double step_x = double(source.w) / dest.w, step_y = double(source.h) / dest.h;
         const double map_x = source.x - dest.x * step_x, map_y = source.y - dest.y * step_y;
         const int limit_w = image ? image->w : int(source.w), limit_h = image ? image->h : int(source.h);
-        const double left = std::max(0.0, std::floor(double(std::min(source.x, source.x + source.w))));
-        const double top = std::max(0.0, std::floor(double(std::min(source.y, source.y + source.h))));
-        const double right = std::min(double(limit_w), std::ceil(double(std::max(source.x, source.x + source.w))));
-        const double bottom = std::min(double(limit_h), std::ceil(double(std::max(source.y, source.y + source.h))));
+        const RectF& read = within ? *within : source;
+        const double left = std::max(0.0, std::floor(double(std::min(read.x, read.x + read.w))));
+        const double top = std::max(0.0, std::floor(double(std::min(read.y, read.y + read.h))));
+        const double right = std::min(double(limit_w), std::ceil(double(std::max(read.x, read.x + read.w))));
+        const double bottom = std::min(double(limit_h), std::ceil(double(std::max(read.y, read.y + read.h))));
         if (!(right > left && bottom > top)) return;
         const auto whole = [](double v) { return v == std::floor(v); };
         if (kind == Kind::Area && std::abs(step_x) == 1 && std::abs(step_y) == 1 && whole(map_x) && whole(map_y))
@@ -307,8 +308,10 @@ void CanvasCore::window_quads(std::span<const PresentQuad> quads) {
         Image* image = q.layer ? layers_.find(q.layer) : textures_.find(q.texture);
         if (!image) continue;
         const float k = q.layer ? float(image->scale) : 1.f;
+        const RectF within{q.within.x * k, q.within.y * k, q.within.w * k, q.within.h * k};
         quad(image, nullptr, 0, {q.source.x * k, q.source.y * k, q.source.w * k, q.source.h * k}, present_rect(q), kNoClip,
-             0xffffffff, q.blend, q.filter == Filter::Nearest ? Kind::Nearest : Kind::Area, PixelFormat::RGB565, nullptr, &q.grade);
+             0xffffffff, q.blend, q.filter == Filter::Nearest ? Kind::Nearest : Kind::Area, PixelFormat::RGB565, nullptr, &q.grade,
+             within.w > 0 && within.h > 0 ? &within : nullptr);
     }
 }
 

@@ -107,7 +107,7 @@ void Display::take_scenes() {
     for (auto& s : todo) view_.add(std::move(s));
 }
 void Display::draw_backdrop(const Layout& l, bool fresh) {
-    const bool wanted = settings_.enhanced && !view_.active() && !picture_.film && picture_.bpp == 16 && crop_w_ == 640 && (l.x > 0 || l.y > 0);
+    const bool wanted = settings_.enhanced && !fills_ && !view_.active() && !picture_.film && picture_.bpp == 16 && crop_w_ == 640 && (l.x > 0 || l.y > 0);
     const double w = win_w_ / l.scale, h = win_h_ / l.scale;
     const int cells_w = int(std::ceil(w / kBackdropCell)), cells_h = int(std::ceil(h / kBackdropCell));
     if (backdrop_ && (!wanted || cells_w != backdrop_w_ || cells_h != backdrop_h_)) { canvas_->destroy_layer(backdrop_); backdrop_ = 0; }
@@ -140,6 +140,7 @@ void Display::on_main(std::function<void()> f) { { std::lock_guard l(tasks_mutex
 
 // ---- presentation ----------------------------------------------------------------------------------------------
 Layout Display::layout() const {
+    if (fills_ && !view_.active()) return Layout::fill(win_w_, win_h_, shown_w_, shown_h_);
     return Layout::fit(win_w_, win_h_, 0, shown_w_, shown_h_, settings_.filter == Filter::Integer);
 }
 void Display::draw() {
@@ -164,6 +165,7 @@ void Display::draw() {
         ++stats_.content;
         if (!view_.active()) {
             if (const int w = page_width(picture_, level_picture_); w != std::exchange(crop_w_, w)) log::debug(log::Cat::Renderer, "showing {} of {} pixels", w, picture_.width);
+            fills_ = settings_.enhanced && settings_.filter != Filter::Integer && continues_right(picture_, crop_w_);
         } else if (picture_.bpp == 16 && picture_.width > 640) {
             const auto* px = reinterpret_cast<const uint16_t*>(picture_.pixels.data());
             level_picture_.assign(px, px + size_t(picture_.width) * size_t(picture_.height));
@@ -201,14 +203,23 @@ void Display::draw() {
     std::vector<PresentQuad> quads;
     draw_backdrop(l, fresh || scene_was_shown);
     if (backdrop_) quads.push_back({backdrop_, 0, {0, 0, float(backdrop_w_), float(backdrop_h_)}, {0, 0, float(win_w_), float(win_h_)}, Filter::Smooth, Blend::Opaque, grade});
-    if (large.texture) quads.push_back({0, large.texture, {0, 0, float(large.w), float(large.h)}, {float(l.x), float(l.y), float(l.view_w * l.scale), float(l.view_h * l.scale)}, Filter::Smooth, Blend::Opaque, grade});
-    else if (shown) quads.push_back({shown, 0, {0, 0, float(l.view_w), float(l.view_h)}, {float(l.x), float(l.y), float(l.view_w * l.scale), float(l.view_h * l.scale)}, scene_shown_ ? Filter::Smooth : settings_.filter, Blend::Opaque, grade});
+    if (large.texture || shown) {
+        const RectF from = large.texture ? RectF{0, 0, float(large.w), float(large.h)} : RectF{0, 0, float(l.view_w), float(l.view_h)};
+        const RectF to{float(l.x), float(l.y), float(l.view_w * l.scale), float(l.view_h * l.scale_y)};
+        quads.push_back({large.texture ? 0 : shown, large.texture, from, to, large.texture || scene_shown_ ? Filter::Smooth : settings_.filter, Blend::Opaque, grade});
+        if (fills_ && !scene_shown_) {                                // the last column goes on to the right edge
+            PresentQuad& page = quads.back();
+            page.within = from;
+            page.dest.w = std::max(to.w, float(win_w_));
+            page.source.w = from.w * page.dest.w / to.w;
+        }
+    }
     if (pointer_.image) {
         const auto image = view_.single(*canvas_, *pointer_.image);
         pointer_at_ = scene::pointer_place(input_.rest_x(), input_.rest_y());
         const float w = float(pointer_.image->w), h = float(pointer_.image->h);
         quads.push_back({0, image.texture, {0, 0, w * image.factor, h * image.factor},
-            {float(l.window_x(pointer_at_.x + pointer_.x)), float(l.window_y(pointer_at_.y + pointer_.y)), float(w * l.scale), float(h * l.scale)}, Filter::Smooth, Blend::Alpha, grade});
+            {float(l.window_x(pointer_at_.x + pointer_.x)), float(l.window_y(pointer_at_.y + pointer_.y)), float(w * l.scale), float(h * l.scale_y)}, Filter::Smooth, Blend::Alpha, grade});
     }
     if (overlay_on_) {
         const auto s = canvas_->stats();
@@ -274,7 +285,9 @@ void Display::handle(const SDL_Event& e) {
         break;
     default: break;
     }
-    input_.handle(e, SDL_GetWindowPixelDensity(window_) / layout().scale);
+    const Layout l = layout();
+    const double density = SDL_GetWindowPixelDensity(window_);
+    input_.handle(e, density / l.scale, density / l.scale_y);
 }
 
 void Display::run(const std::function<bool()>& keep_going, bool uncapped) {
