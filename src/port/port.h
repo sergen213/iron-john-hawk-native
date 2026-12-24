@@ -49,6 +49,7 @@ std::span<const Function> resources();
 std::span<const Function> scripts();
 std::span<const Function> search();
 
+// Original is only the reference for comparisons: without our drawing there is no enhanced look and no scene check.
 enum class Mode { Original, Native, Compare };
 // While this exists, rewritten functions that are called do their own work only: for `prove`, which runs ours before the original.
 class Rehearsal {

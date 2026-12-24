@@ -150,6 +150,10 @@ inline int32_t& camera_x() { return ref<int32_t>(0x512428); }     // left top co
 inline int32_t& camera_y() { return ref<int32_t>(0x512424); }
 struct View { int width, height, focus_x, focus_y; };             // focus: where in the view the followed place is kept
 inline View view() { return {ref<int32_t>(0x447050), ref<int32_t>(0x447054), ref<int32_t>(0x5123ec), ref<int32_t>(0x5123f4)}; }
+// The width that scripts and sounds see. With a wider picture they still see 640 pixels, except while they draw the display, so that
+// the game goes the same way with every width (src/game/view.cpp).
+inline int g_game_width = 0;              // 0: that of the view
+inline int game_width() { return g_game_width ? g_game_width : view().width; }
 inline int followed_count() { return ref<uint16_t>(0x51246e); }
 inline const Object* followed_object(int n) { return ptr<const Object>(ref<addr>(0x512458 + addr(n) * 4)); }
 

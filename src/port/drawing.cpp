@@ -2,6 +2,8 @@
 #include "core/log.h"
 #include "port/blit.h"
 #include "port/data.h"
+#include "port/drawing.h"
+#include "port/listener.h"
 #include "port/objects_draw.h"
 #include "port/port.h"
 #include "port/spans.h"
@@ -13,6 +15,13 @@
 #include <vector>
 
 namespace ijh::port {
+namespace {
+Listener g_nobody;
+Listener* g_listener = &g_nobody;
+} // namespace
+void set_listener(Listener* l) { g_listener = l ? l : &g_nobody; }
+Listener& listener() { return *g_listener; }
+
 namespace {
 Spans g_spans;                            // of the picture being drawn; guest thread only
 
@@ -44,35 +53,39 @@ void place(int x, int y, const Piece& p) {
 void insert(const uint32_t* args) { place(int16_t(args[0]), int16_t(args[1]), piece_at(args[2])); }
 
 const Effects* effects_at(addr a) { return a ? ptr<const Effects>(a) : nullptr; }
-void draw_image(guest::Call& c) { cut_image(int16_t(c.r.eax), int16_t(c.r.edx), ref<resource::Surface>(c.r.ebx), effects_at(c.r.ecx), place); }
-// Through the program's address, because the scene capture listens there.
-void draw_plain(int x, int y, addr surface) {
-    guest::Regs r{};
-    r.eax = uint32_t(int32_t(int16_t(x))); r.edx = uint32_t(int32_t(int16_t(y))); r.ebx = surface;
-    if (rehearsing()) cut_image(int16_t(x), int16_t(y), ref<resource::Surface>(surface), nullptr, place);
-    else guest::call_with(0x430960, r);
+// Only for drawing that really takes place, by ours or, in a comparison, by the original.
+template <class F> void tell(F f) { if (!rehearsing() && !g_only_watched) f(listener()); }
+void tell_image(int x, int y, const resource::Surface& s, const Effects* e) { tell([&](Listener& l) { l.image(int16_t(x), int16_t(y), s, e); }); }
+void tell_image(const guest::Call& c) { tell_image(int(c.r.eax), int(c.r.edx), ref<resource::Surface>(c.r.ebx), effects_at(c.r.ecx)); }
+void draw_image(int x, int y, const resource::Surface& s, const Effects* e) {
+    tell_image(x, y, s, e);
+    cut_image(int16_t(x), int16_t(y), s, e, place);
 }
-void draw_map(guest::Call& c) {
-    const int x = int32_t(c.r.eax), y = int32_t(c.r.edx);
-    const Map& map = ref<Map>(c.r.ebx);
+void draw_image(guest::Call& c) { draw_image(int16_t(c.r.eax), int16_t(c.r.edx), ref<resource::Surface>(c.r.ebx), effects_at(c.r.ecx)); }
+void draw_plain(guest::Call& c) { draw_image(int(c.r.eax), int(c.r.edx), ref<resource::Surface>(c.r.ebx), nullptr); }
+void draw_map(int x, int y, const Map& map) {
+    tell([&](Listener& l) { l.map_begins(x, y, map); });
     const int w = map.tile_w, h = map.tile_h;
     const int last_column = (x + view().width + w - 1) / w, last_row = (y + view().height + h - 1) / h;
     for (int column = x / w; uint16_t(column) < uint16_t(last_column); ++column)
         for (int row = y / h; uint16_t(row) < uint16_t(last_row); ++row) {
             const int16_t cell = ref<int16_t>(map.cells + addr(row * map.columns + column) * 4);
             const int at_x = column * w - camera_x(), at_y = row * h - camera_y();
-            if (cell > 0) { const Tile tile(cell); draw_plain(at_x, at_y, tile.at()); }
+            if (cell > 0) { const Tile tile(cell); draw_image(at_x, at_y, *tile.operator->(), nullptr); }
             else if (!rehearsing()) {     // black, directly on the screen
                 guest::Regs r{};
                 r.eax = uint32_t(int32_t(int16_t(at_x))); r.edx = uint32_t(int32_t(int16_t(at_y))); r.ebx = uint32_t(w); r.ecx = uint32_t(h);
                 guest::call_with(0x42fea0, r, {0});
             }
         }
-    c.r.eax = 1;
+    tell([](Listener& l) { l.map_ends(); });
 }
-void draw_mask(guest::Call& c) {
-    cut_map(ref<Mask>(c.args[0]), int32_t(c.args[1]), int32_t(c.args[2]), int32_t(c.args[3]), int32_t(c.args[4]), place);
+void draw_map(guest::Call& c) { draw_map(int32_t(c.r.eax), int32_t(c.r.edx), ref<Map>(c.r.ebx)); c.r.eax = 1; }
+void draw_mask(const Mask& m, int x0, int y0, int x1, int y1) {
+    tell([&](Listener& l) { l.map_in_front(m, x0, y0, x1, y1); });
+    cut_map(m, x0, y0, x1, y1, place);
 }
+void draw_mask(guest::Call& c) { draw_mask(ref<Mask>(c.args[0]), int32_t(c.args[1]), int32_t(c.args[2]), int32_t(c.args[3]), int32_t(c.args[4])); }
 void paint() {
     guest::call(0x42eddc);                // locks the picture
     g_spans.paint(screen().pixels, screen().pitch);
@@ -86,20 +99,9 @@ bool same(const Placed& a, const Placed& b) {
     return p.data == q.data && (p.kind != Piece::Coloured || (p.palette == q.palette && p.cut == q.cut));
 }
 addr at(const void* p) { return addr(reinterpret_cast<uintptr_t>(p)); }
-// As above: the scene capture listens at both addresses. The effects go where the original has its list of images.
 constexpr Painter kPainter = {
-    .image = [](int x, int y, const resource::Surface& s, const Effects& e) {
-        if (rehearsing()) { cut_image(int16_t(x), int16_t(y), s, &e, place); return; }
-        constexpr addr kEffects = 0x4e40c8;
-        ref<Effects>(kEffects) = e;
-        guest::Regs r{};
-        r.eax = uint32_t(int32_t(int16_t(x))); r.edx = uint32_t(int32_t(int16_t(y))); r.ebx = at(&s); r.ecx = kEffects;
-        guest::call_with(0x430960, r);
-    },
-    .map = [](Mask& m, int x0, int y0, int x1, int y1) {
-        if (rehearsing()) cut_map(m, x0, y0, x1, y1, place);
-        else guest::call(0x401b64, {at(&m), uint32_t(x0), uint32_t(y0), uint32_t(x1), uint32_t(y1)});
-    },
+    .image = [](int x, int y, const resource::Surface& s, const Effects& e) { draw_image(x, y, s, &e); },
+    .map = [](Mask& m, int x0, int y0, int x1, int y1) { draw_mask(m, x0, y0, x1, y1); },
 };
 void draw_all_objects(guest::Call&) { draw_objects(kPainter); }
 void draw_in_front(guest::Call& c) {
@@ -253,6 +255,7 @@ void try_piles() {
     std::ranges::copy(before, s.pixels);
 }
 bool prove_image(guest::Call& c, addr original) {
+    tell_image(c);
     bool equal = true;
     if (static bool tried = false; !std::exchange(tried, true)) {
         Random random;
@@ -364,9 +367,12 @@ constexpr Function kFunctions[] = {
          insert(c.args); c.r.eax = guest::call_with(original, c.r, {c.args[0], c.args[1], c.args[2]}); return true; }, .shown_by = 0x4315e4},
     {.where = 0x4315e4, .name = "paint the picture", .run = [](guest::Call&) { paint(); }, .prologue = 6, .result = 0, .prove = prove_paint},
     {.where = 0x430960, .name = "draw an image", .run = draw_image, .prologue = 6, .result = 0, .prove = prove_image},
-    {.where = 0x430910, .name = "draw an image as it is", .run = [](guest::Call& c) { draw_plain(int16_t(c.r.eax), int16_t(c.r.edx), c.r.ebx); },
-     .prologue = 5, .result = 0, .prove = [](guest::Call& c, addr original) { return prove_pieces<[](guest::Call& c) { draw_plain(int16_t(c.r.eax), int16_t(c.r.edx), c.r.ebx); }>(c, original); }},
-    {.where = 0x401b64, .name = "draw the map in front of an object", .run = draw_mask, .prologue = 7, .stack_arguments = 5, .result = 0, .prove = [](guest::Call& c, addr original) { return prove_pieces<draw_mask, 5>(c, original); }},
+    {.where = 0x430910, .name = "draw an image as it is", .run = draw_plain,
+     .prologue = 5, .result = 0, .prove = [](guest::Call& c, addr original) { return prove_pieces<draw_plain>(c, original); }},
+    {.where = 0x401b64, .name = "draw the map in front of an object", .run = draw_mask, .prologue = 7, .stack_arguments = 5, .result = 0, .prove = [](guest::Call& c, addr original) {
+         tell([&](Listener& l) { l.map_in_front(ref<Mask>(c.args[0]), int32_t(c.args[1]), int32_t(c.args[2]), int32_t(c.args[3]), int32_t(c.args[4])); });
+         return prove_pieces<draw_mask, 5>(c, original);
+     }},
     {.where = 0x40dea4, .name = "area in front of a point", .run = [](guest::Call& c) { c.r.eax = in_front(ref<Area>(c.r.eax), int32_t(c.r.edx), int32_t(c.r.ebx)); }, .prologue = 6,
      .vary = [](std::mt19937& r, guest::Regs& regs) {
          const Area& a = ref<Area>(regs.eax);
@@ -380,9 +386,18 @@ constexpr Function kFunctions[] = {
      }},
     {.where = 0x40e004, .name = "draw what stands in front of an image", .run = draw_in_front, .prologue = 6, .stack_arguments = 4, .callee_pops = true, .result = 0, .prove = [](guest::Call& c, addr original) { return prove_pieces<draw_in_front, 4>(c, original); }},
     {.where = 0x410130, .name = "draw all objects", .run = draw_all_objects, .prologue = 6, .result = 0, .prove = prove_objects},
-    {.where = 0x42b590, .name = "draw the map", .run = draw_map, .prologue = 7, .prove = [](guest::Call& c, addr original) { return prove_pieces<draw_map>(c, original); }},
+    {.where = 0x42b590, .name = "draw the map", .run = draw_map, .prologue = 7, .prove = [](guest::Call& c, addr original) {
+         tell([&](Listener& l) { l.map_begins(int32_t(c.r.eax), int32_t(c.r.edx), ref<Map>(c.r.ebx)); });
+         const bool equal = prove_pieces<draw_map>(c, original);
+         tell([](Listener& l) { l.map_ends(); });
+         return equal;
+     }},
 };
 } // namespace
 
+void draw_level_map(int x, int y, const Map& map) { draw_map(x, y, map); }
+void draw_level_objects() { draw_objects(kPainter); }
+void paint_picture() { paint(); }
+void empty_picture() { reset(); }
 std::span<const Function> drawing() { return kFunctions; }
 } // namespace ijh::port

@@ -4,6 +4,7 @@
 // wide, is the one the game goes by; the same with every width. While a picture is drawn a wider one around the same middle
 // takes its place, moved where that is needed to stay inside of the map.
 #include "game/game.h"
+#include "port/data.h"
 #include "runtime/guest.h"
 #include <algorithm>
 #include <array>
@@ -25,6 +26,7 @@ addr g_camera = 0, g_lock = 0, g_game_width = 0;            // the last one: the
 struct { int32_t x, y; } g_own, g_shown;                    // the program's camera while the wide one is in its place, and that one
 bool g_drawing = false;
 
+void set_game_width(int w) { port::g_game_width = ref<int32_t>(g_game_width) = w; }   // for native and for original code
 void set_width(int w) { ref<int32_t>(kWidth) = w; ref<int32_t>(kHalfWidth) = w / 2; }
 // void 0x42a910(): follows the hero, or stays where a script has put the camera; keeps inside of the map
 void on_camera(Call& c) {
@@ -38,7 +40,7 @@ void on_camera(Call& c) {
     c.r = in;
     c.r.eax = call_with(g_camera, c.r);
     g_shown = {ref<int32_t>(kCameraX), ref<int32_t>(kCameraY)};
-    ref<int32_t>(g_game_width) = g_wide;                    // scripts draw the display now
+    set_game_width(g_wide);                                 // scripts draw the display now
     g_drawing = true;
 }
 // void* 0x42ee94(): locks the surface; the call after the picture has been shown ends the drawing
@@ -47,7 +49,7 @@ void on_lock(Call& c) {
         // A value that a script has set meanwhile stays (ROACH.X jumps to the end of a scene like that).
         if (ref<int32_t>(kCameraX) == g_shown.x) ref<int32_t>(kCameraX) = g_own.x;
         if (ref<int32_t>(kCameraY) == g_shown.y) ref<int32_t>(kCameraY) = g_own.y;
-        ref<int32_t>(g_game_width) = 640;
+        set_game_width(640);
     }
     c.r.eax = call_with(g_lock, c.r);
 }
@@ -70,7 +72,13 @@ void install_view(int width) {
     g_wide = width;
     ref<int32_t>(0x4470b4) = width;                              // mode 0, 640x400
     g_game_width = alloc(4);
-    ref<int32_t>(g_game_width) = 640;
+    set_game_width(640);
+    // The mask painter takes the width of the screen for that of a tile (0x401ee5); the original has both at 640.
+    const addr tile_pitch = alloc(4);
+    ref<uint32_t>(tile_pitch) = 1280;
+    std::array<uint8_t, 7> before{0x0f, 0xaf, 0x05, 0x48, 0x70, 0x44, 0x00}, after = before;
+    std::memcpy(&after[3], &tile_pitch, 4);
+    patch(0x401ee5, before, after);
     read_game_width(0x41c648);                                   // the script variable ScrWidth
     for (const addr a : {0x411013u, 0x423a7fu, 0x423e14u}) read_game_width(a); // where sounds are heard from
     const addr page_width = alloc(4);                            // all pages with a pointer are this wide

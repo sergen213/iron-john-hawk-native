@@ -57,7 +57,7 @@ void draw_picture(Step& s) {
 
 // ---- text --------------------------------------------------------------------------------------------------------------
 enum { ScreenFont, TitleFont };
-constexpr int kScreenWidth = 640, kDefaultLine = 300;
+constexpr int kDefaultLine = 300;
 int font_height(addr font) { return ref<uint8_t>(font); }
 void get_font_height(Step& s) { s.set(1, font_height(engine::font(s.value(2)))); }
 void get_width(Step& s) { if (const Text t(s, s.value(3), 4); t) s.set(2, engine::text_width(t.at(), engine::font(ScreenFont))); }
@@ -72,7 +72,7 @@ void draw_title(Step& s) {
     t.upper_case();
     engine::remark("a script draws in a font of variable width");
     const addr font = engine::font(TitleFont);
-    engine::draw_text(half(kScreenWidth - engine::text_width(t.at(), font)), y ? y : kDefaultLine, t.at(), font);
+    engine::draw_text(half(view().width - engine::text_width(t.at(), font)), y ? y : kDefaultLine, t.at(), font);
 }
 void draw_title_in_box(Step& s) {
     int y = s.value(2);
@@ -81,7 +81,7 @@ void draw_title_in_box(Step& s) {
     t.upper_case();
     if (!y) y = kDefaultLine;
     const addr font = engine::font(TitleFont);
-    const int width = engine::text_width(t.at(), font), x = half(kScreenWidth - width);
+    const int width = engine::text_width(t.at(), font), x = half(view().width - width);
     const int16_t left = int16_t(x - 10), top = int16_t(y - 5), right = int16_t(left + engine::text_width(t.at(), font) + 20), bottom = int16_t(top + font_height(font) + 7);
     engine::draw_box(left, top, int16_t(right - left), int16_t(bottom - top), engine::color(10, 10, 31));
     const uint16_t light = engine::color(15, 15, 30), dark = engine::color(3, 3, 8), edge = engine::color(0, 0, 0);
@@ -119,7 +119,7 @@ Buffer& buffer(uint16_t n) { return ref<Buffer>(at(kBuffers, n)); }
 void create_buffer(Step& s) {             // count, good, slot, width, height
     if (first_free(kBuffers) == kNoSlot) return;
     s.slot = take(kBuffers);
-    const uint32_t width = s.word(1) < 3 ? 640 : wide(s.full_value(4)), height = s.word(1) < 4 ? 400 : wide(s.full_value(5));
+    const uint32_t width = s.word(1) < 3 ? uint32_t(view().width) : wide(s.full_value(4)), height = s.word(1) < 4 ? 400 : wide(s.full_value(5));
     if (engine::call(0x42d158, {.eax = width, .edx = height, .ebx = at(kBuffers, s.slot)})) { s.set(2, 1); s.set(3, s.slot); }
     else { s.set(2, 0); put_back(kBuffers, s.slot); }
 }

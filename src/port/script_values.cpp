@@ -151,7 +151,7 @@ int32_t value_of(const Object& self, int16_t name) {
     switch (n) {
     case kScreen + ViewX: return camera_x();
     case kScreen + ViewY: return camera_y();
-    case kScreen + ViewWidth: return view().width;
+    case kScreen + ViewWidth: return game_width();
     case kScreen + ViewHeight: return view().height;
     case kScreen + Gravity: return int32_t(gravity());
     case kScreen + SkipPressed: return ref<int32_t>(0x512410);

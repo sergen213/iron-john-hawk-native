@@ -1,4 +1,5 @@
 // What a step of the game does for each object: its scripts, the actions of its picture and the next picture.
+#include "port/listener.h"
 #include "port/physics.h"
 #include "port/script.h"
 #include "port/script_engine.h"
@@ -11,7 +12,10 @@ bool level_ends() { return ref<uint32_t>(0x512464); }
 
 const Frame& shown(const Object& o) { return object_class(o.object_class).animations.get()[o.animation].frames[o.direction].get()[int(o.frame)]; }
 
-void draw_display() { for (int n = 0; n < kObjects; ++n) tell(object(n), Draw, *engine::Shared<Parameters>()); }
+void draw_display() {
+    if (!rehearsal::active()) listener().world_ends();
+    for (int n = 0; n < kObjects; ++n) tell(object(n), Draw, *engine::Shared<Parameters>());
+}
 void update(Object& o) { tell(o, Update, *engine::Shared<Parameters>()); }
 void destroy(Object& o) { tell(o, Destroy, *engine::Shared<Parameters>()); o.used = 0; }
 
@@ -74,7 +78,7 @@ constexpr Function kFunctions[] = {
 } // namespace
 
 double volume_at(int x, int y) {          // of a place on the map picture; 100 is the loudest
-    const int d = distance(x, y, camera_x() + view().width / 2, camera_y() + view().height / 2);
+    const int d = distance(x, y, camera_x() + game_width() / 2, camera_y() + view().height / 2);
     const double v = 2500.0 / (d ? d : 1);
     return std::min(v * v, 100.0);
 }
