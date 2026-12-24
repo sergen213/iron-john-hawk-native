@@ -93,7 +93,7 @@ const SceneView::Shine& SceneView::shine(const Image& i, bool additive) {
 }
 
 void SceneView::add(ScenePtr s) {
-    if (!s) { history_.clear(); eased_.set = false; return; }
+    if (!s) { history_.clear(); eased_.set = false; display_.key = display_.wanted = 0; return; }
     if (!history_.empty() && (history_.back()->level != s->level || history_.back()->width != s->width)) { history_.clear(); eased_.set = false; }
     if (level_ != s->level) { tiles_.clear(); level_ = s->level; }
     for (const auto& q : s->tiles) tiles_[{q.tile_x, q.tile_y}] = q;

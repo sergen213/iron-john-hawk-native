@@ -2,6 +2,7 @@
 #include "inspector/pages.h"
 #include "inspector/player.h"
 #include "launcher/theme.h"
+#include <set>
 #include <QMouseEvent>
 #include <QSlider>
 #include <QTimer>

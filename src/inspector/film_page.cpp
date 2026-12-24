@@ -1,6 +1,7 @@
 #include "inspector/describe.h"
 #include "inspector/film.h"
 #include "inspector/pages.h"
+#include <set>
 #include <QElapsedTimer>
 #include <QKeyEvent>
 #include <QSlider>

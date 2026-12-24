@@ -2,6 +2,7 @@
 #include "inspector/hex_view.h"
 #include "inspector/pages.h"
 #include "launcher/theme.h"
+#include <set>
 #include <QHeaderView>
 #include <QPlainTextEdit>
 #include <QTabWidget>
