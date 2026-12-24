@@ -1,0 +1,50 @@
+// The program's heap: blocks with their size in front, and a count of what is used.
+#include "port/resources.h"
+#include "port/resources_journal.h"
+#include <atomic>
+#include <format>
+
+namespace ijh::port::resource {
+using namespace guest;
+namespace {
+constexpr uint32_t kHeader = 4;
+bool ready() { return ref<uint32_t>(0x4467f4); }
+// Any thread. The original has a lock for these two.
+void count(int32_t bytes) {
+    std::atomic_ref(ref<int32_t>(0x46934c)).fetch_sub(bytes); // what is supposed to be left of 14 MB; nothing depends on it
+    std::atomic_ref(ref<int32_t>(0x469348)).fetch_add(bytes);
+}
+} // namespace
+
+void give_up(const std::string& message) { call(0x406a7c, {guest::strdup("%s"), guest::strdup(message)}); }
+
+addr allocate_quietly(uint32_t bytes) {
+    if (!ready()) { Regs r{}; r.eax = bytes; return call_with(0x432d48, r); } // malloc
+    const addr block = journal::allocate(bytes + kHeader);
+    if (!block) return 0;
+    ref<uint32_t>(block) = bytes;
+    count(int32_t(bytes + kHeader));
+    return block + kHeader;
+}
+addr allocate(uint32_t bytes) {
+    const addr block = allocate_quietly(bytes);
+    if (!block && ready()) give_up(std::format("MEM: Allocation Failed. Free Mem:{} Attempt:{}", ref<uint32_t>(0x46934c), bytes));
+    return block;
+}
+void release(addr& block) {
+    const addr start = block - kHeader;
+    count(-int32_t(ref<uint32_t>(start) + kHeader));
+    journal::release(start);
+    block = 0;
+}
+
+namespace {
+void pointer(const Call& c, Outputs& out) { out.push_back({c.r.eax, 4}); }
+constexpr Function kFunctions[] = {
+    {.where = 0x40b804, .name = "allocate quietly", .run = [](Call& c) { c.r.eax = allocate_quietly(c.r.eax); }, .prologue = 6},
+    {.where = 0x40b898, .name = "allocate", .run = [](Call& c) { c.r.eax = allocate(c.r.eax); }, .prologue = 6},
+    {.where = 0x40b8f8, .name = "free", .run = [](Call& c) { release(ref<addr>(c.r.eax)); c.r.eax = 1; }, .prologue = 6, .outputs = pointer},
+};
+} // namespace
+std::span<const Function> memory_functions() { return kFunctions; }
+} // namespace ijh::port::resource

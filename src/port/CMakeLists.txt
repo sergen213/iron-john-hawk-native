@@ -1,2 +1,2 @@
-add_library(ijh_port STATIC port.cpp camera.cpp collision.cpp light.cpp physics.cpp)
-target_link_libraries(ijh_port PUBLIC ijh_runtime PRIVATE ijh_core)
+add_library(ijh_port STATIC port.cpp areas.cpp blit.cpp camera.cpp collision.cpp drawing.cpp light.cpp objects_draw.cpp physics.cpp resources.cpp resources_animations.cpp resources_archive.cpp resources_disc.cpp resources_files.cpp resources_journal.cpp resources_level.cpp resources_memory.cpp resources_open.cpp resources_pictures.cpp resources_trial.cpp resources_types.cpp script.cpp script_flow.cpp script_media.cpp script_objects.cpp script_places.cpp script_rehearsal.cpp script_step.cpp script_trial.cpp script_values.cpp search.cpp spans.cpp)
+target_link_libraries(ijh_port PUBLIC ijh_runtime PRIVATE ijh_core ijh_formats ijh_win32)

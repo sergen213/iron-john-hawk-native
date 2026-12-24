@@ -10,8 +10,15 @@ using guest::ref;
 
 #pragma pack(push, 1)
 struct Frame {                            // one picture of an animation; 0xbe bytes
+    struct Action {                       // what happens while the picture is shown
+        enum Kind : uint8_t { None, Picture, Sound, Body, Event };
+        Kind kind;
+        int16_t values[8];                // Picture: flags (2: mirrored), place x and y, number; Sound: [2] number; Body: radius, height; Event: event and its parameters
+    };
+    struct Branch { uint8_t animation; int8_t direction, frame; };        // frame -1: there is none
     int16_t move[3];                      // what the object moves by itself while it is shown
-    uint8_t unknown[0xb8];
+    Action actions[8];
+    Branch branches[16];                  // from here to other animations; the first one is the normal way
 };
 struct Animation {                        // 0x80 bytes
     uint8_t unknown_00[0xc];
@@ -21,11 +28,19 @@ struct Animation {                        // 0x80 bytes
 };
 struct ObjectClass {                      // 0x29d bytes
     guest::Ptr<const Animation> animations;
-    uint8_t unknown[0x299];
+    uint8_t unknown_04[0x289];
+    int16_t shadow_x, shadow_y;           // 0x28d
+    uint8_t unknown_291[0xc];
 };
 struct Object {                           // 0x43c bytes
+    struct EventHandler {                 // what it does when something happens
+        enum Source : uint8_t { None, GlobalModule, OwnModule };
+        Source source;                    // where the procedure is
+        uint32_t procedure;
+    };
+    struct WayPoint { uint16_t x, y, z; };
     uint32_t used;
-    uint8_t unknown_04[4];
+    uint32_t removed;                     // goes away in the next step
     uint32_t meets_some;                  // 0x08: also the areas that are only there for some
     double x, y, z;                       // on the map; z is the height above the floor
     double velocity[3];                   // 0x24: per step, without the movement of the animation
@@ -36,24 +51,45 @@ struct Object {                           // 0x43c bytes
     uint8_t unknown_5e[4];
     int16_t wall, floor, touched, unknown_68; // 0x62: area beside it, area below it and object it ran into; -1: none
     uint16_t object_class;                // 0x6a
-    uint8_t unknown_6c[4];
+    uint32_t paused;                      // 0x6c: the animation stands still
     uint16_t animation;                   // 0x70
     int8_t direction;                     // 0x72
     double frame;                         // 0x73
-    uint8_t unknown_7b[0x18d];
+    int8_t wanted_animation;              // 0x7b: branches lead to it; -1: none
+    uint8_t unknown_7c[4];
+    uint32_t module;                      // 0x80: with its own procedures
+    EventHandler events[16];              // 0x84
+    int16_t locals[100];                  // 0xd4: the script variables L0 to L99
+    guest::Ptr<Object> target;            // 0x19c: which its script deals with
+    WayPoint path[16];                    // 0x1a0: from here to where it wants to go
+    uint16_t path_length;                 // 0x200
+    uint8_t own_light[3];                 // 0x202: that it gives off itself
+    uint8_t light_scale[3];               // 0x205
     uint8_t light[3];                     // 0x208: red, green, blue that fall on it
     uint16_t lit_palette[256];            // 0x20b
-    uint8_t unknown_40b[0x31];
+    uint32_t has_mask;                    // 0x40b: only this area may hide it
+    uint16_t mask_area;
+    uint32_t has_shadow_area;             // 0x411
+    uint32_t shadow_disabled;             // 0x415
+    uint16_t shadow_area;
+    int8_t alpha;                         // 0x41b
+    uint16_t magnet;                      // 0x41c: how strongly shots are drawn to it
+    uint8_t effects[0x10];                // 0x41e: how it is drawn (Effects in blit.h), up to and including the next 5 values
+    uint32_t draws_blue;                  // 0x42e
+    uint16_t blue_offset;
+    int16_t x_offset, y_offset;           // 0x434
+    uint8_t unknown_438[4];
 };
 struct Corner { int16_t x, y; };
 struct Area {                             // a solid part of the level, or one that triggers something; 0x2c4 bytes
     uint32_t used, solid, only_some;
-    uint8_t unknown_0c[2];
+    uint16_t id;                          // for scripts; 0: none
     int16_t x0, y0, x1, y1;               // 0x0e: around its corners
     int16_t bottom, top;                  // 0x16
     uint8_t corner_count;                 // 0x1a
     Corner corners[30];                   // 0x1b
-    double slopes[60];                    // 0x93: of the side that begins at the corner, y per x
+    double slopes[30];                    // 0x93: of the side that begins at the corner, y per x
+    double angles[30];                    // 0x183: its direction
     uint16_t lengths[30];                 // 0x273: of the sides
     uint8_t mask[0x15];                   // 0x2af
 };
@@ -98,8 +134,10 @@ static_assert(sizeof(Frame) == 0xbe && sizeof(Event) == 0x71 && offsetof(Event, 
 static_assert(sizeof(Barrier) == 13 && offsetof(Map, barriers) == 0x10 && offsetof(Map, barrier_count) == 0x1b0);
 static_assert(sizeof(Animation) == 0x80 && sizeof(ObjectClass) == 0x29d && sizeof(Object) == 0x43c);
 static_assert(offsetof(Object, object_class) == 0x6a && offsetof(Object, animation) == 0x70 && offsetof(Object, light) == 0x208 && offsetof(Object, lit_palette) == 0x20b);
+static_assert(offsetof(Object, events) == 0x84 && offsetof(Object, locals) == 0xd4 && offsetof(Object, target) == 0x19c && offsetof(Object, path_length) == 0x200);
+static_assert(offsetof(Object, has_mask) == 0x40b && offsetof(Object, alpha) == 0x41b && offsetof(Object, draws_blue) == 0x42e && offsetof(ObjectClass, shadow_x) == 0x28d);
 
-inline const ObjectClass& object_class(uint16_t n) { return ref<ObjectClass>(0x471fc4 + n * addr(sizeof(ObjectClass))); }
+inline ObjectClass& object_class(uint16_t n) { return ref<ObjectClass>(0x471fc4 + n * addr(sizeof(ObjectClass))); }
 
 inline Object& object(int n) { return ref<Object>(0x47d6e8 + addr(n) * addr(sizeof(Object))); }  // 256
 inline Area& area(int n) { return ref<Area>(0x4c12e8 + addr(n) * addr(sizeof(Area))); }          // 200

@@ -202,7 +202,8 @@ int main(int argc, char** argv) {
     if (port::mode_from_environment() == port::Mode::Compare) {
         uint64_t compared = 0;
         for (const auto& r : port::results()) {
-            std::cout << std::format("port check: {:#x} {}: {} calls, {} compared, {} different{}\n", r.where, r.name, r.calls, r.compared, r.different, r.compared ? "" : " (NOT REACHED)");
+            if (r.shown_by) { std::cout << std::format("port check: {:#x} {}: {} calls, shown by {:#x}\n", r.where, r.name, r.calls, r.shown_by); continue; }
+            std::cout << std::format("port check: {:#x} {}: {} calls, {} compared, {} different{}\n", r.where, r.name, r.calls, r.compared, r.different, r.compared ? r.by_chance ? std::format(", {} left to chance by the original", r.by_chance) : "" : " (NOT REACHED)");
             compared += r.compared;
             if (r.different) script_ok = false;
         }
