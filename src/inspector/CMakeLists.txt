@@ -1,5 +1,5 @@
 foreach(needed ijh_core ijh_formats ijh_enhance ijh_audio ijh_video)
-    if(NOT TARGET ${needed}) # left out with IJH_SKIP_MODULES
+    if(NOT TARGET ${needed}) # a tree without that part
         message(STATUS "ijh-inspector is not built: it needs ${needed}")
         return()
     endif()
