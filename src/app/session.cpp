@@ -3,6 +3,7 @@
 #include "game/game.h"
 #include "game/saves.h"
 #include "input/game_view.h"
+#include "port/port.h"
 #include "runtime/guest.h"
 #include "scene/scene.h"
 
@@ -28,6 +29,7 @@ bool start_game(const SessionOptions& o, win32::Host& host, std::string& error) 
     if (!file) { error = "ijwin.exe was not found in " + o.settings.game_dir.string(); return false; }
     const auto game = guest::load_module(*file, false, error);
     if (!game) return false;
+    port::install(port::mode_from_environment());
     game::install_messages();
     input::install_probe();
     scene::install();

@@ -8,6 +8,7 @@
 #include "game/game.h"
 #include "installer/cli.h"
 #include "installer/installer.h"
+#include "port/port.h"
 #include "runtime/guest.h"
 #include "scene/scene.h"
 #include "version.h"
@@ -197,6 +198,15 @@ int main(int argc, char** argv) {
         const auto c = scene::check();
         std::cout << std::format("scene check: {} of {} pictures exact, at worst {} pixels differ\n", c.exact, c.pictures, c.worst);
         if (!c.pictures || c.exact != c.pictures) script_ok = false;
+    }
+    if (port::mode_from_environment() == port::Mode::Compare) {
+        uint64_t compared = 0;
+        for (const auto& r : port::results()) {
+            std::cout << std::format("port check: {:#x} {}: {} calls, {} compared, {} different{}\n", r.where, r.name, r.calls, r.compared, r.different, r.compared ? "" : " (NOT REACHED)");
+            compared += r.compared;
+            if (r.different) script_ok = false;
+        }
+        if (!compared) script_ok = false;                         // nothing was proven
     }
     win32::shutdown();
     if (display) display->close();

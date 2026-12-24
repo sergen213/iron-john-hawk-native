@@ -1,0 +1,43 @@
+# State of the native port
+
+The goal is the whole game as our own C++ source, without the original program ([decision 0](architecture-decisions.md)).
+**It is not reached: the original `IJWIN.EXE` still runs.** Rewritten functions take the place of original ones inside it.
+
+<!-- counts: scripts/port-status.py -->
+| | Functions | Bytes of original code | Share |
+|---|---|---|---|
+| In scope: the game itself | 487 | 177660 | 100.0 % |
+| Rewritten | 2 | 2305 | 1.3 % |
+| Proven equal | 2 | 2305 | 1.3 % |
+| Still original | 485 | 175355 | 98.7 % |
+
+The 309 functions of the C runtime are not rewritten; our own libraries take their place.
+
+| Address | Function | Source | Comparisons | Different |
+|---|---|---|---|---|
+| `0x40fa94` | light palette | `src/port/light.cpp` | 15467 | 0 |
+| `0x42a910` | camera | `src/port/camera.cpp` | 15419 | 0 |
+<!-- end of counts -->
+
+## How a function is proven
+
+`IJH_PORT=compare` runs both versions of a function from the same state and then compares everything the program can write, about 860 KB,
+and the result. At the first call it also tries 5000 varied situations, so that branches are compared which play rarely reaches. A
+difference, or a run without any comparison, makes the program end with an error. `IJH_PORT=original` switches all rewritten functions off.
+
+Not compared: memory that other threads of the program write at any time (listed in `src/port/port.cpp`), the stack, and what a function writes to
+the heap. Functions that write to the heap need a comparison of their own.
+
+## What we know about the original's arithmetic
+
+- It calculates with 53-bit precision, so `double` gives the same results as its x87 code.
+- It turns numbers into whole ones by cutting off the fraction.
+
+## Order of work
+
+1. Functions that need few others: camera, light, physics.
+2. Drawing. `src/scene/replay.cpp` already draws the same pictures in our own code, but only for the check.
+3. Resources: archives, pictures, animations, levels. `src/formats` can read all of them already.
+4. Script interpreter, with 215 functions below it.
+5. Dialogs, display, saved games, films, sound and input.
+6. Data into structures of our own, then a start without the original program.

@@ -2,7 +2,19 @@
 
 Each entry: what was decided, why, and what was rejected.
 
-## 1. Run the original code in a 32-bit code segment
+## 0. Rewrite the game as native source (2026-12-24, replaces decision 1)
+
+The user wants a true Linux port: the game as our own C++ source, without the original program, a PE loader, a 32-bit code segment or an imitation of
+Win32 and DirectX. The program is rewritten one subsystem at a time while the game stays playable, and every function is compared with the original in
+the same state before it counts as done ([port-status.md](port-status.md)).
+
+**Reason.** The user does not count a program that runs the original machine code as a native port. **Price.** Much more work than decision 1, and every
+function is a chance to change the game; the comparison is there to catch that. *Rejected:* static recompilation and translated decompiler output, which
+only hide the original code.
+
+Decision 1 describes what runs until the rewrite is complete. After that it remains as a tool for development.
+
+## 1. Run the original code in a 32-bit code segment (replaced by 0)
 
 The user's own `IJWIN.EXE` is mapped at its address inside our 64-bit process. The processor runs it directly through a 32-bit code segment
 (`modify_ldt`), and everything it imports is native C++ (`src/runtime`, `src/win32`).

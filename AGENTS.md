@@ -3,6 +3,15 @@
 Native Linux x86-64 host for the user's own copy of *Iron John Hawk: The Shards of Power* (JVC Digital Arts, 1998). No Wine or
 Proton at run time, no game files in the repository. `goal.md` (not tracked) is the specification.
 
+## Direction (user, 2026-12-24)
+The goal is a true Linux port: the game itself as our own C++ source. Finished means that it plays from start to end without `IJWIN.EXE`, reads only the
+user's data files, and ships no PE loader, no 32-bit code segment and no Win32, DirectX or COM layer. Until then the original program still runs, and
+documents must say so plainly. The architecture below is the present state and becomes the development reference.
+- Rewrite one subsystem at a time as readable C++, hook it into the running game, and prove each function against the original with the same inputs
+  and state. Rules, timing, random numbers, x87 rounding and the format of saved games stay equal.
+- Not allowed: static recompilation, pasted or machine-translated decompiler output, embedded original code, stubs, guessed behaviour.
+- `docs/port-status.md` has the counts: in scope, rewritten, proven equal, still original. Do not push or publish rewritten code; the user decides that.
+
 ## Architecture
 `IJWIN.EXE` is a 338 KB Watcom C++ program. We map it at its fixed address inside our 64-bit process and the CPU runs it
 directly through a 32-bit code segment (`src/runtime`). Everything it imports is native C++ (`src/win32`): kernel32, user32,
@@ -23,6 +32,7 @@ steps, soft shadows and lights. Nothing of that may reach the simulation: script
 | `src/core` | Log, XDG folders, case-insensitive lookup, settings (`config.h` is the only place for options) |
 | `src/runtime` | Guest memory, PE loader, calls between 32 and 64 bit, threads, hooks (`guest.h`) |
 | `src/win32` | Native versions of the imported functions; `host.h` is the border to the application |
+|`src/port`|The game rewritten as native source; `port.h` has the comparison with the original (`IJH_PORT=compare`), `data.h` the program's data|
 | `src/game` | What is special to this program: settings file, hooks, timing, wide view, automatic saves (`game.h`) |
 | `src/scene` | Records what the program draws in a picture; `--check-scene` compares a replay with its own pixels |
 | `src/enhance` | Enlarges images, keeps them on disk, prepares a whole installation |
