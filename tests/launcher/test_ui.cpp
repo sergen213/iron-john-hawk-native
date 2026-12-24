@@ -457,7 +457,7 @@ TEST_F(Ui, KeysCanBeChangedAddedAndRestored) {
         return d;
     };
     const auto keys = [&] { return window->context().settings.get().keys; };
-    EXPECT_EQ(find<QPushButton>("key_jump")->text(), "Space, Page up");
+    EXPECT_TRUE(find<QPushButton>("key_jump")->accessibleName().endsWith(": Space, Page up")); // the button may shorten it
     QTest::keyClick(dialog(), Qt::Key_J);
     EXPECT_EQ(keys(), (std::map<std::string, std::string>{{"jump", "J"}}));
     auto* d = dialog();
@@ -742,7 +742,7 @@ TEST_F(Ui, AFingerScrollsAPageAndTapsAControl) {
     window->resize(1000, 600);
     window->open_page(GraphicsPage);
     ASSERT_TRUE(QTest::qWaitForWindowActive(window.get(), kPatience));
-    auto* device = QTest::createTouchDevice();
+    static auto* const device = QTest::createTouchDevice(); // Qt keeps it until the end
     auto* master = find("enhanced");
     auto* area = qobject_cast<QScrollArea*>(window->centralWidget()->findChildren<QStackedWidget*>().first()->currentWidget());
     const bool before = window->context().settings.get().enhanced;
