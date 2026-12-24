@@ -104,6 +104,7 @@ ImagePtr image_of(const Surface& s, const uint16_t* palette, bool palette_555) {
     return slot;
 }
 
+bool g_passing[32];                                               // light slots that were free when the level began
 uint32_t g_serials[256];
 bool g_alive[256];
 // Shadows do not name their object. They lie where it stands, on the floor below it: at its x, and between its own height
@@ -126,6 +127,7 @@ void on_tiles(Call& c) {
     const Map& m = ref<Map>(c.r.ebx);
     ref<uint32_t>(g_tile_pitch) = m.tile_w * 2u;
     if (!g_enabled) { c.r.eax = call_with(g_tiles, c.r); return; }
+    if (!ref<uint32_t>(kFirstPictures)) for (int n = 0; n < 32; ++n) g_passing[n] = !ref<PointLight>(kLights + addr(n) * 15).used;
     auto s = std::make_shared<Scene>();
     s->width = ref<uint16_t>(0x447050); s->height = ref<uint16_t>(0x447054);
     s->camera_x = int32_t(c.r.eax); s->camera_y = int32_t(c.r.edx);
@@ -171,6 +173,7 @@ void on_blit(Call& c) {
                 } else palette = ptr<uint16_t>(e.table);
             }
         }
+        d.anchor_x = x; d.anchor_y = y;
         d.x = int16_t(x - s.origin_x); d.y = int16_t(y - s.origin_y);
         d.image = image_of(s, palette, palette_555);
         d.mix = !(flags & 8) ? (s.type == 5 ? Mix::Shadow : Mix::Opaque) : s.type == 5 ? Mix::Shadow : flags & 0x10 ? Mix::Add : Mix::Half;
@@ -260,16 +263,19 @@ void on_display(Call& c) {
         for (int y = 0; y < h; ++y) std::memcpy(&g_before[size_t(y) * size_t(w)], back.pixels + ptrdiff_t(y) * back.pitch, size_t(w) * 2);
         for (int n = 0; n < 32; ++n) {
             const auto& l = ref<PointLight>(kLights + addr(n) * 15);
-            if (l.used) g_scene->lights.push_back({n, l.x - g_scene->camera_x, l.y - g_scene->camera_y, l.z, {l.r, l.g, l.b}, l.range});
+            if (l.used && std::getenv("IJH_DUMP")) log::info(log::Cat::Renderer, "LIGHT {} passing {} at {} {} {} rgb {} {} {} range {}", n, g_passing[n], l.x, l.y, l.z, l.r, l.g, l.b, l.range);
+            if (!l.used) g_passing[n] = true;
+            else g_scene->lights.push_back({n, g_passing[n], l.x - g_scene->camera_x, l.y - g_scene->camera_y, l.z, {l.r, l.g, l.b}, l.range});
         }
         g_scene->ambient = {ref<uint8_t>(kAmbient), ref<uint8_t>(kAmbient + 1), ref<uint8_t>(kAmbient + 2)};
         if (g_checking) {
             std::vector<uint16_t> ours;
             replay(*g_scene, ours);
-            // The shadow routine (0x4027dc) swaps the first pixels of each span in pairs and may run over its end. Which
-            // spans there are depends on everything drawn later, so shadows are only compared around their edges.
+            // The shadow routine (0x4027dc) swaps the first pixels of each span in pairs and may run over its end; the adding
+            // one (0x402728) leaves out the first pixel and adds one too many at the end. Which spans there are depends on
+            // everything drawn later, so the rectangles of such pictures are not compared.
             std::vector<uint8_t> shaded(size_t(w) * size_t(h));
-            for (const auto& q : g_scene->sprites) if (q.image->shadow)
+            for (const auto& q : g_scene->sprites) if (q.image->shadow || q.mix == Mix::Add)
                 for (int y = std::max(q.y, 0); y < std::min(q.y + q.image->h, h); ++y)
                     for (int x = std::max(q.x - 4, 0); x < std::min(q.x + q.image->w + 4, w); ++x) shaded[size_t(y) * size_t(w) + size_t(x)] = 1;
             uint64_t bad = 0;

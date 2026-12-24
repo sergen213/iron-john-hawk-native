@@ -1,4 +1,4 @@
-// ZIP, 7z and RAR through libarchive. Only plain files come out, below a directory of ours, and never more than listed.
+// ZIP, 7z and RAR 5 through libarchive, RAR 3 and 4 through rar.cpp. Only plain files come out, below a directory of ours, and never more than listed.
 #include "installer/internal.h"
 #include <algorithm>
 #include <archive.h>
@@ -23,12 +23,56 @@ private:
 
 class Reader {
 public:
-    Reader(const fs::path& path, const Context& context) : path_(path), context_(context), archive_(::archive_read_new()) {
+    virtual ~Reader() = default;
+    virtual std::optional<Member> next() = 0; // the next plain file; its name is checked
+    // The content of the current file. The sink returns false to stop early.
+    virtual void content(const std::function<bool(std::span<const uint8_t>)>& sink) = 0;
+protected:
+    // Empty for debris of macOS.
+    static std::string checked_name(std::string name) {
+        if (!valid_utf8(name)) name = latin1_to_utf8(name);
+        std::ranges::replace(name, '\\', '/');
+        while (name.starts_with("./")) name.erase(0, 2);
+        if (!is_safe_relative(name)) throw Failure(Error::InvalidData, "Refusing this archive: it contains an unsafe file name.");
+        if (name.starts_with("__MACOSX/") || name.substr(name.rfind('/') + 1).starts_with("._")) name.clear();
+        return name;
+    }
+};
+
+class Rar4Reader final : public Reader {
+public:
+    Rar4Reader(const fs::path& path, const Context& context) : context_(context), archive_(open_file(path)) {}
+    std::optional<Member> next() override {
+        while (++at_ <= archive_.files().size()) {
+            context_.check();
+            const RarFile& f = archive_.files()[at_ - 1];
+            if (f.link) continue;
+            if (std::string name = checked_name(f.name); !name.empty()) return Member{std::move(name), f.size};
+        }
+        return std::nullopt;
+    }
+    void content(const std::function<bool(std::span<const uint8_t>)>& sink) override {
+        struct Enough {};
+        try {
+            archive_.extract(at_ - 1, [&](std::span<const uint8_t> d) {
+                context_.check();
+                if (!sink(d)) throw Enough{};
+            });
+        } catch (const Enough&) {}
+    }
+private:
+    const Context& context_;
+    RarArchive archive_;
+    size_t at_ = 0; // one behind the current file
+};
+
+class LibraryReader final : public Reader {
+public:
+    LibraryReader(const fs::path& path, const Context& context) : path_(path), context_(context), archive_(::archive_read_new()) {
         if (!archive_) throw Failure(Error::Io, "Not enough memory to read the archive.");
         ::archive_read_support_filter_all(archive_);
         ::archive_read_support_format_zip(archive_);
         ::archive_read_support_format_7zip(archive_);
-        ::archive_read_support_format_rar(archive_);
         ::archive_read_support_format_rar5(archive_);
         ::archive_read_support_format_tar(archive_);
         if (::archive_read_open_filename(archive_, path.c_str(), 1u << 18) != ARCHIVE_OK) {
@@ -37,12 +81,12 @@ public:
             throw f;
         }
     }
-    ~Reader() { ::archive_read_free(archive_); }
-    Reader(const Reader&) = delete;
-    Reader& operator=(const Reader&) = delete;
+    ~LibraryReader() override { ::archive_read_free(archive_); }
+    LibraryReader(const LibraryReader&) = delete;
+    LibraryReader& operator=(const LibraryReader&) = delete;
 
-    // The next plain file; its name is checked. Links and devices have no business in a game archive and are skipped.
-    std::optional<Member> next() {
+    // Links and devices have no business in a game archive and are skipped.
+    std::optional<Member> next() override {
         for (;;) {
             context_.check();
             const int status = ::archive_read_next_header(archive_, &entry_);
@@ -53,17 +97,12 @@ public:
             if (::archive_entry_is_data_encrypted(entry_) == 1) throw Failure(Error::InvalidData, "The archive is protected with a password. Unpack it first and choose the folder.");
             const char* raw = ::archive_entry_pathname_utf8(entry_);
             if (!raw) raw = ::archive_entry_pathname(entry_);
-            std::string name = raw ? raw : "";
-            if (!valid_utf8(name)) name = latin1_to_utf8(name);
-            std::ranges::replace(name, '\\', '/');
-            while (name.starts_with("./")) name.erase(0, 2);
-            if (!is_safe_relative(name)) throw Failure(Error::InvalidData, "Refusing this archive: it contains an unsafe file name.");
-            if (name.starts_with("__MACOSX/") || name.substr(name.rfind('/') + 1).starts_with("._")) continue;
+            std::string name = checked_name(raw ? raw : "");
+            if (name.empty()) continue;
             return Member{std::move(name), ::archive_entry_size_is_set(entry_) ? uint64_t(std::max<int64_t>(0, ::archive_entry_size(entry_))) : 0};
         }
     }
-    // The content of the current file. Returns false from the sink to stop early.
-    void content(const std::function<bool(std::span<const uint8_t>)>& sink) {
+    void content(const std::function<bool(std::span<const uint8_t>)>& sink) override {
         for (;;) {
             context_.check();
             const ssize_t n = ::archive_read_data(archive_, buffer_.data(), buffer_.size());
@@ -86,6 +125,11 @@ private:
     size_t entries_ = 0;
     std::vector<uint8_t> buffer_ = std::vector<uint8_t>(1u << 20);
 };
+
+std::unique_ptr<Reader> open_archive_file(const fs::path& path, const Context& context) {
+    if (is_rar4(*open_file(path))) return std::make_unique<Rar4Reader>(path, context);
+    return std::make_unique<LibraryReader>(path, context);
+}
 } // namespace
 
 bool looks_like_archive(const fs::path& path) {
@@ -101,18 +145,18 @@ bool looks_like_archive(const fs::path& path) {
 }
 
 std::vector<Member> list_archive(const fs::path& path, const Context& context) {
-    Reader reader(path, context);
+    const auto reader = open_archive_file(path, context);
     std::vector<Member> out;
-    while (auto m = reader.next()) out.push_back(std::move(*m));
+    while (auto m = reader->next()) out.push_back(std::move(*m));
     return out;
 }
 
 std::vector<uint8_t> read_member(const fs::path& path, const std::string& member, size_t limit, const Context& context) {
-    Reader reader(path, context);
+    const auto reader = open_archive_file(path, context);
     std::vector<uint8_t> out;
-    while (const auto m = reader.next()) {
+    while (const auto m = reader->next()) {
         if (m->path != member) continue;
-        reader.content([&](std::span<const uint8_t> data) {
+        reader->content([&](std::span<const uint8_t> data) {
             out.insert(out.end(), data.begin(), data.begin() + std::ptrdiff_t(std::min(data.size(), limit - out.size())));
             return out.size() < limit;
         });
@@ -126,10 +170,10 @@ void unpack_members(const fs::path& path, const std::vector<Member>& members, co
     uint64_t total = 0, done = 0;
     for (const auto& m : members) { wanted[m.path] = m.size; total += m.size; }
     if (total > kMaxTotal) throw Failure(Error::InvalidData, "The archive is far larger than the game.");
-    Reader reader(path, context);
+    const auto reader = open_archive_file(path, context);
     std::set<std::string> written; // two names that differ only in case would hide one another later
     while (written.size() < wanted.size()) {
-        const auto m = reader.next();
+        const auto m = reader->next();
         if (!m) break;
         const auto it = wanted.find(m->path);
         if (it == wanted.end()) continue;
@@ -138,7 +182,7 @@ void unpack_members(const fs::path& path, const std::vector<Member>& members, co
         // Formats without a size in the listing stay below the general bound.
         const uint64_t limit = it->second ? it->second : kMaxFile;
         write_new_file(to / m->path, [&](const Sink& sink) {
-            reader.content([&](std::span<const uint8_t> data) {
+            reader->content([&](std::span<const uint8_t> data) {
                 size += data.size();
                 if (size > limit || (done += data.size()) > kMaxTotal) throw Failure(Error::InvalidData, std::format("Refusing this archive: \"{}\" is larger than it claims.", m->path));
                 sink(data);

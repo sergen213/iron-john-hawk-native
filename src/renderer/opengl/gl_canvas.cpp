@@ -154,7 +154,7 @@ bool GlCanvas::init(bool vsync, std::string& error) {
 
     gl_.GenVertexArrays(1, &vao_);
     gl_.BindVertexArray(vao_);
-    for (GLuint a = 0; a < 5; ++a) {
+    for (GLuint a = 0; a < 6; ++a) {
         gl_.EnableVertexAttribArray(a);
         gl_.VertexAttribDivisor(a, 1);
     }
@@ -423,6 +423,7 @@ void GlCanvas::draw_pass(const Pass& pass, GLuint framebuffer, bool bottom_up) {
         gl_.VertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(Instance), at(offsetof(Instance, bounds)));
         gl_.VertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Instance), at(offsetof(Instance, tint)));
         gl_.VertexAttribIPointer(4, 3, GL_UNSIGNED_INT, sizeof(Instance), at(offsetof(Instance, mode)));
+        gl_.VertexAttribPointer(5, 4, GL_FLOAT, GL_FALSE, sizeof(Instance), at(offsetof(Instance, extra)));
         gl_.DrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, GLsizei(b.count));
     }
 }

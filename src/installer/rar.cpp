@@ -27,7 +27,7 @@
 // OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <algorithm>
-#include <bit>
+#include <array>
 #include <cstring>
 #include <deque>
 #include <zlib.h>
@@ -365,9 +365,284 @@ private:
             const uint32_t s = main_.read(in_);
             if (s < 256) { literal(uint8_t(s)); continue; }
             if (s >= 271) {
-                const uint32_t l = s - 271, o = offsets_.read(in_);
-                // The extra bits of the length come before the code of the offset.
-                (void)l; (void)o;
+                length_ = kLengthBase[s - 271] + 3u + extra(kLengthBits[s - 271]);
+                const uint32_t o = offsets_.read(in_);
+                const int n = kOffsetBits[o];
+                uint32_t distance = kOffsetBase[o] + 1;
+                if (n < 4) distance += extra(n);
+                else {
+                    distance += extra(n - 4) << 4;
+                    if (low_repeats_ > 0) --low_repeats_;
+                    else if (const uint32_t low = low_.read(in_); low == 16) low_repeats_ = 15;
+                    else low_offset_ = low;
+                    distance += low_offset_;
+                }
+                length_ += (distance >= 0x2000) + (distance >= 0x40000);
+                remember(distance, 3);
+            } else if (s >= 263) {
+                remember(kShortBase[s - 263] + 1u + in_.bits(kShortBits[s - 263]), 3);
+                length_ = 2;
+            } else if (s >= 259) {
+                remember(old_[s - 259], int(s - 259));
+                const uint32_t l = repeats_.read(in_);
+                length_ = kLengthBase[l] + 2u + extra(kLengthBits[l]);
+            } else if (s == 257) {
+                read_filter([&] { return in_.byte(); });
+                continue;
+            } else if (s == 256) {
+                if (in_.bits(1)) { have_tables_ = false; return true; }
+                have_tables_ = !in_.bits(1);
+                return false;
             }
+            copy(length_, old_[0]); // 258 repeats the last one
         }
     }
+    // Moves the distances before `from` back by one and puts this one first.
+    void remember(uint32_t distance, int from) {
+        for (; from > 0; --from) old_[size_t(from)] = old_[size_t(from) - 1];
+        old_[0] = distance;
+    }
+
+    template <class Next> void read_filter(Next&& next) {
+        const uint8_t flags = next();
+        size_t n = (flags & 7u) + 1;
+        if (n == 7) n = next() + 7u;
+        else if (n == 8) { n = size_t(next()) << 8; n |= next(); }
+        std::vector<uint8_t> d(n);
+        for (auto& b : d) b = next();
+        MemoryInput in(d);
+        if (flags & 0x80) {
+            const uint32_t number = in.number();
+            if (number == 0) filters_.clear();
+            filter_ = number ? number - 1 : 0;
+        }
+        if (filter_ > filters_.size() || filter_ >= kMaxFilters || queue_.size() >= kMaxQueue) damaged();
+        const uint32_t offset = in.number() + (flags & 0x40 ? 258 : 0);
+        const bool fresh = filter_ == filters_.size();
+        uint32_t block = fresh ? 0 : filters_[filter_].block;
+        if (flags & 0x20) block = in.number();
+        Pending p{position_ + (offset & kMask), block, {}, {}};
+        if (flags & 0x10) {
+            const uint32_t given = in.bits(7);
+            for (int r = 0; r < 7; ++r)
+                if (given >> r & 1) if (const uint32_t v = in.number(); r < 2) p.regs[r] = v;
+        }
+        if (fresh) {
+            const uint32_t size = in.number();
+            if (size == 0 || size > 0x10000) damaged();
+            std::vector<uint8_t> code(size);
+            for (auto& b : code) b = in.byte();
+            filters_.push_back({known_filter(code)});
+        }
+        // What may follow is global data, which none of the known filters reads.
+        filters_[filter_].block = block;
+        p.filter = filters_[filter_].filter;
+        if (block > kMaxFilterBlock || (!queue_.empty() && p.at < queue_.back().at)) damaged();
+        if (block > 0) queue_.push_back(p);
+    }
+
+    void flush_if_due(const Out& out) { if (position_ - written_ >= kFlushAt) flush(out); }
+    // Everything up to the first filter whose block is not complete yet.
+    void flush(const Out& out) {
+        while (!queue_.empty()) {
+            const Pending first = queue_.front();
+            if (first.at >= position_) break;
+            plain(first.at, out);
+            if (first.at != written_) damaged(); // overlapping blocks
+            if (first.at + first.size > position_) return;
+            block_.resize(first.size);
+            for (uint32_t i = 0; i < first.size; ++i) block_[i] = window_[(first.at + i) & kMask];
+            const auto offset = uint32_t(first.at - file_start_);
+            while (!queue_.empty() && queue_.front().at == first.at) {
+                if (queue_.front().size != first.size) damaged();
+                apply(queue_.front(), offset);
+                queue_.pop_front();
+            }
+            out(block_);
+            written_ += first.size;
+        }
+        plain(position_, out);
+    }
+    void plain(uint64_t to, const Out& out) {
+        while (written_ < to) {
+            const uint64_t at = written_ & kMask, n = std::min(to - written_, kWindow - at);
+            out({&window_[at], size_t(n)});
+            written_ += n;
+        }
+    }
+    void apply(const Pending& p, uint32_t offset) {
+        switch (p.filter) {
+        case Filter::E8: return filter_calls(block_, offset, false);
+        case Filter::E8E9: return filter_calls(block_, offset, true);
+        case Filter::Itanium: return filter_itanium(block_, offset);
+        case Filter::Delta: other_.resize(block_.size()); filter_delta(block_, other_, p.regs[0]); break;
+        case Filter::Rgb: other_.resize(block_.size()); filter_rgb(block_, other_, p.regs[0], p.regs[1]); break;
+        case Filter::Audio: other_.resize(block_.size()); filter_audio(block_, other_, p.regs[0]); break;
+        }
+        std::swap(block_, other_);
+    }
+
+    FileInput in_;
+    std::vector<uint8_t> window_ = std::vector<uint8_t>(kWindow);
+    uint64_t position_ = 0, written_ = 0, file_start_ = 0; // counted over all files
+    std::vector<KnownFilter> filters_;
+    size_t filter_ = 0;
+    std::deque<Pending> queue_;
+    std::vector<uint8_t> block_, other_;
+    bool have_tables_ = false, ppm_block_ = false;
+    uint8_t escape_ = 2;
+    PpmModel ppm_;
+    std::array<uint8_t, kMain + kOffsets + kLow + kLengths> lengths_{};
+    Huffman main_, offsets_, low_, repeats_;
+    uint32_t old_[4]{}, length_ = 0, low_offset_ = 0;
+    int low_repeats_ = 0;
+};
+
+// ---- headers -----------------------------------------------------------------------------------------------------
+void add_utf8(std::string& out, uint32_t c) {
+    if (c < 0x80) out += char(c);
+    else if (c < 0x800) { out += char(0xC0 | c >> 6); out += char(0x80 | (c & 63)); }
+    else if (c < 0x10000) { out += char(0xE0 | c >> 12); out += char(0x80 | (c >> 6 & 63)); out += char(0x80 | (c & 63)); }
+    else { out += char(0xF0 | c >> 18); out += char(0x80 | (c >> 12 & 63)); out += char(0x80 | (c >> 6 & 63)); out += char(0x80 | (c & 63)); }
+}
+
+// "plain name, 0, packed UTF-16": the second part says how the first one differs.
+std::string unicode_name(std::span<const uint8_t> raw) {
+    const size_t zero = size_t(std::ranges::find(raw, uint8_t(0)) - raw.begin());
+    const auto plain = raw.first(zero);
+    if (zero == raw.size()) return {raw.begin(), raw.end()}; // UTF-8
+    auto in = raw.subspan(zero + 1);
+    const auto next = [&]() -> uint32_t { if (in.empty()) return 0; const uint8_t c = in[0]; in = in.subspan(1); return c; };
+    const uint32_t high = next() << 8;
+    uint32_t flags = 0;
+    int left = 0;
+    std::vector<uint32_t> units;
+    while (units.size() < plain.size() && !in.empty()) {
+        if (left == 0) { flags = next(); left = 8; if (in.empty()) break; }
+        switch (flags >> 6 & 3) {
+        case 0: units.push_back(next()); break;
+        case 1: units.push_back(next() | high); break;
+        case 2: { const uint32_t low = next(); units.push_back(low | next() << 8); break; }
+        case 3: {
+            const uint32_t n = next(), add = n & 0x80 ? next() : 0;
+            for (uint32_t i = 0; i < (n & 0x7F) + 2 && units.size() < plain.size(); ++i) units.push_back(n & 0x80 ? ((plain[units.size()] + add) & 0xFF) | high : plain[units.size()]);
+        }
+        }
+        flags <<= 2;
+        left -= 2;
+    }
+    std::string out;
+    for (size_t i = 0; i < units.size(); ++i) {
+        uint32_t c = units[i];
+        if (c >= 0xD800 && c < 0xDC00 && i + 1 < units.size() && units[i + 1] >= 0xDC00 && units[i + 1] < 0xE000) c = 0x10000 + ((c - 0xD800) << 10) + (units[++i] - 0xDC00);
+        add_utf8(out, c);
+    }
+    return out;
+}
+} // namespace
+
+bool is_rar4(const ByteSource& source) {
+    uint8_t m[7];
+    if (source.size() < sizeof m) return false;
+    source.read(0, m, sizeof m);
+    return std::memcmp(m, "Rar!\x1A\x07\0", 7) == 0;
+}
+
+struct RarArchive::State { Unpacker unpacker; size_t next = 0; };
+
+RarArchive::RarArchive(Source source) : source_(std::move(source)) {
+    constexpr uint8_t kArchive = 0x73, kFile = 0x74, kEnd = 0x7B;
+    size_t blocks = 0;
+    for (uint64_t at = 7; at + 7 <= source_->size();) {
+        if (++blocks > 4 * kMaxEntries) throw Failure(Error::InvalidData, "The archive has far too many files.");
+        uint8_t head[7];
+        source_->read(at, head, sizeof head);
+        const uint32_t type = head[2], flags = le16(head + 3), size = le16(head + 5);
+        if (size < 7 || size > source_->size() - at) throw Failure(Error::InvalidData, "The archive is damaged or incomplete.");
+        std::vector<uint8_t> h(size);
+        source_->read(at, h.data(), size);
+        const bool commented = type == kArchive && flags & 2; // an old comment lies inside this header and is not covered
+        if (type >= kArchive && type <= kEnd && type != 0x75 && uint16_t(::crc32(0, h.data() + 2, commented ? 11 : size - 2)) != le16(h.data())) throw Failure(Error::InvalidData, flags & 0x80 && type == kArchive ? "The archive is damaged." : "The archive is damaged or protected with a password.");
+        uint64_t data = 0;
+        if (flags & 0x8000 || type == kFile) {
+            if (size < 11) throw Failure(Error::InvalidData, "The archive is damaged.");
+            data = le32(&h[7]);
+        }
+        const bool file_like = type == kFile || type == 0x7A, large = file_like && flags & 0x100;
+        if (file_like && size < (large ? 40u : 32u)) throw Failure(Error::InvalidData, "The archive is damaged.");
+        if (large) data |= uint64_t(le32(&h[32])) << 32;
+        at += size;
+        if (type == kArchive) {
+            if (flags & 0x80) throw Failure(Error::InvalidData, "The archive is protected with a password. Unpack it first and choose the folder.");
+            if (flags & 1) throw Failure(Error::MissingCompanion, "This archive has several parts, which cannot be read directly. Unpack it first and choose the folder.");
+        }
+        if (type == kEnd) break;
+        if (data > source_->size() - at) throw Failure(Error::InvalidData, "The archive is incomplete: its end is missing.");
+        if (type == kFile && (flags & 0xE0) != 0xE0) {
+            RarFile f;
+            f.at = at;
+            f.packed = data;
+            f.size = le32(&h[11]) | (large ? uint64_t(le32(&h[36])) << 32 : 0);
+            f.crc = le32(&h[16]);
+            f.version = h[24];
+            f.stored = h[25] == 0x30;
+            f.solid = flags & 0x10;
+            f.encrypted = flags & 4;
+            f.link = h[15] == 3 && (le32(&h[28]) & 0xF000) == 0xA000;
+            const size_t name = large ? 40 : 32, length = le16(&h[26]);
+            if (length > size - name) throw Failure(Error::InvalidData, "The archive is damaged.");
+            const std::span<const uint8_t> raw(h.data() + name, length);
+            f.name = flags & 0x200 ? unicode_name(raw) : std::string(raw.begin(), raw.end());
+            files_.push_back(std::move(f));
+        }
+        at += data;
+    }
+}
+RarArchive::~RarArchive() = default;
+
+void RarArchive::extract(size_t index, const Sink& sink) {
+    const auto usable = [](const RarFile& f) {
+        if (f.encrypted) throw Failure(Error::InvalidData, "The archive is protected with a password. Unpack it first and choose the folder.");
+        if (!f.stored && f.version != 29) throw Failure(Error::InvalidData, "The archive was made by a very old version of WinRAR. Unpack it first and choose the folder.");
+    };
+    const auto one = [&](const RarFile& f, const Sink* to) {
+        usable(f);
+        uint64_t size = 0;
+        uLong crc = 0;
+        const auto out = [&](std::span<const uint8_t> d) {
+            if (d.size() > f.size - size) damaged();
+            size += d.size();
+            crc = ::crc32(crc, d.data(), uInt(d.size()));
+            if (to) (*to)(d);
+        };
+        if (f.stored) {
+            if (f.packed != f.size) damaged();
+            std::vector<uint8_t> buffer(size_t(std::min<uint64_t>(f.size, 1u << 18)));
+            for (uint64_t at = 0; at < f.size;) {
+                const size_t n = size_t(std::min<uint64_t>(buffer.size(), f.size - at));
+                source_->read(f.at + at, buffer.data(), n);
+                out({buffer.data(), n});
+                at += n;
+            }
+        } else if (f.packed > 0) state_->unpacker.unpack(*source_, f.at, f.packed, f.solid, out);
+        if (size != f.size || uint32_t(crc) != f.crc) throw Failure(Error::InvalidData, std::format("The archive is damaged: \"{}\" has a wrong checksum.", f.name));
+    };
+    const RarFile& wanted = files_.at(index);
+    if (wanted.stored || !wanted.solid) {
+        if (!wanted.stored && !state_) state_ = std::make_unique<State>();
+        if (!wanted.stored) state_->next = files_.size(); // valid again only when this one is complete
+        one(wanted, &sink);
+        if (!wanted.stored) state_->next = index + 1;
+        return;
+    }
+    // A solid file goes on where the one before it ended.
+    if (!state_) state_ = std::make_unique<State>();
+    size_t from = index;
+    while (from > 0 && files_[from].solid && from != state_->next) --from;
+    for (; from <= index; ++from) {
+        state_->next = files_.size();
+        if (from == index || !files_[from].stored) one(files_[from], from == index ? &sink : nullptr);
+        state_->next = from + 1;
+    }
+}
+} // namespace ijh::installer::detail

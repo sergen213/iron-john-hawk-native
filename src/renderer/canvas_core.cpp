@@ -161,14 +161,17 @@ void CanvasCore::prepare_source(Image& image) {
 }
 
 void CanvasCore::quad(Image* image, const Stream* pixels, uint32_t row_words, RectF source, RectF dest, Span clip,
-                      uint32_t tint, Blend blend, Kind kind, PixelFormat format) {
+                      uint32_t tint, Blend blend, Kind kind, PixelFormat format, const float* light, const Grade* grade) {
     if (!(dest.w > 0 && dest.h > 0)) return;
     const int x0 = std::max({first_pixel(dest.x), clip.x0, 0}), y0 = std::max({first_pixel(dest.y), clip.y0, 0});
     const int x1 = std::min({first_pixel(double(dest.x) + dest.w), clip.x1, pass_.w});
     const int y1 = std::min({first_pixel(double(dest.y) + dest.h), clip.y1, pass_.h});
     if (x1 <= x0 || y1 <= y0) return;
 
-    Instance instance{.rect = {float(x0), float(y0), float(x1), float(y1)}, .map = {}, .bounds = {}, .tint = tint, .mode = 0, .extent = {}};
+    Instance instance{.rect = {float(x0), float(y0), float(x1), float(y1)}, .map = {}, .bounds = {}, .tint = tint, .mode = 0, .extent = {}, .extra = {}};
+    const bool graded = grade && *grade != Grade{};
+    if (light) std::copy_n(light, 3, instance.extra);
+    else if (graded) { instance.extra[0] = grade->gamma; instance.extra[1] = grade->contrast; instance.extra[2] = grade->saturation; instance.extra[3] = grade->sharpness; }
     uint32_t slot = 0, last_level = 0;
     Batch* batch = pass_.batches.empty() ? nullptr : &pass_.batches.back();
     if (kind != Kind::Solid) {
@@ -214,7 +217,7 @@ void CanvasCore::quad(Image* image, const Stream* pixels, uint32_t row_words, Re
     } else if (pixels) {
         batch->stream = pixels->buffer;
     }
-    instance.mode = slot | uint32_t(kind) << 4 | uint32_t(blend) << 7 | uint32_t(format) << 9 | last_level << 12;
+    instance.mode = slot | uint32_t(kind) << 4 | uint32_t(blend) << 7 | uint32_t(format) << 9 | uint32_t(light != nullptr) << 11 | last_level << 12 | uint32_t(graded) << 16;
     pass_.instances.push_back(instance);
     ++batch->count;
 }
@@ -293,8 +296,9 @@ void CanvasCore::draw(LayerId id, std::span<const SpriteDraw> sprites) {
             const auto edge = [k](int64_t v) { return int(std::clamp<int64_t>(v * k, 0, INT32_MAX)); };
             clip = {edge(d.clip.x), edge(d.clip.y), edge(int64_t(d.clip.x) + d.clip.w), edge(int64_t(d.clip.y) + d.clip.h)};
         }
+        const float light[] = {d.light_x * s, d.light_y * s, d.light_range * s};
         quad(image, nullptr, 0, d.source, {d.dest.x * s, d.dest.y * s, d.dest.w * s, d.dest.h * s}, clip, d.color, d.blend,
-             !image ? Kind::Solid : d.linear ? Kind::Linear : Kind::Nearest);
+             !image ? Kind::Solid : d.linear ? Kind::Linear : Kind::Nearest, PixelFormat::RGB565, d.light_range > 0 ? light : nullptr);
     }
 }
 
@@ -304,7 +308,7 @@ void CanvasCore::window_quads(std::span<const PresentQuad> quads) {
         if (!image) continue;
         const float k = q.layer ? float(image->scale) : 1.f;
         quad(image, nullptr, 0, {q.source.x * k, q.source.y * k, q.source.w * k, q.source.h * k}, present_rect(q), kNoClip,
-             0xffffffff, q.blend, q.filter == Filter::Nearest ? Kind::Nearest : Kind::Area);
+             0xffffffff, q.blend, q.filter == Filter::Nearest ? Kind::Nearest : Kind::Area, PixelFormat::RGB565, nullptr, &q.grade);
     }
 }
 

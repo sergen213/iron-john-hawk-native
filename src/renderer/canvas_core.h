@@ -12,10 +12,11 @@ struct Instance {
     float map[4];    // texel = map.xy + target pixel centre * map.zw
     float bounds[4]; // texels that may be read
     uint32_t tint;
-    uint32_t mode;   // slot:4 kind:3 blend:2 stream format:2 unused:1 last mip level:4
+    uint32_t mode;   // slot:4 kind:3 blend:2 stream format:2 lit:1 last mip level:4 graded:1
     uint32_t extent[2]; // image width, height; or stream word offset, words per row
+    float extra[4];  // lit: centre and range in target pixels. graded: gamma, contrast, saturation, sharpness
 };
-static_assert(sizeof(Instance) == 64);
+static_assert(sizeof(Instance) == 80);
 
 enum class Kind : uint32_t { Solid, Nearest, Linear, Area, Stream, StreamSmooth };
 
@@ -127,7 +128,7 @@ private:
     void limit_stream();
     void prepare_source(Image&);
     void quad(Image* image, const Stream* pixels, uint32_t row_words, RectF source, RectF dest, Span clip,
-              uint32_t tint, Blend, Kind, PixelFormat = PixelFormat::RGB565);
+              uint32_t tint, Blend, Kind, PixelFormat = PixelFormat::RGB565, const float* light = nullptr, const Grade* = nullptr);
     void window_quads(std::span<const PresentQuad>);
     void end_frame();
 

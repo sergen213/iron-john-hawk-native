@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <string>
 
 namespace ijh::game {
 using namespace guest;
@@ -34,5 +35,15 @@ int view_width(Aspect a, int window_w, int window_h) {
     case Aspect::Auto: if (window_w > 0 && window_h > 0) ratio = double(window_w) / window_h; break;
     }
     return std::clamp(int(400 * ratio / 8 + 0.5) * 8, 640, 1424);
+}
+std::string level_file(int id) {
+    static constexpr struct { int id; const char* folder; } levels[] = {
+        {101, "1BEACH\\BEACH"}, {102, "1BEACH\\CAVEPOS"}, {103, "1BEACH\\SHIP"}, {104, "1BEACH\\BKBEACH"}, {201, "2CLIFF\\CLIFF"},
+        {301, "3DESERT\\DESERT"}, {302, "3DESERT\\SUBWORLD"}, {303, "3DESERT\\SCRPTMPL"}, {304, "3DESERT\\WRATHPK"},
+        {401, "4JUNGLE\\JUNGLE"}, {402, "4JUNGLE\\BURIAL"}, {403, "4JUNGLE\\SWAMP"}, {501, "5TEMPLE\\LTEMPLE"}, {502, "5TEMPLE\\TRAP"},
+        {601, "6NAZI\\FACTORY"}, {602, "6NAZI\\LAB"}, {603, "6NAZI\\BRIDGE"}, {604, "6NAZI\\ARCHIVE"}, {701, "7DIABLO\\MTDIABLO"},
+        {801, "8KEEP\\KEEP1"}, {802, "8KEEP\\KEEP2"}, {803, "8KEEP\\EBEACH"}};
+    for (const auto& l : levels) if (l.id == id) return std::string("LEVELS\\") + l.folder + "\\LEVEL.TXT";
+    return {};
 }
 } // namespace ijh::game

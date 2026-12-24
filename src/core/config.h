@@ -69,6 +69,7 @@ struct Settings {
     int stick_dead_zone = 20;                     // percent
     double stick_curve = 1.0;                     // exponent, 1 = linear
     bool stick_snap = true;                       // to the eight directions of the game
+    bool stick_direct = false;                    // the stick points where the hero walks on the screen instead of turning him
     int rumble = 50;                              // percent, 0 = off
 
     bool skip_intro = false;

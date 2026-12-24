@@ -73,7 +73,7 @@ template <class S, class V> void visit(S& s, V&& f) {
     f("graphics.contact_shadows", s.contact_shadows, 0, 100);
     f("audio.master", s.master_volume, 0, 100); f("audio.music", s.music_volume, 0, 100); f("audio.effects", s.effects_volume, 0, 100); f("audio.voice", s.voice_volume, 0, 100); f("audio.device", s.audio_device);
     f("input.mouse_sensitivity", s.mouse_sensitivity, 0.1, 10); f("input.controller", s.controller);
-    f("input.stick_dead_zone", s.stick_dead_zone, 0, 90); f("input.stick_curve", s.stick_curve, 0.25, 4); f("input.stick_snap", s.stick_snap); f("input.rumble", s.rumble, 0, 100);
+    f("input.stick_dead_zone", s.stick_dead_zone, 0, 90); f("input.stick_curve", s.stick_curve, 0.25, 4); f("input.stick_snap", s.stick_snap); f("input.stick_direct", s.stick_direct); f("input.rumble", s.rumble, 0, 100);
     f("gameplay.skip_intro", s.skip_intro); f("gameplay.autosaves", s.autosaves, 0, 20);
     f("launcher.skip", s.skip_launcher); f("launcher.language", s.launcher_language); f("launcher.theme", s.launcher_theme);
     f("debug.log_level", s.log_level); f("debug.overlay", s.overlay);

@@ -15,6 +15,7 @@ layout(location = 0) in vec4 a_rect;   // target pixels: x0, y0, x1, y1
 layout(location = 1) in vec4 a_map;    // texel = a_map.xy + target pixel * a_map.zw
 layout(location = 2) in vec4 a_bounds; // texels that may be read: x0, y0, x1, y1
 layout(location = 3) in vec4 a_tint;
+layout(location = 5) in vec4 a_extra;  // see Instance
 layout(location = 4) in uvec3 a_data;  // mode, then width/height (images) or word offset/words per row (streams)
 
 FLAT(0) out vec4 v_map;
@@ -22,6 +23,7 @@ FLAT(1) out vec4 v_bounds;
 FLAT(2) out vec4 v_tint;
 FLAT(3) out uvec3 v_data;
 FLAT(4) out float v_lod;
+FLAT(5) out vec4 v_extra;
 
 void main() {
     vec2 corner = vec2(VERTEX & 1, VERTEX >> 1);
@@ -30,6 +32,7 @@ void main() {
     v_bounds = a_bounds;
     v_tint = a_tint;
     v_data = a_data;
+    v_extra = a_extra;
     v_lod = 0.0;
     if (((a_data.x >> 4) & 7u) == 2u) { // linear: keep the filter footprint inside the source rectangle
         float last_level = float((a_data.x >> 12) & 15u);

@@ -30,6 +30,7 @@ struct Sprite {
     int object = -1;                     // slot of the object it belongs to; -1: tile or unknown
     uint32_t serial = 0;                 // tells two users of one slot apart
     int foot_x = 0, foot_y = 0;          // where the object stands, on the screen
+    int anchor_x = 0, anchor_y = 0;      // where the program puts the picture's origin; for shadows on the floor
     int part = 0;                        // counts the sprites of one object in one picture
     int scan_row = -1;                   // row drawn without red (teleport effect)
     int owner = -1;                      // scenery: index of the sprite it covers
@@ -37,7 +38,7 @@ struct Sprite {
     // Scenery painted over the sprite before it: only this part, which is that sprite's rectangle. w 0: everything.
     int clip_x = 0, clip_y = 0, clip_w = 0, clip_h = 0;
 };
-struct Light { int slot = 0; int x = 0, y = 0, z = 0; std::array<uint8_t, 3> rgb{}; int range = 0; }; // screen coordinates
+struct Light { int slot = 0; bool passing = false; /* made by a script: a shot, a fire; the level's own lights are painted into the map */ int x = 0, y = 0, z = 0; std::array<uint8_t, 3> rgb{}; int range = 0; }; // screen coordinates
 
 struct Overlay {                         // what the scripts drew after the world: health, ammunition, texts
     int x = 0, y = 0, w = 0, h = 0;

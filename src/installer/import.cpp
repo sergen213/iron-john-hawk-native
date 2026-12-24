@@ -203,7 +203,7 @@ Medium ready(Medium seen, const fs::path& scratch, const Context& context) {
 }
 SourceRecord record_of(const MediaInfo& i) {
     std::error_code ec;
-    return {std::string(to_string(i.kind)), fs::absolute(i.path, ec).string(), i.exe_sha256, i.media_bytes};
+    return {std::string(to_string(i.kind)), fs::absolute(i.path, ec).lexically_normal().string(), i.exe_sha256, i.media_bytes};
 }
 
 // ---- supplements ---------------------------------------------------------------------------------------------

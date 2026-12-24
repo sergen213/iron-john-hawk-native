@@ -39,7 +39,12 @@ struct SpriteDraw {
     uint32_t color = 0xffffffff; // RGBA8 little-endian tint, multiplied with the texel
     Blend blend = Blend::Alpha;
     bool linear = true;      // trilinear when the texture has mipmaps; false = nearest texel
+    // A point light: the texel counts fully at (light_x, light_y) and fades to nothing at five times light_range, all in
+    // guest pixels. Drawing something a second time like this, additive and tinted, lights it. 0 = off.
+    float light_x = 0, light_y = 0, light_range = 0;
 };
+
+struct Grade { float gamma = 1, contrast = 1, saturation = 1, sharpness = 0; bool operator==(const Grade&) const = default; }; // sharpness 0 to 1
 
 struct PresentQuad {         // one piece of the final picture, in window pixels
     LayerId layer = 0;       // exactly one of layer/texture is set
@@ -50,6 +55,7 @@ struct PresentQuad {         // one piece of the final picture, in window pixels
     // when reducing. Integer: largest whole multiple of the source that fits dest, centred (see present_rect).
     Filter filter = Filter::Smooth;
     Blend blend = Blend::Opaque;
+    Grade grade;
 };
 
 // Where the quad really ends up in the window: dest, except for Filter::Integer. Map the mouse through this.

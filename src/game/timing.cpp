@@ -3,6 +3,7 @@
 #include "game/game.h"
 #include "runtime/guest.h"
 #include "win32/host.h"
+#include <atomic>
 #include <chrono>
 #include <mutex>
 
@@ -10,13 +11,16 @@ namespace ijh::game {
 using namespace guest;
 namespace {
 addr g_read_clock = 0;
+std::atomic<uint64_t> g_steps{0};
 void read_clock(Call& c) {
+    if (c.r.eip == 0x42b12d) ++g_steps;                          // the start of the level loop
     if (c.r.eip == 0x42b301 || c.r.eip == 0x42b7f9) win32::wait_tick(); // the two waiting loops
     c.r.eax = ref<uint32_t>(0x50e8d4);
 }
 } // namespace
 
 void install_timing(const Settings&) { g_read_clock = hook(0x427760, "read clock", &read_clock, 0, 5); }
+uint64_t level_steps() { return g_steps; }
 Rates rates() {
     using clock = std::chrono::steady_clock;
     static std::mutex m;

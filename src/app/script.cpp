@@ -1,9 +1,13 @@
 #include "app/script.h"
-#include "app/keys.h"
 #include "core/log.h"
 #include "formats/png.h"
+#include "game/game.h"
+#include "input/keys.h"
+#include "input/virtual_pad.h"
 #include "runtime/guest.h"
 #include "win32/host.h"
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_keyboard.h>
 #include <cstring>
 #include <fstream>
 #include <sstream>
@@ -47,7 +51,7 @@ ScriptResult run_script(const fs::path& file, const fs::path& out, FrameStore& f
         if (guest::has_exited() && op != "wait_exit") return wrong("the game has exited");
         int x = 0, y = 0;
         const auto button = [&] { std::string b; s >> b; return b == "right" ? 1 : 0; };
-        const auto key = [&]() -> std::optional<uint32_t> { std::string n; if (s >> std::ws && s.peek() == '"') { s.get(); std::getline(s, n, '"'); } else s >> n; return dik_from_name(n); };
+        const auto key = [&]() -> std::optional<uint32_t> { std::string n; if (s >> std::ws && s.peek() == '"') { s.get(); std::getline(s, n, '"'); } else s >> n; return input::dik_from_name(n); };
         if (op == "wait") { s >> x; sleep(x); }
         else if (op == "move") { s >> x >> y; win32::feed_mouse_motion(x, y); sleep(40); }
         else if (op == "press" || op == "release") { win32::feed_mouse_button(button(), op == "press"); sleep(40); }
@@ -59,8 +63,22 @@ ScriptResult run_script(const fs::path& file, const fs::path& out, FrameStore& f
             if (op == "key") { if (!(s >> x)) x = 100; sleep(x); }
             if (op != "hold") { win32::feed_key(*k, false); sleep(40); }
         }
-        else if (op == "pad") { int p = 0, q = 0; s >> x >> y >> p >> q; win32::feed_joystick(x, y, p, q); sleep(40); }
+        else if (op == "keyboard") {
+            s >> a;
+            SDL_Event e{};
+            e.key.scancode = SDL_GetScancodeFromName(a.c_str());
+            if (e.key.scancode == SDL_SCANCODE_UNKNOWN) return wrong("unknown key in: " + line);
+            if (!(s >> x)) x = 100;
+            for (const bool down : {true, false}) { e.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP; e.key.down = down; SDL_PushEvent(&e); if (down) sleep(x); }
+            sleep(40);
+        }
+        else if (op == "pad") { if (const std::string e = input::virtual_pad(s, sleep); !e.empty()) return wrong(e); }
         else if (op == "ticks") { s >> x; for (const uint64_t end = win32::clock_ticks() + uint64_t(x); win32::clock_ticks() < end && !guest::has_exited();) std::this_thread::sleep_for(1ms); }
+        else if (op == "steps") { // of the level loop
+            s >> x;
+            const uint64_t end = game::level_steps() + uint64_t(x);
+            for (int ms = 0; game::level_steps() < end && !guest::has_exited(); ms += 2) { if (ms > 60000) return wrong("no level is running"); sleep(2); }
+        }
         else if (op == "change") { s >> x; if (!frames.wait_change(frames.changed(), std::chrono::milliseconds(x))) return wrong("the picture did not change"); }
         else if (op == "stable") {
             s >> x >> y;

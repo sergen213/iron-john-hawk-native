@@ -1,5 +1,6 @@
 #include "app/options.h"
 #include "core/log.h"
+#include "game/game.h"
 #include <algorithm>
 #include <charconv>
 #include <cstring>
@@ -121,7 +122,11 @@ CommandLine parse(int argc, char** argv, Paths& paths, Settings& s) {
         else if (a == "--script") c.script = value(i);
         else if (a == "--output") c.output_dir = value(i);
         else if (a == "--headless") c.headless = true;
-        else if (a == "--level") c.game_arguments = value(i);
+        else if (a == "--level") {
+            const auto v = value(i);
+            const auto file = game::level_file(std::atoi(v.c_str()));
+            if (file.empty()) c.error = "unknown level: " + v; else c.game_arguments = file;
+        }
         else if (a == "--check-scene") c.check_scene = true;
         else c.error = "unknown option: " + a;
     }

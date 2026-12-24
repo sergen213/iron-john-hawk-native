@@ -19,6 +19,7 @@ FLAT(1) in vec4 v_bounds;
 FLAT(2) in vec4 v_tint;
 FLAT(3) in uvec3 v_data;
 FLAT(4) in float v_lod;
+FLAT(5) in vec4 v_extra;
 
 layout(location = 0, index = 0) out vec4 out_color;
 layout(location = 0, index = 1) out vec4 out_keep;
@@ -98,6 +99,25 @@ vec3 stream_smooth() { // bicubic, limited to the range of the four nearest pixe
     return clamp(sum, least, most);
 }
 
+vec3 sharpened(vec3 c, float amount) { // against the four neighbours in the window, kept between the extremes around
+    vec2 at = position;
+    vec3 sum = vec3(0.0), least = c, most = c;
+    for (int i = 0; i < 4; ++i) {
+        position = at + vec2(i == 0 ? 1.0 : i == 1 ? -1.0 : 0.0, i == 2 ? 1.0 : i == 3 ? -1.0 : 0.0) * v_map.zw;
+        vec3 n = image_color().rgb;
+        sum += n; least = min(least, n); most = max(most, n);
+    }
+    position = at;
+    return clamp(c + (c - 0.25 * sum) * 1.5 * amount, least, most);
+}
+
+vec3 graded(vec3 c) {
+    if (v_extra.w > 0.0) c = sharpened(c, v_extra.w);
+    c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, v_extra.z);
+    c = (c - 0.5) * v_extra.y + 0.5;
+    return pow(clamp(c, 0.0, 1.0), vec3(1.0 / v_extra.x));
+}
+
 void main() {
     position = v_map.xy + gl_FragCoord.xy * v_map.zw;
     kind = (v_data.x >> 4) & 7u;
@@ -106,6 +126,11 @@ void main() {
              : kind < STREAM  ? image_color()
              : kind == STREAM ? vec4(stream_pixel(nearest_texel()), 1.0)
                               : vec4(stream_smooth(), 1.0);
+    if ((v_data.x & 0x10000u) != 0u) c.rgb = graded(c.rgb);
+    if ((v_data.x & 0x800u) != 0u) { // the program's own falloff, r / (r + d) out to d = 5 r, brought down to zero there
+        float d = distance(gl_FragCoord.xy, v_extra.xy);
+        c *= max(v_extra.z / (v_extra.z + d) - 1.0 / 6.0, 0.0) * 1.2;
+    }
     if (blend != OPAQUE) c *= vec4(v_tint.rgb * v_tint.a, v_tint.a);
     if (blend == OPAQUE) {
         out_color = vec4(c.rgb * v_tint.rgb, 1.0);

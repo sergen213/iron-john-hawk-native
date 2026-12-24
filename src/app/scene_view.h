@@ -19,8 +19,9 @@ public:
     SceneFrame draw(Canvas&, int64_t now, double scale);
     void release(Canvas&);
 private:
-    struct Texture { TextureId id = 0; int factor = 1; uint64_t used = 0; size_t bytes = 0; };
+    struct Texture { TextureId id = 0; float factor = 1; int pad = 0; /* game pixels around the picture */ uint64_t used = 0; size_t bytes = 0; };
     const Texture& texture(Canvas&, const scene::Image&);
+    void upload_shadow(Canvas&, const scene::Image&, Texture&);
     void evict(Canvas&);
 
     const Settings& settings_;
@@ -28,7 +29,7 @@ private:
     std::unordered_map<uint64_t, Texture> textures_;
     LayerId layer_ = 0;
     int layer_w_ = 0, layer_h_ = 0, layer_scale_ = 0;
-    TextureId overlay_ = 0;
+    TextureId overlay_ = 0, blob_ = 0;
     int overlay_w_ = 0, overlay_h_ = 0;
     const scene::Scene* overlay_of_ = nullptr;
     uint64_t frame_ = 0;

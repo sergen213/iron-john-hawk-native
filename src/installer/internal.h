@@ -172,6 +172,27 @@ std::vector<AudioTrack> device_tracks(const fs::path& device);
 bool disc_present(const fs::path& device);
 
 // ---- archives ----------------------------------------------------------------------------------------------
+// RAR 3 and 4; see rar.cpp.
+struct RarFile {
+    std::string name; // as written: with either slash, and not checked
+    uint64_t size = 0, packed = 0, at = 0;
+    uint32_t crc = 0;
+    uint8_t version = 0;
+    bool stored = false, solid = false, encrypted = false, link = false;
+};
+bool is_rar4(const ByteSource&);
+class RarArchive {
+public:
+    explicit RarArchive(Source);
+    ~RarArchive();
+    const std::vector<RarFile>& files() const { return files_; }
+    void extract(size_t index, const Sink&); // checks size and CRC; the sink may throw to stop early
+private:
+    struct State;
+    Source source_;
+    std::vector<RarFile> files_;
+    std::unique_ptr<State> state_;
+};
 struct Member { std::string path; uint64_t size = 0; };
 bool looks_like_archive(const fs::path&);
 std::vector<Member> list_archive(const fs::path&, const Context&); // files only, checked names, without macOS debris

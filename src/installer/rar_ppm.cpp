@@ -120,6 +120,7 @@ void PpmModel::glue_free_blocks() {
         }
         free_[size_t(i)] = 0;
     }
+    if (units_lo_ < units_hi_) cell(units_lo_).next = 0; // a mark left from before the restart would mislead
     for (int32_t i = first; i != 0; i = cell(i + 1).next) {
         if (cell(i).next != kFreeMark) continue;
         uint32_t units = word(cell(i));
@@ -278,6 +279,7 @@ void PpmModel::restart() {
     order_fall_ = max_order_;
     run_ = initial_run_;
     success_ = 0;
+    previous_ = 0; // the model forgets the last symbol too; rardecode does not, WinRAR does
     restart_memory();
     context_ = new_context({}, 0);
     cell(context_).symbol = 255;

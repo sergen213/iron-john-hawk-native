@@ -488,7 +488,8 @@ VulkanCanvas::Target* VulkanCanvas::target_for(VkFormat format) {
         {1, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(Instance, map)},
         {2, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(Instance, bounds)},
         {3, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(Instance, tint)},
-        {4, 0, VK_FORMAT_R32G32B32_UINT, offsetof(Instance, mode)}};
+        {4, 0, VK_FORMAT_R32G32B32_UINT, offsetof(Instance, mode)},
+        {5, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(Instance, extra)}};
     VkPipelineVertexInputStateCreateInfo input{.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
     input.vertexBindingDescriptionCount = 1;
     input.pVertexBindingDescriptions = &binding;
