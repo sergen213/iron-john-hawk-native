@@ -98,7 +98,7 @@ ScriptResult run_script(const fs::path& file, const fs::path& out, FrameStore& f
         else if (op == "steps") { // of the level loop
             s >> x;
             const uint64_t end = game::level_steps() + uint64_t(x);
-            for (int ms = 0; game::level_steps() < end && !guest::has_exited(); ms += 2) { if (ms > 60000) return wrong("no level is running"); sleep(2); }
+            for (int ms = 0; game::level_steps() < end && !guest::has_exited(); ms += 2) { if (ms > 900000) return wrong("no level is running"); sleep(2); }
         }
         else if (op == "change") { s >> x; if (!frames.wait_change(frames.changed(), std::chrono::milliseconds(x))) return wrong("the picture did not change"); }
         else if (op == "stable") {

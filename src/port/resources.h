@@ -22,6 +22,8 @@ void give_up(const std::string& message);        // the original's error message
 addr allocate_quietly(uint32_t bytes);           // 0 if there is none left [0x40b804]
 addr allocate(uint32_t bytes);                   // [0x40b898]
 void release(addr& block);                       // and clears the pointer [0x40b8f8]
+int32_t& used_memory();                          // for messages; both counts are in bytes [0x40b7bc]
+int32_t& free_memory();                          // supposed to be left of 14 MB [0x40b7c4]
 
 #pragma pack(push, 1)
 // ---- archives: resources_archive.cpp --------------------------------------------------------------------------------
@@ -142,23 +144,33 @@ void close(files::Stream);                       // [0x407c1c]
 const ArchiveRecord* find(files::Stream, const char* name); // [0x407fdc]
 const ArchiveRecord* check_and_find(files::Stream, const char* name); // reads the header first [0x408414, 0x408474]
 addr read(files::Stream, const char* name, uint32_t& bytes); // [0x4084b8]
+void close_all();                                // [0x40795c]
 } // namespace archive
 
 // The original copies archives that it reads from the disc to the hard disk. [0x4063b4]
 void use_copy_on_disk(char* path);               // of an archive; changed to the copy's
+void use_copy_of_level(const char* archive);     // [0x4065bc]
 
+File::Kind find_file(const char* name, char* path, char* inside); // [0x41841c]
 File* open_file(char* name, const char* mode);   // turns the name into capitals [0x418750]
 int close_file(File*);                           // [0x418b8c]
 int seek(File&, int32_t offset, uint32_t whence); // [0x418c00]
 int32_t tell(const File&);                       // [0x418c58]
 uint32_t read(File&, void* to, uint32_t size, uint32_t count); // [0x418c78]
 int get(File&);                                  // [0x418d24]
+void unget(int c, File&);                        // [0x418ed4]
+void begin_count();                              // of what is read, for the loading bar [0x4180cc]
+int32_t read_so_far(uint32_t what);              // 0: all, 1: read as bytes, 2: as characters [0x4180e0]
 bool at_end(const File&);                        // [0x418e48]
 template <class T> T read(File& f) { T v{}; read(f, &v, sizeof v, 1); return v; }
 
 enum class PictureKind : int8_t { Tga, Sprite, OldSprite, Rle }; // numbers of the original
 bool picture_kind(const char* name, PictureKind&); // by its extension [0x42f52c]
 bool load(File&, PictureKind, Surface&);         // [0x42f628]
+bool load_file(addr name, Surface&);             // [0x42f5b0]
+bool add_picture_file(char* path, uint16_t& number); // to the cache [0x4040dc]
+void remove_picture(uint32_t number);            // [0x404378]
+void end_cache();                                // [0x4040c8]
 void release_pixels(Surface&);                   // [0x42f718]
 
 uint32_t write(File&, const void* from, uint32_t size, uint32_t count); // [0x418d08]
@@ -169,15 +181,21 @@ int32_t next_keyword(LevelText&);                // number in the list, -1: anot
 int32_t read_number(LevelText&);                 // [0x4051a0]
 bool read_number_if_any(LevelText&, int32_t&);   // [0x405254]
 int32_t read_truth(LevelText&);                  // [0x405400]
+float read_decimal(LevelText&);                  // [0x405344]
 addr read_text(LevelText&);                      // [0x4054b4]
 
 bool load_animation(char* name, ObjectType&, int action); // a GAV file [0x411704]
 void free_type(ObjectType&);                     // [0x40ca80]
+bool read_type(LevelText&, ObjectType&);         // [0x413478]
 inline ObjectType& object_type(uint32_t n) { return ref<ObjectType>(0x471fb8 + n * addr(sizeof(ObjectType))); }
 
 // What the comparisons need: memory outside of the program's data that a function changes.
 using Outputs = std::vector<Function::Output>;
 inline Function::Output whole(addr text) { return {text, text ? uint32_t(std::char_traits<char>::length(ptr<char>(text))) + 1 : 0}; }
+
+void level_text(LevelText&, Outputs&);           // everything that reading on changes
+Function::Output cached_pictures();
+void everything_of(const ObjectType&, Outputs&); // that freeing it changes
 
 // The list of loaded sounds, which animations add to.
 inline Function::Output sounds() { return {ref<addr>(0x50e814), ref<addr>(0x50e814) ? ref<uint32_t>(0x50e81c) * 16 : 0}; }

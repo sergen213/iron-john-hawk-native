@@ -1,4 +1,5 @@
 // Types of objects, as the description of a level gives them: script, events, first values of variables and animations.
+#include "port/levels.h"
 #include "port/resources.h"
 #include <cstring>
 
@@ -17,15 +18,6 @@ constexpr uint8_t kNothing = 0xff;
 
 int16_t read_short(LevelText& t) { return int16_t(read_number(t)); }
 KeywordInType next(LevelText& t) { return KeywordInType(next_keyword(t)); }
-bool load_script(addr name, uint32_t& number) {   // [0x41b324]
-    static const addr place = alloc(4);
-    ref<uint32_t>(place) = number;
-    Regs r{};
-    r.eax = name; r.edx = place;
-    const bool loaded = call_with(0x41b324, r);
-    number = ref<uint32_t>(place);
-    return loaded;
-}
 // Nothing special follows a frame but the next one.
 void clear_branches(AnimationFrame& frame, int action, int direction, int number) {
     std::memset(frame.branches, kNothing, sizeof frame.branches);
@@ -172,7 +164,7 @@ struct TypeReader {
     void script() {
         const addr name = read_text(text);
         uint32_t number = type.script;
-        if (!load_script(name, number)) complain(text, std::string("Unable to load script ") + ptr<char>(name));
+        if (!level::load_module(ptr<char>(name), number)) complain(text, std::string("Unable to load script ") + ptr<char>(name));
         type.script = number;
     }
     bool read() {
@@ -218,6 +210,8 @@ struct TypeReader {
         }
     }
 };
+} // namespace
+
 bool read_type(LevelText& text, ObjectType& type) {
     use_keywords(text, kKeywords, kKeywordCount);
     TypeReader reader{text, type};
@@ -228,11 +222,10 @@ bool read_type(LevelText& text, ObjectType& type) {
     return reader.read();
 }
 
+namespace {
 void reader(const Call& c, Outputs& out) {
-    const LevelText& t = ref<LevelText>(c.r.eax);
-    out.push_back({c.r.eax, sizeof t});
+    level_text(ref<LevelText>(c.r.eax), out);
     out.push_back(sounds());
-    if (t.compiled) out.push_back({t.in.value, sizeof(File)});
 }
 // As if the type were still there from the level before.
 void vary(std::mt19937&, Regs& r) { ObjectType& type = ref<ObjectType>(r.edx); type.used = type.persistent = 1; }

@@ -1,6 +1,7 @@
 // The level loop (0x42b11c) reads the 72 Hz clock through 0x427760 at its start and then again and again until five
 // ticks have passed: 14.4 pictures a second. Menus show pictures as fast as they can. Both now sleep; neither can tell.
 #include "game/game.h"
+#include "port/levels_moments.h"
 #include "runtime/guest.h"
 #include "win32/host.h"
 #include <atomic>
@@ -30,11 +31,13 @@ void log_state() {
         ref<int32_t>(0x512428), ref<int32_t>(0x512424), count, ref<double>(kObjects + 0x0c), ref<double>(kObjects + 0x14), ref<double>(kObjects + 0x1c), h) << std::flush;  // the process ends without destructors
 }
 void read_clock(Call& c) {
-    if (c.r.eip == 0x42b12d) {                                   // the start of the level loop
+    using port::level::Moment;
+    const Moment m = port::level::moment(c.r.eip);
+    if (m == Moment::StepBegins) {
         ++g_steps;
         if (g_state_log.is_open()) log_state();
     }
-    if (c.r.eip == 0x42b301 || c.r.eip == 0x42b7f9) win32::wait_tick(); // the two waiting loops
+    if (m == Moment::StepWaits) win32::wait_tick();
     c.r.eax = ref<uint32_t>(0x50e8d4);
 }
 } // namespace

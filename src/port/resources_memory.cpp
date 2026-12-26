@@ -10,10 +10,14 @@ using namespace guest;
 namespace {
 constexpr uint32_t kHeader = 4;
 bool ready() { return ref<uint32_t>(0x4467f4); }
+} // namespace
+int32_t& used_memory() { return ref<int32_t>(0x469348); }
+int32_t& free_memory() { return ref<int32_t>(0x46934c); }
+namespace {
 // Any thread. The original has a lock for these two.
 void count(int32_t bytes) {
-    std::atomic_ref(ref<int32_t>(0x46934c)).fetch_sub(bytes); // what is supposed to be left of 14 MB; nothing depends on it
-    std::atomic_ref(ref<int32_t>(0x469348)).fetch_add(bytes);
+    std::atomic_ref(free_memory()).fetch_sub(bytes);
+    std::atomic_ref(used_memory()).fetch_add(bytes);
 }
 } // namespace
 

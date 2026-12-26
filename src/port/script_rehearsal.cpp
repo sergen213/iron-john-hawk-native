@@ -16,20 +16,15 @@ constexpr addr kCode = 0x401000, kCodeEnd = 0x43f000, kRelocations = 0x514000, k
 constexpr addr kData = 0x441000, kDataEnd = 0x514000;
 constexpr uint32_t kArena = 1 << 18;      // for the memory that is taken during a rehearsal
 
-// How a parameter of an effect is written down. An address of the caller's own variable means nothing, but its contents may.
-enum class Read : uint8_t { No, Full, Half, Byte, Text, HalfAt, FullAt, Parameters };
-enum class Answer : uint8_t { Nothing, Truth, Few, Level, Address, Memory };
-enum class Gives : uint8_t { Nothing, NumberAtEdx, NumberAtEbx, NumberAtEax, PictureAtEdx, ZeroAtEax };
-struct Effect {
-    addr where;
-    const char* name;
-    Read eax = Read::No, edx = Read::No, ebx = Read::No, ecx = Read::No;
-    Answer answer = Answer::Nothing;
-    Gives gives = Gives::Nothing;
-    uint8_t stack = 0;                    // 16-bit or 32-bit parameters on the stack, which the function removes
-    uint32_t wide = 0;                    // bit set of those with 32 bits
-};
 using enum Read;
+// A script waits until a key goes down or up, so now and then one does.
+uint32_t change_keys(const Regs&, uint32_t chance) {
+    constexpr addr kKeys = 0x468dd0;      // one byte for each, not 0 while it is down
+    constexpr uint32_t kCount = 0x80;
+    if (chance % 4 == 0) std::memset(ptr(kKeys), 0, kCount);
+    if (chance % 8 == 1) ref<uint8_t>(kKeys + (chance >> 8) % kCount) = 1;
+    return 0;
+}
 constexpr addr kMessage = 0x40697c, kGiveUp = 0x406a7c;       // (format, ...) on the stack
 constexpr Effect kEffects[] = {
     {kMessage, "message"}, {kGiveUp, "give up"},
@@ -57,24 +52,42 @@ constexpr Effect kEffects[] = {
     {0x4058f0, "close", Half}, {0x40593c, "write", HalfAt, Full, Full, Half}, {0x405964, "read", No, Full, Full, Half, Answer::Nothing, Gives::NumberAtEax},
     {0x4339c4, "delete a file", Text}, {0x41926c, "delete a store", Text}, {0x40a190, "write a setting", Text, Text, Full, Text},
     {0x4297d8, "dialog for saving", Full, No, No, No, Answer::Truth}, {0x42985c, "dialog for loading", Full, No, No, No, Answer::Truth}, {0x4298b8, "dialog for options"},
-    {0x40add4, "read the keyboard"}, {0x426530, "save a picture of the screen"},
+    {.where = 0x40add4, .name = "read the keyboard", .invent = change_keys}, {0x426530, "save a picture of the screen"},
     {0x40c694, "start the pointer"}, {0x40c820, "read the pointer"}, {0x40c754, "draw the pointer"}, {0x40c6ec, "stop the pointer"},
     {0x41e354, "run a procedure", Full, Full, Full, Parameters}, {0x4264bc, "tell an object", Full, Full, Parameters}, {0x426488, "run its own procedure", Full, Full, Parameters},
 };
 
 enum class Phase : uint8_t { Outside, Ours, Theirs };
-struct Notebook { Phase phase = Phase::Outside; std::vector<std::string> notes; uint32_t taken = 0; uint64_t seed = 0; };
-thread_local Notebook t_book;
-addr g_copy = 0, g_arena = 0, g_trampolines = 0;
-std::map<addr, addr> g_beginnings;        // of functions whose entry in the copy leads elsewhere: code that runs them there
-struct Checked { Function f; std::atomic<uint64_t> calls{0}; };
-std::deque<Checked> g_checked;
+} // namespace
+struct Table {
+    addr copy = 0, trampolines = 0;
+    std::unordered_map<addr, const Effect*> effects;
+    std::map<addr, addr> beginnings;      // of functions whose entry in the copy leads elsewhere: code that runs them there
 
-addr in_copy(addr a) { return a - kCode + g_copy; }
-addr original_of(addr a) {
-    if (const auto it = g_beginnings.find(a); it != g_beginnings.end()) return it->second;
-    return a >= kCode && a < kCodeEnd ? in_copy(a) : a;
-}
+    addr in_copy(addr a) const { return a - kCode + copy; }
+    bool holds(addr a) const { return a >= copy && a < copy + (kCodeEnd - kCode); }
+    addr original_of(addr a) const {
+        if (const auto it = beginnings.find(a); it != beginnings.end()) return it->second;
+        return a >= kCode && a < kCodeEnd ? in_copy(a) : a;
+    }
+    const Effect* effect_at(addr where) const {
+        const auto it = effects.find(where);
+        return it == effects.end() ? nullptr : it->second;
+    }
+};
+namespace {
+struct Notebook { Phase phase = Phase::Outside; const Table* table = nullptr; std::vector<std::string> notes; uint32_t taken = 0; uint64_t seed = 0; };
+thread_local Notebook t_book;
+std::vector<uint8_t> g_untouched;         // the code before the first hook
+addr g_arena = 0;
+std::deque<Table> g_tables;               // the first is that of the scripts
+// A thunk knows only its name, so each gets one that nobody else has: the address of the function.
+struct Checked { Function f; std::string name; addr thunk; std::atomic<uint64_t> calls{0}; };
+std::deque<Checked> g_checked;
+struct Noted { const Effect* effect; std::string name; };
+std::deque<Noted> g_noted;
+std::unordered_map<const char*, const Effect*> g_noted_by_name;
+std::unordered_map<const char*, Checked*> g_checked_by_name;
 void jump(addr at, addr to) {
     ref<uint8_t>(at) = 0xe9;
     const uint32_t distance = to - (at + 5);
@@ -85,7 +98,9 @@ uint32_t pass(addr function, const Regs& r, const uint32_t* a, int count) {
     case 0: return call_with(function, r);
     case 1: return call_with(function, r, {a[0]});
     case 2: return call_with(function, r, {a[0], a[1]});
-    default: return call_with(function, r, {a[0], a[1], a[2]});
+    case 3: return call_with(function, r, {a[0], a[1], a[2]});
+    case 4: return call_with(function, r, {a[0], a[1], a[2], a[3]});
+    default: return call_with(function, r, {a[0], a[1], a[2], a[3], a[4]});
     }
 }
 
@@ -96,6 +111,7 @@ uint32_t scatter(uint64_t x) {            // splitmix64
 // Texts of scripts must be equal. For its own messages the original has other words than we.
 std::string printed(const uint32_t* a) { return std::strcmp(ptr<const char>(a[0]), "%s") == 0 ? ptr<const char>(a[1]) : ""; }
 void write_down(std::string& to, Read how, uint32_t v) {
+    if (t_book.table->holds(v)) v = v - t_book.table->copy + kCode;              // the address of a function, named by the copy
     switch (how) {
     case No: return;
     case Full: to += std::format(" {:#x}", v); return;
@@ -112,13 +128,25 @@ void write_down(std::string& to, Read how, uint32_t v) {
     }
     }
 }
+// What a function does without end would fill the memory.
+void check_end() {
+    constexpr size_t kMost = 200'000;
+    if (t_book.notes.size() < kMost) return;
+    log::error(log::Cat::Simulation, "a rehearsal does not end; its last effects: {}, {}", t_book.notes[kMost - 2], t_book.notes[kMost - 1]);
+    constexpr uint32_t kExitCode = 5;
+    request_exit(kExitCode);
+    exit_thread(kExitCode);
+}
 uint32_t note(const Effect& e, const Regs& r, const uint32_t* stack) {
+    check_end();
     std::string text = e.name;
+    if (!*e.name || (e.where == kMessage && printed(stack).empty())) return 0; // the latter are remarks for the program's own log
     if (e.where == kMessage || e.where == kGiveUp) text += " " + printed(stack);
     write_down(text, e.eax, r.eax); write_down(text, e.edx, r.edx); write_down(text, e.ebx, r.ebx); write_down(text, e.ecx, r.ecx);
     for (int n = 0; n < e.stack; ++n) write_down(text, e.wide >> n & 1 ? Full : Half, stack[n]);
     const uint32_t chance = scatter(t_book.seed + t_book.notes.size());
     t_book.notes.push_back(std::move(text));
+    if (e.invent) return e.invent(r, chance);
     switch (e.gives) {
     case Gives::Nothing: break;
     case Gives::NumberAtEdx: ref<uint16_t>(r.edx) = uint16_t(chance >> 8 & 0x3f); break;
@@ -140,28 +168,39 @@ uint32_t note(const Effect& e, const Regs& r, const uint32_t* stack) {
     t_book.taken += (r.eax + 15) & ~15u;
     return g_arena + at;
 }
-const Effect* effect_at(addr where) {
-    static const auto all = [] { std::unordered_map<addr, const Effect*> m; for (const Effect& e : kEffects) m[e.where] = &e; return m; }();
-    const auto it = all.find(where);
-    return it == all.end() ? nullptr : it->second;
-}
-void on_effect(Call& c) {
-    static const auto all = [] { std::unordered_map<const char*, const Effect*> m; for (const Effect& e : kEffects) m[e.name] = &e; return m; }();
-    c.r.eax = note(*all.at(c.name), c.r, c.args);
-}
+void on_effect(Call& c) { c.r.eax = note(*g_noted_by_name.at(c.name), c.r, c.args); }
 // A function of the original that we have rewritten, called by the rehearsing original.
 void on_checked(Call& c) {
-    Checked& k = *std::ranges::find(g_checked, c.name, [](const Checked& x) { return x.f.name; });
+    Checked& k = *g_checked_by_name.at(c.name);
     const uint64_t n = k.calls++;
     const bool now = t_book.phase == Phase::Theirs && (n < 2000 || n % 64 == 0);
-    c.r.eax = pass(now ? k.f.where : original_of(k.f.where), c.r, c.args, k.f.stack_arguments);
+    c.r.eax = pass(now ? k.f.where : t_book.table->original_of(k.f.where), c.r, c.args, k.f.stack_arguments);
+}
+void lead_to_checked(Table& t, const Checked& k) {
+    const Function& f = k.f;
+    const addr entry = t.in_copy(f.where), beginning = t.trampolines + addr(t.beginnings.size()) * 32;
+    const bool effect = t.effect_at(f.where);
+    // An effect's entry has been overwritten already, but its first instructions hold no addresses within the code.
+    std::memcpy(ptr(beginning), effect ? &g_untouched[f.where - kCode] : ptr<uint8_t>(entry), f.prologue);
+    if (const addr call = beginning + f.prologue - 5; ref<uint8_t>(call) == 0xe8) {              // the last of them may be a call
+        const uint32_t distance = ref<uint32_t>(call + 1) + entry - beginning;
+        std::memcpy(ptr<uint8_t>(call) + 1, &distance, 4);
+    }
+    jump(beginning + f.prologue, entry + f.prologue);
+    t.beginnings[f.where] = beginning;
+    if (!effect) jump(entry, k.thunk);
 }
 
 struct Range { addr where; uint32_t bytes; };
-std::vector<Range> ranges() {             // that a script changes; the first is compared without what other threads write
+std::vector<Range> ranges(const Subject& s, const Regs& entry) {               // that a function changes; the first is compared without what other threads write
     static const addr seed = call_with(0x434f65, Regs{});     // of the program's random numbers
     std::vector<Range> r{{kData, kDataEnd - kData}, {seed, 4}, {g_arena, t_book.taken}};
     if (map().used && map().cells) r.push_back({map().cells, uint32_t(map().columns) * map().rows * 4});
+    if (s.outputs) {
+        std::vector<Function::Output> more;
+        s.outputs(entry, more);
+        for (const auto& m : more) if (m.where && m.bytes) r.push_back({m.where, m.bytes});
+    }
     return r;
 }
 using Image = std::vector<std::vector<uint8_t>>;
@@ -190,9 +229,11 @@ bool rehearse(const Subject& s, const Regs& entry, uint32_t* stack, bool tell = 
     if (buffers.size() == depth) buffers.emplace_back();
     auto& [before, ours] = buffers[depth++];
     Notebook outer = std::exchange(t_book, {});
+    const Table& table = s.effects ? *s.effects : g_tables.front();
+    t_book.table = &table;
     t_book.taken = outer.taken;
     t_book.seed = scatter(++count) * uint64_t(0x100000001);
-    const std::vector<Range> where = ranges();
+    const std::vector<Range> where = ranges(s, entry);
     save(before, where);
 
     t_book.phase = Phase::Ours;
@@ -208,7 +249,7 @@ bool rehearse(const Subject& s, const Regs& entry, uint32_t* stack, bool tell = 
 
     t_book.notes.clear(); t_book.taken = outer.taken;
     t_book.phase = Phase::Theirs;
-    const uint32_t their_result = pass(original_of(s.where), entry, stack, s.stack_arguments);
+    const uint32_t their_result = pass(table.original_of(s.where), entry, stack, s.stack_arguments);
     std::string text;
     int bytes = 0;
     differences(ours, where, [&](addr a, uint8_t v) { if (bytes++ < 6) text += std::format(" {:#x}: {:02x} instead of {:02x}", a, v, ref<uint8_t>(a)); });
@@ -230,42 +271,63 @@ bool rehearse(const Subject& s, const Regs& entry, uint32_t* stack, bool tell = 
 } // namespace
 
 void prepare() {
-    g_copy = alloc_pages(kCodeEnd - kCode, true);
-    g_trampolines = alloc_pages(0x1000, true);
+    g_untouched.assign(ptr<uint8_t>(kCode), ptr<uint8_t>(kCodeEnd));
     g_arena = alloc(kArena);
-    std::memcpy(ptr(g_copy), ptr(kCode), kCodeEnd - kCode);
+    make_table({kEffects});
+}
+std::span<const Effect> script_effects() { return kEffects; }
+const Table* make_table(std::initializer_list<std::span<const Effect>> lists) {
+    if (!comparing()) return nullptr;
+    Table& t = g_tables.emplace_back();
+    t.copy = alloc_pages(kCodeEnd - kCode, true);
+    t.trampolines = alloc_pages(0x2000, true);
+    std::ranges::copy(g_untouched, ptr<uint8_t>(t.copy));
     // Addresses of code within the code: tables of jumps and the like. The program's table of relocations names them.
     for (addr p = kRelocations; p + 8 <= kRelocationsEnd && ref<uint32_t>(p + 4) >= 8; p += ref<uint32_t>(p + 4))
         for (addr q = p + 8; q < p + ref<uint32_t>(p + 4); q += 2) {
             const uint16_t e = ref<uint16_t>(q);
             const addr place = 0x400000 + ref<uint32_t>(p) + (e & 0xfff);
             if (e >> 12 != 3 || place < kCode || place >= kCodeEnd) continue;
-            uint32_t& v = ref<uint32_t>(in_copy(place));
-            if (v >= kCode && v < kCodeEnd) v = in_copy(v);
+            uint32_t& v = ref<uint32_t>(t.in_copy(place));
+            if (v >= kCode && v < kCodeEnd) v = t.in_copy(v);
         }
-    for (const Effect& e : kEffects) jump(in_copy(e.where), make_thunk(e.name, &on_effect, e.stack * 4u));
+    for (const auto& list : lists) for (const Effect& e : list) t.effects[e.where] = &e;
+    for (const auto& [where, e] : t.effects) {
+        const Noted& n = g_noted.emplace_back(e, std::format("effect {:#x}", where));
+        g_noted_by_name[n.name.c_str()] = e;
+        jump(t.in_copy(where), make_thunk(n.name.c_str(), &on_effect, e->stack * 4u));
+    }
+    for (const Checked& k : g_checked) lead_to_checked(t, k);
+    return &t;
 }
-bool comparing() { return g_copy != 0; }
+std::optional<uint32_t> note(const std::string& what) {
+    if (t_book.phase == Phase::Outside) return {};
+    check_end();
+    const uint32_t chance = scatter(t_book.seed + t_book.notes.size());
+    t_book.notes.push_back(what);
+    return chance;
+}
+bool silent() { return t_book.phase == Phase::Theirs; }
+addr in_rehearsal(const Table& t, addr function) { return t.original_of(function); }
+bool comparing() { return !g_untouched.empty(); }
 bool active() { return t_book.phase == Phase::Ours; }
 void check_on_the_way(const Function& f) {
-    const addr entry = in_copy(f.where), beginning = g_trampolines + addr(g_beginnings.size()) * 32;
-    // An effect's entry has been overwritten already, but its first instructions hold no addresses within the code.
-    std::memcpy(ptr(beginning), ptr(f.where), f.prologue);
-    jump(beginning + f.prologue, entry + f.prologue);
-    g_beginnings[f.where] = beginning;
-    if (effect_at(f.where)) return;
-    g_checked.emplace_back().f = f;
-    jump(entry, make_thunk(f.name, &on_checked, f.callee_pops ? f.stack_arguments * 4u : 0));
+    Checked& k = g_checked.emplace_back();
+    k.f = f;
+    k.name = std::format("checked {:#x}", f.where);
+    k.thunk = make_thunk(k.name.c_str(), &on_checked, f.callee_pops ? f.stack_arguments * 4u : 0);
+    g_checked_by_name[k.name.c_str()] = &k;
+    for (Table& t : g_tables) lead_to_checked(t, k);
 }
 uint32_t call(addr function, const Regs& r, std::initializer_list<uint32_t> stack) {
-    if (const Effect* const e = effect_at(function)) return note(*e, r, stack.begin());
-    return call_with(original_of(function), r, stack);
+    if (const Effect* const e = t_book.table->effect_at(function)) return note(*e, r, stack.begin());
+    return call_with(t_book.table->original_of(function), r, stack);
 }
 bool prove(const Subject& s, Call& c, addr original) {
     const Regs entry = c.r;
     const bool good = rehearse(s, entry, c.args);
     c.r = entry;
-    if (t_book.phase == Phase::Theirs) c.r.eax = pass(original_of(s.where), entry, c.args, s.stack_arguments);
+    if (t_book.phase == Phase::Theirs) c.r.eax = pass(t_book.table->original_of(s.where), entry, c.args, s.stack_arguments);
     else if (good) s.run(c);
     else c.r.eax = pass(original, entry, c.args, s.stack_arguments);
     return good;

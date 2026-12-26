@@ -21,6 +21,8 @@ std::mutex g_mutex;                         // the devices and everything the ap
 std::vector<Device*> g_devices;
 std::array<uint8_t, 256> g_keys{};
 std::array<uint8_t, 4> g_buttons{};
+bool g_keeps_keys = false;                  // for keep_keys
+std::vector<KeyChange> g_kept_keys;
 int32_t g_dx = 0, g_dy = 0, g_wheel = 0;
 uint32_t g_sequence = 0;
 addr g_di_vtable = 0, g_device_vtable = 0;
@@ -117,7 +119,11 @@ void feed_key(uint32_t dik, bool down) {
     const uint8_t v = down ? 0x80 : 0;
     if (std::exchange(g_keys[dik], v) == v) return; // DirectInput does not repeat
     for (Device* d : g_devices) if (d->kind == Kind::Keyboard) queue(*d, dik, v);
+    if (g_keeps_keys) g_kept_keys.push_back({uint8_t(dik), down});
 }
+void keep_keys(bool on) { std::lock_guard l(g_mutex); g_keeps_keys = on; g_kept_keys.clear(); }
+std::vector<KeyChange> take_keys() { std::lock_guard l(g_mutex); return std::exchange(g_kept_keys, {}); }
+std::array<uint8_t, 256> held_keys() { std::lock_guard l(g_mutex); return g_keys; }
 void feed_mouse_motion(int dx, int dy) { std::lock_guard l(g_mutex); g_dx += dx; g_dy += dy; }
 void feed_mouse_button(int button, bool down) { std::lock_guard l(g_mutex); if (button >= 0 && button < 4) g_buttons[size_t(button)] = down ? 0x80 : 0; }
 void release_all_input() {

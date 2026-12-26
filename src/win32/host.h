@@ -1,9 +1,12 @@
 #pragma once
 // Boundary between the guest's Windows API (guest threads) and the application (main thread).
+#include <array>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace ijh::win32 {
 struct Frame { const uint8_t* pixels; int width, height, pitch /* bytes */, bpp /* always 16: RGB565 */; };
@@ -34,6 +37,9 @@ void set_audio_paused(bool);
 void hold_clock(bool);
 uint64_t clock_ticks();
 int64_t tick_time();                   // CLOCK_MONOTONIC nanoseconds of the last tick
+// The voices as they are, and back to that. For comparisons that play sounds twice.
+std::shared_ptr<const void> voices();
+void set_voices(const std::shared_ptr<const void>&);
 void wait_tick();                      // sleeps until the next one; guest threads
 bool film_playing();
 Frame back_buffer();                   // where the next picture is being drawn; guest thread only, null pixels before the first mode
@@ -45,6 +51,11 @@ void feed_mouse_button(int button, bool down);               // 0 left, 1 right,
 void release_all_input();                                    // the window lost the focus
 struct Motion { int x = 0, y = 0; };
 Motion waiting_motion();                                     // of the mouse: fed, but not yet read by the game
+// The keyboard for the game's own rewritten code (src/port), which needs no DirectInput.
+struct KeyChange { uint8_t dik; bool down; };
+void keep_keys(bool on);                                     // from now on; forgets what was kept
+std::vector<KeyChange> take_keys();                          // since the last time
+std::array<uint8_t, 256> held_keys();                        // 0x80: down
 
 void post_focus(bool focused);
 void post_close();

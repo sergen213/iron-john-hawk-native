@@ -163,6 +163,7 @@ void free_type(ObjectType& type) {
 
 namespace {
 void animations_of(const ObjectType& type, Outputs& out) { if (type.used) out.push_back({type.animations.value, 64 * sizeof(AnimationSet)}); }
+} // namespace
 void everything_of(const ObjectType& type, Outputs& out) {
     if (!type.used) return;
     animations_of(type, out);
@@ -171,6 +172,7 @@ void everything_of(const ObjectType& type, Outputs& out) {
         if (a.shadows) out.push_back({a.shadows.value, uint32_t(shadows_there(a)) * uint32_t(sizeof(Surface))});
     }
 }
+namespace {
 constexpr Function kFunctions[] = {
     {.where = 0x411704, .name = "load an animation", .run = [](Call& c) { c.r.eax = load_animation(ptr<char>(c.r.eax), ref<ObjectType>(c.r.edx), int16_t(c.r.ebx)); }, .prologue = 10,
      .outputs = [](const Call& c, Outputs& out) { out.push_back(whole(c.r.eax)); animations_of(ref<ObjectType>(c.r.edx), out); out.push_back(sounds()); }},

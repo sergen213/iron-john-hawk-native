@@ -27,6 +27,8 @@ bool exists(const char* name);
 uint32_t size(const char* name);          // 0 if there is none
 bool remove(const char* name);
 bool copy(const char* from, const char* to);
+bool make_folder(const char* name);       // false if it is there
+bool remove_folder(const char* name);     // an empty one
 
 // For the journal: the open streams with their positions.
 struct Open {

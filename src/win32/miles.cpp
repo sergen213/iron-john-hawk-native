@@ -15,6 +15,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <utility>
+#include <vector>
 
 namespace fs = std::filesystem;
 namespace ijh::win32 {
@@ -117,6 +118,7 @@ void AIL_start_sample(uint32_t h) { if (Sample* s = sample(h)) { const auto l = 
 void AIL_stop_sample(uint32_t h) { if (Sample* s = sample(h)) { const auto l = g_mixer.lock(); if (s->voice.playing) { s->voice.playing = false; s->stopped = true; } } }
 void AIL_resume_sample(uint32_t h) { if (Sample* s = sample(h)) { const auto l = g_mixer.lock(); if (s->stopped) { s->voice.playing = true; s->stopped = false; } } }
 void AIL_end_sample(uint32_t h) { if (Sample* s = sample(h)) { const auto l = g_mixer.lock(); s->voice.playing = false; s->stopped = false; } }
+struct Voices { std::vector<std::pair<uint32_t, Sample>> samples; uint32_t next; };
 uint32_t AIL_sample_status(uint32_t h) {
     Sample* s = sample(h);
     if (!s) return SMP_FREE;
@@ -279,6 +281,22 @@ void wait_tick() {
     std::unique_lock l(g_timer_mutex);
     const uint64_t before = g_timer_ticks;
     while (g_timer_ticks == before && g_timer.running && !has_exited()) g_tick_cv.wait_for(l, std::chrono::milliseconds(50));
+}
+std::shared_ptr<const void> voices() {
+    auto v = std::make_shared<Voices>();
+    std::lock_guard l(g_samples_mutex);
+    const auto k = g_mixer.lock();
+    for (const auto& [h, s] : g_samples) v->samples.emplace_back(h, *s);
+    v->next = g_next_sample;
+    return v;
+}
+void set_voices(const std::shared_ptr<const void>& to) {
+    const auto& v = *static_cast<const Voices*>(to.get());
+    std::lock_guard l(g_samples_mutex);
+    for (const auto& [_, s] : g_samples) g_mixer.remove(&s->voice);
+    g_samples.clear();
+    for (const auto& [h, s] : v.samples) g_mixer.add(&(g_samples[h] = std::make_unique<Sample>(s))->voice);
+    g_next_sample = v.next;
 }
 audio::Mixer& mixer() { return g_mixer; }
 void set_volumes(int master, int music, int effects, int voice) { g_mixer.set_volumes({master, music, effects, voice}); }

@@ -3,6 +3,7 @@
 #include "port/resources_files.h"
 #include "port/resources_journal.h"
 #include "port/script_rehearsal.h"
+#include "win32/host.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -22,7 +23,12 @@ struct Range { addr from, to; };
 constexpr Range kOtherThreads[] = {{0x50e8d4, 0x50e8dc}, {0x468c50, 0x468dd0}, {0x468ed4, 0x468ed8}, {0x468eea, 0x468eec}, {0x468ff4, 0x4690f8}};
 // Where the original puts texts together and what its C library keeps for itself; nothing else reads it, so ours does not write it.
 // The library's time zone and its threads, the heap's lock, the parts of a resource's name (0x41841c), the areas on a way (0x40f1a8).
-constexpr Range kScratch[] = {{0x448fc2, 0x448fd0}, {0x469300, 0x469318}, {0x4ee630, 0x4ee634}, {0x4ee638, 0x4eed54}, {0x4e3c18, 0x4e40c8}, {0x513200, 0x513990}};
+constexpr Range kScratch[] = {{0x448fc2, 0x448fd0}, {0x469300, 0x469318}, {0x4ee630, 0x4ee634}, {0x4ee638, 0x4eed54}, {0x4e3c18, 0x4e40c8}, {0x513200, 0x513990},
+    // Names of files and messages about texts (0x404d20, 0x405708, 0x407848, 0x414a00, 0x414d88, 0x428ff4, 0x42bea0, 0x42c008).
+    {0x45a470, 0x45a870}, {0x45b070, 0x45b4f0}, {0x460660, 0x460770}, {0x4e67d0, 0x4e6c50}, {0x4e6cd0, 0x4e70e8}, {0x512576, 0x51277e}, {0x5127a6, 0x5129ae}};
+// Screens: numbers of 0x40120c about the present picture, a count of buffers, the name of a dialog's picture, a path and a setting without use, and marks
+// that settings were read (0x404c74, 0x4047a0, 0x403898).
+constexpr Range kScreenScratch[] = {{0x442fb2, 0x442fe8}, {0x447094, 0x447098}, {0x4688d4, 0x4689d4}, {0x44f05c, 0x44f160}, {0x4448bc, 0x4448c0}, {0x459d24, 0x459e2c}};
 constexpr size_t kSlots = 512;
 constexpr uint64_t kAlways = 2000, kThen = 64;                    // every call at first, later each 64th
 
@@ -36,9 +42,25 @@ std::array<Slot, kSlots> g_slots;
 size_t g_used = 0;
 Mode g_mode = Mode::Native;
 
+// Fields of a script's picture that the original copies from its stack without having set them (0x41e354): two that nothing reads, and the palette, which only
+// pictures of palette numbers need; those a script loads are never of that kind.
+bool is_unset_field(addr a) {
+    constexpr addr kSlots = 0x4eefc0, kSlot = 50, kCount = 256, kType = 6;
+    if (a < kSlots || a >= kSlots + kCount * kSlot) return false;
+    const addr at = (a - kSlots) % kSlot;
+    return (at >= 30 && at < 38) || (at >= 46 && ref<uint32_t>(a - at + kType) <= 2);
+}
+// Where the parameters of a procedure lie, on the stack of its caller. The list grows downwards; what lies below the running procedure was left by those that
+// have ended, and is written again before it is read.
+bool is_left_pointer(addr a) {
+    constexpr addr kPointers = 0x4f2b20, kCount = 32;
+    return a >= kPointers && a < kPointers + kCount * 4 && (a - kPointers) / 4 < ref<uint16_t>(0x50e5a2);
+}
 bool shared(addr a) {
+    if (is_unset_field(a) || is_left_pointer(a)) return true;
     for (const Range& r : kOtherThreads) if (a >= r.from && a < r.to) return true;
     for (const Range& r : kScratch) if (a >= r.from && a < r.to) return true;
+    for (const Range& r : kScreenScratch) if (a >= r.from && a < r.to) return true;
     return false;
 }
 
@@ -51,7 +73,8 @@ uint32_t run_original(const Slot& s, const Call& c) {
     case 3: return call_with(s.original, c.r, {a[0], a[1], a[2]});
     case 4: return call_with(s.original, c.r, {a[0], a[1], a[2], a[3]});
     case 5: return call_with(s.original, c.r, {a[0], a[1], a[2], a[3], a[4]});
-    default: return call_with(s.original, c.r, {a[0], a[1], a[2], a[3], a[4], a[5]});
+    case 6: return call_with(s.original, c.r, {a[0], a[1], a[2], a[3], a[4], a[5]});
+    default: return call_with(s.original, c.r, {a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]});
     }
 }
 constexpr size_t kSize = kDataEnd - kData;
@@ -84,12 +107,25 @@ thread_local Phase t_phase = Phase::Outside;
 constexpr size_t kDepth = 6;
 thread_local size_t t_depth = 0;
 
+// Keeps the clock from ticking. The sound library's lock holds its ticks back, so one that had begun is over once we have it.
+class StillClock {
+public:
+    explicit StillClock(bool wanted) : wanted_(wanted) { if (wanted_) { if (!count_++) win32::hold_clock(true); call(ref<addr>(0x43f424)); } }
+    ~StillClock() { if (wanted_) { if (!--count_) win32::hold_clock(false); call(ref<addr>(0x43f4a0)); } }
+    StillClock(const StillClock&) = delete;
+private:
+    static thread_local inline int count_ = 0;
+    bool wanted_;
+};
+
 // Runs both from the present state and leaves what the original has made of it.
 void check(Slot& s, Call& c) {
     struct Buffers { State before, ours; std::vector<uint8_t> output_before, output_ours; };
     static thread_local std::array<Buffers, kDepth> buffers;
     auto& [before, ours, output_before, output_ours] = buffers[t_depth];
     const Regs entry = c.r;
+    const StillClock still(s.f.stops_clock);
+    const auto voices = s.f.plays_sounds ? win32::voices() : nullptr;
     const auto output = s.f.output ? s.f.output(c) : Function::Output{};
     const auto keep = [&](std::vector<uint8_t>& to) { to.assign(ptr<uint8_t>(output.where), ptr<uint8_t>(output.where) + output.bytes); };
     save(before); keep(output_before);
@@ -105,6 +141,7 @@ void check(Slot& s, Call& c) {
     put_back(more_before);
     restore(before);
     std::ranges::copy(output_before, ptr<uint8_t>(output.where));
+    if (voices) win32::set_voices(voices);
     c.r = entry;
     t_phase = Phase::Original;
     ++t_depth;
@@ -172,14 +209,14 @@ void probe_all() {
 template <size_t I> void enter(Call& c) {
     Slot& s = g_slots[I];
     const uint64_t n = s.calls++;
-    constexpr addr kCamera = 0x42a910;    // the loop of a level calls it before each picture
-    if (g_mode == Mode::Compare && s.f.where == kCamera && n == 5) probe_all();
+    constexpr addr kCamera = 0x42a910, kStep = 0x42b11c;      // the loop of a level, and what it calls before each picture
+    if (g_mode == Mode::Compare && (s.f.where == kCamera || s.f.where == kStep) && n == 5) probe_all();
     if (g_mode == Mode::Compare && s.f.prove && t_phase != Phase::Native) {
         const bool equal = s.f.prove(c, s.original);
         if (!s.f.shown_by) { ++s.compared; s.different += !equal; }
         return;
     }
-    if (g_mode == Mode::Compare && t_phase != Phase::Native && t_depth < kDepth && (n < kAlways || n % kThen == 0)) compare(s, c);
+    if (g_mode == Mode::Compare && t_phase != Phase::Native && !s.f.only_trials && t_depth < kDepth && (n < kAlways || n % kThen == 0)) compare(s, c);
     else if (t_phase == Phase::Original) c.r.eax = run_original(s, c);
     else s.f.run(c);
 }
@@ -205,7 +242,7 @@ void install(Mode mode) {
     struct List { std::string_view name; std::span<const Function> functions; };
     const char* const only = std::getenv("IJH_PORT_ONLY");
     const std::string wanted = std::format(",{},", only ? only : "");
-    for (const List& list : {List{"areas", areas()}, List{"camera", camera()}, List{"collision", collision()}, List{"drawing", drawing()}, List{"light", light()}, List{"physics", physics()}, List{"search", search()}, List{"resources", resources()}, List{"scripts", scripts()}}) if (!only || wanted.contains(std::format(",{},", list.name))) for (const Function& f : list.functions) {
+    for (const List& list : {List{"areas", areas()}, List{"camera", camera()}, List{"collision", collision()}, List{"drawing", drawing()}, List{"levels", levels()}, List{"light", light()}, List{"media", media()}, List{"physics", physics()}, List{"search", search()}, List{"resources", resources()}, List{"scripts", scripts()}, List{"screens", screens()}}) if (!only || wanted.contains(std::format(",{},", list.name))) for (const Function& f : list.functions) {
         if (g_used == kSlots) { log::error(log::Cat::Simulation, "too many rewritten functions"); return; }
         Slot& s = g_slots[g_used];
         s.f = f;
@@ -215,6 +252,10 @@ void install(Mode mode) {
     log::info(log::Cat::Simulation, "{} functions of the game are native{}", g_used, mode == Mode::Compare ? "; comparing them with the original" : "");
 }
 bool written_by_others(addr a) { return shared(a); }
+addr original_of(addr where) {
+    for (size_t k = 0; k < g_used; ++k) if (g_slots[k].f.where == where) return g_slots[k].original;
+    return 0;
+}
 std::vector<Result> results() {
     std::vector<Result> r;
     for (size_t k = 0; k < g_used; ++k) { const Slot& s = g_slots[k]; r.push_back({s.f.name, s.f.where, s.f.shown_by, s.calls, s.compared, s.different, s.by_chance}); }

@@ -12,7 +12,8 @@ namespace ijh::port::script {
 #pragma pack(push, 1)
 struct Procedure { uint32_t used; uint16_t length; guest::Ptr<const int16_t> words; };        // length in words
 struct Module {                           // 0x6ac bytes
-    uint8_t unknown[0x2c];
+    uint32_t used;
+    char name[0x28];                      // of its file
     guest::Ptr<const char> texts[256];
     Procedure procedures[64];
 };

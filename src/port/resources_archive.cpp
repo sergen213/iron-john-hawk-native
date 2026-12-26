@@ -38,7 +38,8 @@ void forget_all() {
     archive_count() = 0;
     for (Archive& a : std::span(ptr<Archive>(0x460770), 64)) forget(a);
 }
-void close_all() {
+} // namespace
+void archive::close_all() {
     for (Archive& a : archives()) {
         a.users = 0;
         addr index = a.index.value;
@@ -48,6 +49,7 @@ void close_all() {
     }
     archive_count() = 0;
 }
+namespace {
 void report_open() { for (const Archive& a : archives()) log::debug(log::Cat::Simulation, "unclosed gob file {}", a.name); }
 } // namespace
 
@@ -120,7 +122,7 @@ bool copy_record(addr to, const ArchiveRecord* r) {
 constexpr Function kFunctions[] = {
     {.where = 0x4078ec, .name = "forget all archives", .run = [](Call&) { forget_all(); }, .prologue = 10, .result = 0},
     {.where = 0x407918, .name = "report open archives", .run = [](Call&) { report_open(); }, .prologue = 5, .result = 0},
-    {.where = 0x40795c, .name = "close all archives", .run = [](Call&) { close_all(); }, .prologue = 5, .result = 0},
+    {.where = 0x40795c, .name = "close all archives", .run = [](Call&) { archive::close_all(); }, .prologue = 5, .result = 0},
     {.where = 0x4079e4, .name = "open an archive", .run = [](Call& c) { c.r.eax = archive::open(ptr<char>(c.r.eax)); }, .prologue = 5},
     {.where = 0x407c1c, .name = "close an archive", .run = [](Call& c) { archive::close(c.r.eax); }, .prologue = 10, .result = 0},
     {.where = 0x407c5c, .name = "read an archive's header", .run = [](Call& c) { c.r.eax = read_header(c.r.eax, ref<Header>(c.r.edx)); }, .prologue = 5, .outputs = header},

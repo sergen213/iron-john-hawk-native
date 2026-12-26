@@ -1,5 +1,6 @@
 // Finds the files that the game names, loose or in an archive, and reads them.
 #include "core/log.h"
+#include "port/levels_words.h"
 #include "port/resources.h"
 #include <cstring>
 #include <utility>
@@ -13,8 +14,6 @@ constexpr uint32_t kFolderLength = 0x104, kFolderCount = 4;
 uint32_t& folder_count() { return ref<uint32_t>(0x4ee634); }
 int32_t& bytes_read() { return ref<int32_t>(0x4468c4); }     // for the loading bar
 int32_t& characters_read() { return ref<int32_t>(0x4468c8); }
-
-void capitals(char* text) { for (; *text; ++text) if (*text >= 'a' && *text <= 'z') *text = char(*text - 32); }
 
 void start_folders() {
     folder_count() = 1;
@@ -37,6 +36,7 @@ bool has_file(const char* folder, const std::string& archive_name, const char* n
 }
 // LEVELS\1BEACH\BEACH\X.TGA is X.TGA in LEVELS\1BEACH\BEACH.GOB, or BEACH\X.TGA in LEVELS\1BEACH.GOB, or 1BEACH\BEACH\X.TGA
 // in LEVELS.GOB. `path` becomes that of the archive and `inside` the rest.
+} // namespace
 File::Kind find_file(const char* name, char* path, char* inside) {
     if (files::exists(name)) { std::strcpy(path, name); *inside = 0; return File::Loose; }
     const std::string whole_name = name;
@@ -59,11 +59,10 @@ File::Kind find_file(const char* name, char* path, char* inside) {
     }
     return File::None;
 }
-} // namespace
 
 File* open_file(char* name, const char* mode) {
     if (!*mode) give_up("fopen with no mode - check your strings");
-    capitals(name);
+    words::capitals(name);
     char path[0x104], inside[0x104];
     const File::Kind kind = *mode == 'w' ? File::Loose : find_file(name, path, inside);
     if (kind == File::None) return nullptr;
@@ -133,7 +132,6 @@ bool at_end(const File& f) {
     return files::at_end(f.stream);
 }
 
-namespace {
 void unget(int c, File& f) {
     if (f.kind == File::InMemory && !f.position) return;
     --characters_read();
@@ -141,16 +139,18 @@ void unget(int c, File& f) {
     else if (f.kind == File::InArchive) { f.pushed = uint8_t(c); f.has_pushed = 1; --f.position; }
     else files::unget(c, f.stream);
 }
-int32_t read_so_far(uint32_t what) {              // 0: all, 1: read as bytes, 2: as characters
+int32_t read_so_far(uint32_t what) {
     const int32_t n = what == 0 ? bytes_read() + characters_read() : what == 1 ? bytes_read() : what == 2 ? characters_read() : int32_t(what);
     return what <= 2 && n < 0 ? 0 : n;
 }
+void begin_count() { bytes_read() = characters_read() = 0; }
 
+namespace {
 File& file(uint32_t a) { return ref<File>(a); }
 template <uint32_t Regs::* R> void add_file(const Call& c, Outputs& out) { out.push_back({c.r.*R, sizeof(File)}); }
 void found_names(const Call& c, Outputs& out) { out.push_back({c.r.edx, 0x104}); out.push_back({c.r.ebx, 0x104}); }
 constexpr Function kFunctions[] = {
-    {.where = 0x4180cc, .name = "nothing read yet", .run = [](Call&) { bytes_read() = characters_read() = 0; }, .prologue = 9, .result = 0},
+    {.where = 0x4180cc, .name = "nothing read yet", .run = [](Call&) { begin_count(); }, .prologue = 9, .result = 0},
     {.where = 0x4180e0, .name = "bytes read so far", .run = [](Call& c) { c.r.eax = uint32_t(read_so_far(c.r.eax)); }, .prologue = 8},
     {.where = 0x418248, .name = "start of the folders", .run = [](Call&) { start_folders(); }, .prologue = 9, .result = 0},
     {.where = 0x41833c, .name = "is a file in an archive", .run = [](Call& c) { c.r.eax = has_file(ptr<char>(c.r.eax), ptr<char>(c.r.edx), ptr<char>(c.r.ebx)) ? File::InMemory : File::None; }, .prologue = 10},

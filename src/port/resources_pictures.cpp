@@ -80,6 +80,7 @@ bool load_old_sprite(File& f, Surface& s) {                   // GAV version 3
     return load_pixels(f, s);
 }
 bool load_named(File& f, const char* name, Surface& s) { PictureKind k; return picture_kind(name, k) && load(f, k, s); }
+} // namespace
 bool load_file(addr name, Surface& s) {
     static const char mode[] = "rb";
     File* const f = open_file(ptr<char>(name), mode);
@@ -88,6 +89,7 @@ bool load_file(addr name, Surface& s) {
     close_file(f);
     return loaded;
 }
+namespace {
 void load_palette(addr to, File& f) {
     read(f, ptr(to), 1, 0x200);
     to_screen_format({ptr<uint16_t>(to), 0x100});
@@ -246,6 +248,7 @@ bool add_picture(File& f, char* path, PictureKind kind, uint16_t& number) {
     return true;
 }
 bool add_named_picture(File& f, char* path, uint16_t& number) { PictureKind k; return picture_kind(path, k) && add_picture(f, path, k, number); }
+} // namespace
 bool add_picture_file(char* path, uint16_t& number) {
     File* const f = open_file(path, "rb");
     if (!f) return false;
@@ -261,9 +264,12 @@ void remove_picture(uint32_t n) {
     unlink(p);
     insert_after(end(kFree), p);
 }
+void end_cache() { release(pictures()); }
+Function::Output cached_pictures() { return {pictures(), pictures() ? picture_count() * uint32_t(sizeof(Picture)) : 0}; }
 
+namespace {
 // ---- for the comparison ----
-void cache(const Call&, Outputs& out) { out.push_back({pictures(), pictures() ? picture_count() * uint32_t(sizeof(Picture)) : 0}); }
+void cache(const Call&, Outputs& out) { out.push_back(cached_pictures()); }
 void name_of(uint32_t name, Outputs& out) { out.push_back(whole(name)); }
 template <uint32_t Regs::* R> void one_surface(const Call& c, Outputs& out) { out.push_back({c.r.*R, sizeof(Surface)}); }
 template <uint32_t Regs::* F, uint32_t Regs::* S> void file_and_surface(const Call& c, Outputs& out) { out.push_back({c.r.*F, sizeof(File)}); out.push_back({c.r.*S, sizeof(Surface)}); }
@@ -271,7 +277,7 @@ template <uint32_t Regs::* F, uint32_t Regs::* S> void file_and_surface(const Ca
 constexpr Function kFunctions[] = {
     {.where = 0x403f80, .name = "unmark pictures", .run = [](Call&) { for (uint32_t n = 0; n < picture_count(); ++n) picture(n).marked = 0; }, .prologue = 5, .result = 0, .outputs = cache},
     {.where = 0x403fe0, .name = "start the picture cache", .run = [](Call& c) { start_cache(c.r.eax, c.r.edx); c.r.eax = 1; }, .prologue = 5},
-    {.where = 0x4040c8, .name = "end the picture cache", .run = [](Call& c) { release(pictures()); c.r.eax = 1; }, .prologue = 5},
+    {.where = 0x4040c8, .name = "end the picture cache", .run = [](Call& c) { end_cache(); c.r.eax = 1; }, .prologue = 5},
     {.where = 0x4040dc, .name = "add a picture file", .run = [](Call& c) { c.r.eax = add_picture_file(ptr<char>(c.r.eax), ref<uint16_t>(c.r.edx)); }, .prologue = 5,
      .outputs = [](const Call& c, Outputs& out) { cache(c, out); name_of(c.r.eax, out); out.push_back({c.r.edx, 2}); }},
     {.where = 0x404110, .name = "add a picture by its name", .run = [](Call& c) { c.r.eax = add_named_picture(ref<File>(c.r.eax), ptr<char>(c.r.edx), ref<uint16_t>(c.r.ebx)); }, .prologue = 6,

@@ -107,6 +107,11 @@ void take_back() {
     c.promised_later = t.promised.size();
     for (const Block& b : c.log.allocated | std::views::reverse) t.promised.push_front({b.at, b.bytes});
 }
+// Objects of the system, such as a surface to draw to: each version has made one of its own.
+static bool same_kind(uint32_t a, uint32_t b) {
+    const auto is_object = [](uint32_t v) { return v >= 0x10000000 && v < 0x40000000 && v % 16 == 0 && alloc_size(v) == sizeof(ComObject); };
+    return is_object(a) && is_object(b) && ref<ComObject>(a).vtable == ref<ComObject>(b).vtable;
+}
 std::string judge() {
     const Comparison c = std::move(t.comparisons.back());
     t.comparisons.pop_back();
@@ -119,11 +124,20 @@ std::string judge() {
         if (original.bytes != ours.bytes) { why += std::format(" block {}: {} bytes instead of {}", k, ours.bytes, original.bytes); break; }
         if (log.has_freed(original.at) || ours.contents.empty()) continue;
         const uint8_t* const now = ptr<uint8_t>(original.at);
-        const auto at = std::ranges::mismatch(ours.contents, std::span(now, original.bytes)).in1 - ours.contents.begin();
-        if (at != original.bytes) why += std::format(" block {} of {} bytes, +{:#x}: {:02x} instead of {:02x}", k, ours.bytes, at, ours.contents[size_t(at)], now[at]);
+        for (uint32_t at = 0; at < original.bytes; ++at) {
+            if (ours.contents[at] == now[at]) continue;
+            const uint32_t word = at & ~3u;
+            if (word + 4 <= original.bytes && same_kind(ref<uint32_t>(to_guest(now + word)), [&] { uint32_t v; std::memcpy(&v, &ours.contents[word], 4); return v; }())) { at = word + 3; continue; }
+            why += std::format(" block {} of {} bytes, +{:#x}: {:02x} instead of {:02x}", k, ours.bytes, at, ours.contents[at], now[at]);
+            break;
+        }
     }
     if (log.freed != c.log.freed) why += std::format(" frees {} blocks instead of {}, or others", c.log.freed.size(), log.freed.size());
-    if (log.notes != c.log.notes) why += std::format(" does {} things to files instead of {}, or others", c.log.notes.size(), log.notes.size());
+    if (log.notes != c.log.notes) {
+        const auto [ours, theirs] = std::ranges::mismatch(c.log.notes, log.notes);
+        why += std::format(" does {} things instead of {}, number {}: {} instead of {}", c.log.notes.size(), log.notes.size(), ours - c.log.notes.begin() + 1,
+                           ours == c.log.notes.end() ? "nothing" : *ours, theirs == log.notes.end() ? "nothing" : *theirs);
+    }
     while (t.promised.size() > c.promised_later) t.promised.pop_front();
     if (!t.running.empty()) append(t.running.back(), log);
     return why;

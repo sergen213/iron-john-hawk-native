@@ -179,6 +179,12 @@ void use_copy_on_disk(char* path) {
     add_copy(copy.c_str(), files::size(path));
 }
 
+void use_copy_of_level(const char* archive) {
+    char* const path = ptr<char>(0x45fa04);
+    std::strcpy(path, archive);
+    use_copy_on_disk(path);
+}
+
 namespace {
 void add_catalogue(addr place, Outputs& out) {
     if (!place) return;
@@ -208,7 +214,7 @@ constexpr Function kFunctions[] = {
     {.where = 0x40612c, .name = "make room for an archive", .run = [](Call& c) { c.r.eax = make_room(ptr<char>(c.r.eax)); }, .prologue = 7, .outputs = the_catalogue},
     {.where = 0x406220, .name = "add a copy to the list", .run = [](Call& c) { c.r.eax = add_copy(ptr<char>(c.r.eax), c.r.edx); }, .prologue = 6, .outputs = the_catalogue},
     {.where = 0x4063b4, .name = "use the copy of an archive", .run = [](Call& c) { use_copy_on_disk(ptr<char>(c.r.eax)); }, .prologue = 5, .result = 0, .outputs = path_and_catalogue},
-    {.where = 0x4065bc, .name = "use the copy of a level", .run = [](Call& c) { char* const path = ptr<char>(0x45fa04); std::strcpy(path, ptr<char>(c.r.eax)); use_copy_on_disk(path); }, .prologue = 7, .result = 0, .outputs = the_catalogue,
+    {.where = 0x4065bc, .name = "use the copy of a level", .run = [](Call& c) { use_copy_of_level(ptr<char>(c.r.eax)); }, .prologue = 7, .result = 0, .outputs = the_catalogue,
      .vary = [](std::mt19937& random, Regs&) { rehearse_files(random); rehearse_pictures(random); rehearse_animations(random); }, .variations = 1},
 };
 } // namespace

@@ -36,6 +36,10 @@ struct Function {
     // For a result that depends on memory the original never sets: whether what it has left is one of the possible results for the
     // situation in the call. Such cases are counted on their own.
     bool (*by_chance)(const guest::Call& entry, uint32_t result) = nullptr;
+    // For functions whose effects cannot be taken back, such as a step of the whole game: they run once, ours, and are compared only in made-up situations.
+    bool only_trials = false;
+    bool stops_clock = false;             // for the comparison, because the function notes the time; it must not wait for the clock
+    bool plays_sounds = false;            // for the comparison: the voices of the sound library are put back as well
     guest::addr shown_by = 0;             // the function whose comparison proves this one, when it has no result of its own
 };
 // One list per subsystem.
@@ -43,9 +47,12 @@ std::span<const Function> areas();
 std::span<const Function> camera();
 std::span<const Function> collision();
 std::span<const Function> drawing();
+std::span<const Function> levels();
 std::span<const Function> light();
+std::span<const Function> media();
 std::span<const Function> physics();
 std::span<const Function> resources();
+std::span<const Function> screens();
 std::span<const Function> scripts();
 std::span<const Function> search();
 
@@ -67,4 +74,5 @@ void install(Mode);                       // after the program is mapped and bef
 struct Result { std::string name; guest::addr where, shown_by; uint64_t calls, compared, different, by_chance; };
 std::vector<Result> results();            // any thread
 bool written_by_others(guest::addr);      // whether other threads of the program write there at any time
+guest::addr original_of(guest::addr where); // code that runs the original of a hooked function; 0: it is not hooked
 } // namespace ijh::port

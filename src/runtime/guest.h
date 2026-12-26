@@ -131,7 +131,8 @@ addr module_export(const Module&, std::string_view name, uint32_t ordinal = 0);
 void patch(addr where, std::span<const uint8_t> expected, std::span<const uint8_t> bytes); // verifies, then writes code
 // Replaces a guest function. The handler sees the original entry state (ecx for thiscall; args[0] is the first stack
 // argument) and must know the callee's own stack cleanup. Returns an address that runs the unhooked original.
-// Hooking the same function again chains: the newest handler runs first. prologue_bytes: whole instructions covering at least 5 bytes, containing no relative jumps or calls.
+// Hooking the same function again chains: the newest handler runs first. prologue_bytes: whole instructions covering at least 5 bytes. Relative jumps and calls among them
+// are adapted; 0 and an error in the log if they lead into these bytes. Nothing in the rest of the function may jump there either, which is not checked.
 addr hook(addr function, const char* name, Handler, uint32_t arg_bytes, uint32_t prologue_bytes);
 
 // Starts the main module's entry point (after the DLLs' DllMain) on a new guest thread and returns at once.

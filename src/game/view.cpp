@@ -5,6 +5,7 @@
 // takes its place, moved where that is needed to stay inside of the map.
 #include "game/game.h"
 #include "port/data.h"
+#include "port/levels_moments.h"
 #include "runtime/guest.h"
 #include <algorithm>
 #include <array>
@@ -34,7 +35,7 @@ void on_camera(Call& c) {
     set_width(640);
     call_with(g_camera, c.r);
     set_width(g_wide);
-    if (in.eip != 0x42b15b) return;                         // a script asks; the level loop draws
+    if (port::level::moment(in.eip) != port::level::Moment::ViewFollows) return; // a script asks; the level loop draws
     g_own = {ref<int32_t>(kCameraX), ref<int32_t>(kCameraY)};
     ref<int32_t>(kCameraX) = g_own.x - (g_wide - 640) / 2;
     c.r = in;
@@ -45,7 +46,7 @@ void on_camera(Call& c) {
 }
 // void* 0x42ee94(): locks the surface; the call after the picture has been shown ends the drawing
 void on_lock(Call& c) {
-    if (c.r.eip == 0x42b1dc && std::exchange(g_drawing, false)) {
+    if (port::level::moment(c.r.eip) == port::level::Moment::PictureDone && std::exchange(g_drawing, false)) {
         // A value that a script has set meanwhile stays (ROACH.X jumps to the end of a scene like that).
         if (ref<int32_t>(kCameraX) == g_shown.x) ref<int32_t>(kCameraX) = g_own.x;
         if (ref<int32_t>(kCameraY) == g_shown.y) ref<int32_t>(kCameraY) = g_own.y;

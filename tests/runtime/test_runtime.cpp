@@ -78,6 +78,38 @@ TEST(Runtime, HooksOnOneFunctionChain) {
     c.insert(c.end(), {0xff, 0xd0, 0xc2, 4, 0});
     EXPECT_EQ(run(c), 67u);
 }
+namespace { void same(Call& c) { c.r.eax = call_with(g_original, c.r); } }
+TEST(Runtime, HookTakesRelativeJumpsAndCallsWithIt) { on_guest([] {
+    const auto ask = [](addr f, uint32_t eax) { Regs r{}; r.eax = eax; return call_with(f, r); };
+    // test eax,eax; je zero; call add_seven; jmp done; zero: mov eax,1; done: ret; add_seven: add eax,7; ret
+    const addr f = code({0x85, 0xc0, 0x74, 0x07, 0xe8, 0x08, 0, 0, 0, 0xeb, 0x05, 0xb8, 1, 0, 0, 0, 0xc3, 0x83, 0xc0, 7, 0xc3});
+    g_original = hook(f, "relative", &same, 0, 11);              // all three among the copied instructions
+    ASSERT_NE(g_original, 0u);
+    EXPECT_EQ(ask(f, 0), 1u);
+    EXPECT_EQ(ask(f, 5), 12u);
+    // The long forms: cmp eax,3; jb small; jmp big; small: mov eax,100; ret; big: mov eax,200; ret
+    const addr g = code({0x83, 0xf8, 3, 0x0f, 0x82, 5, 0, 0, 0, 0xe9, 6, 0, 0, 0, 0xb8, 100, 0, 0, 0, 0xc3, 0xb8, 200, 0, 0, 0, 0xc3});
+    g_original = hook(g, "long relative", &same, 0, 14);
+    ASSERT_NE(g_original, 0u);
+    EXPECT_EQ(ask(g, 2), 100u);
+    EXPECT_EQ(ask(g, 3), 200u);
+}); }
+TEST(Runtime, HookCopiesOtherProloguesAsTheyAre) { on_guest([] {
+    // Bytes of operands that look like jumps: mov eax,[esp+74h]; mov ecx,0e8e8e8e8h; mov word [ebx+eax*4+75h],0ebebh; cmp byte [70747570h],0e9h; ret
+    const std::initializer_list<uint8_t> body{0x8b, 0x44, 0x24, 0x74, 0xb9, 0xe8, 0xe8, 0xe8, 0xe8, 0x66, 0xc7, 0x44, 0x83, 0x75, 0xeb, 0xeb, 0x80, 0x3d, 0x70, 0x75, 0x74, 0x70, 0xe9, 0xc3};
+    const addr f = code(body), original = hook(f, "plain", &same, 0, 23);
+    ASSERT_NE(original, 0u);
+    EXPECT_TRUE(std::equal(body.begin(), body.end() - 1, ptr<uint8_t>(original)));
+    EXPECT_EQ(ref<uint8_t>(original + 23), 0xe9);
+    EXPECT_EQ(original + 28 + ref<uint32_t>(original + 24), f + 23);
+}); }
+TEST(Runtime, HookRefusesJumpsIntoItsOwnPrologue) { on_guest([] {
+    const std::initializer_list<uint8_t> body{0x31, 0xc0, 0x40, 0x83, 0xf8, 9, 0x75, 0xfa, 0xc3}; // xor eax,eax; again: inc eax; cmp eax,9; jne again; ret
+    const addr f = code(body);
+    EXPECT_EQ(hook(f, "loop", &same, 0, 8), 0u);
+    EXPECT_TRUE(std::equal(body.begin(), body.end(), ptr<uint8_t>(f)));
+    EXPECT_EQ(call(f), 9u);
+}); }
 TEST(Runtime, HeapReusesAndPreserves) {
     init_memory();
     std::vector<addr> all;

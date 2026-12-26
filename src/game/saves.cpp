@@ -205,10 +205,9 @@ constexpr addr kDialogs = 0x445ff0, kMarked = 0x445ffc, kPointers = 0x4467fc; //
 // A dialog is an array of entries that ends with one of kind 5. The load dialog: panel, six slots, Load, Cancel, end.
 // The pictures of an entry: at rest, marked, pressed, and the saved game's. The boxes at rest are part of the panel.
 constexpr uint32_t kEntrySize = 0x19d, kEntryPlain = 1, kEntryMarked = 0x2d, kEntryPicture = 0x85, kEntryX = 0xb1, kEntryY = 0xb5, kEntryKey = 0xc9, kEntryText = 0xd1;
-constexpr addr kLoadDialog = 0x465a20;
+constexpr addr kLoadDialog = 0x465a20, kMainMenu = 0x467d76;
 constexpr uint32_t kLoadButton = 7, kPageEntry = 9, kDialogEntries = 11, kRowHeight = 22;
 constexpr addr kSlotList = 0x466a42;
-constexpr addr kMainMenuAsks = 0x408b67, kLoadDialogAsks = 0x4089c8 + 5; // return addresses
 
 constexpr uint32_t kSide = formats::thumbnail_side, kPictureBytes = kSide * kSide * 2;
 #pragma pack(push, 1)
@@ -408,8 +407,8 @@ void on_load_dialog(Call& c) { // 0x408884(picture, slot): 1 when one was chosen
     if (c.r.eax) ref<int32_t>(chosen) = g_shown[size_t(ref<int32_t>(chosen))];
 }
 void on_dialog(Call& c) { // 0x40940c(dialog): number of the entry that was chosen
-    if (g_start_slot >= 0 && c.r.eip == kMainMenuAsks) { c.r.eax = 2; return; } // Load Game
-    if (c.r.eip != kLoadDialogAsks) { c.r.eax = call_with(g_run_dialog, c.r); return; }
+    if (g_start_slot >= 0 && c.r.eax == kMainMenu) { c.r.eax = 2; return; } // Load Game
+    if (c.r.eax != kLoadDialog) { c.r.eax = call_with(g_run_dialog, c.r); return; }
     const int automatic = g_options.autosaves ? int(automatic_slots(save_root()).size()) : 0, pages = 1 + (automatic + player_slots - 1) / player_slots;
     Regs r = c.r;
     if (pages > 1) r.eax = to_guest(g_memory->dialog);
