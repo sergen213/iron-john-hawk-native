@@ -37,7 +37,7 @@ remark comes from the research documents of Hooligans, PizzaConnection2 or CM4 a
 | [toyota-trafik-oyunu](https://github.com/sergen213/toyota-trafik-oyunu) | `52d514669d5c` | SA | start of `diagnostics.cpp` | Input recording as text |
 | [etiyami](https://github.com/sergen213/etiyami) | `3234fd6595af` | SA | start of `install_ownership.hpp` | Removes only files it installed |
 | [ikv-linux](https://github.com/sergen213/ikv-linux) | `047bd84bd905` | SA | start of `updates.hpp`; sibling | Signed update packages, limits on extraction |
-| [supercan-linux](https://github.com/sergen213/supercan-linux) | `65a5c4acb00a` | SA | start of `timing.cpp` | Exact x87 results; not needed, the original code runs on the CPU here |
+| [supercan-linux](https://github.com/sergen213/supercan-linux) | `65a5c4acb00a` | SA | start of `timing.cpp` | Exact x87 results; not needed at that time, because the original code ran on the CPU |
 | [openanniversary](https://github.com/sergen213/openanniversary) | `441eda154b94` | SA | start of `Window.cpp`; sibling | 3D engine, nothing beyond hotrod-native |
 | [sotr-native](https://github.com/sergen213/sotr-native) | `5126bf18669f` | none | start of `cadence.hpp` | Vulkan layer that paces another game; not applicable |
 
@@ -74,7 +74,7 @@ for the last 1.5 ms. pizza2-native `src/app/display.cpp` (`Display::run`) sleeps
 of the next slot counts from the end of the last draw, so its limiter drifts below the requested rate; golazo99's deadlines
 do not. Both limit only what is shown. The game's own speed must be controlled where the guest waits or flips.
 
-**CD audio.** No repository replaces Miles' `AIL_redbook_*`. Hooligans has MCI in `src/win32/winmm.cpp`; this game does not import winmm.
+**CD audio.** No repository replaces Miles' `AIL_redbook_*`. Hooligans has MCI in its `winmm.cpp`; this game does not import winmm.
 
 **Controllers.**
 
@@ -85,7 +85,7 @@ do not. Both limit only what is shown. The game's own speed must be controlled w
   gives control back as soon as the mouse moves. Rebinding page: `src/engine/menu_options.cpp:346`.
 - citroen (`src/platform/runtime.cpp:179`) keeps a key press until the next game tick reads it, so a short press between two ticks is
   not lost. Its pad layout is fixed; only keys can be changed.
-- Here the guest reads DirectInput, so an action must become a keyboard scan code or a joystick state, not a new game action.
+- Here the game reads the key codes of the original, so an action must become a key code or a joystick state, not a new game action.
 
 **Inspector and editor.** Both editors separate a data model without interface (`src/edit`) from the application and test it alone. Both register
 panels from their own file (`src/editor/Panel.hpp`). Both draw with Dear ImGui inside the game's process; our seeded launcher uses Qt.

@@ -27,7 +27,7 @@ All parts go through the same shader and mostly the same batch, so we measure th
 
 | Work | How often | Limit |
 |---|---|---|
-| Step of the original program | 14.4 a second | small; it was made for a Pentium |
+| Step of the game | 14.4 a second | small; the original was made for a Pentium |
 | Capture of the scene | once per step | below 5 ms, so that the picture is ready within the 10 ms that the presentation waits |
 | Composing a picture | once per picture | below 1 ms |
 | Uploading enlarged images | spread out | 24 MiB per picture; one larger image may exceed it |

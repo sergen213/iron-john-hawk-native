@@ -7,7 +7,7 @@ For players: [README.md](../README.md), [controls.md](controls.md), [controller-
 
 | Document | About |
 |---|---|
-| [engine-analysis.md](engine-analysis.md) | main loop, data, where we take part. **Start here** |
+| [engine-analysis.md](engine-analysis.md) | main loop, data, where our additions take part. **Start here** |
 | [timing-analysis.md](timing-analysis.md) | clock, steps, picture rates |
 | [rendering-analysis.md](rendering-analysis.md) | how a picture is made, and the check of every pixel |
 | [background-analysis.md](background-analysis.md) | maps and foreground |
@@ -26,6 +26,7 @@ For players: [README.md](../README.md), [controls.md](controls.md), [controller-
 | Document | About |
 |---|---|
 | [architecture-decisions.md](architecture-decisions.md) | what was decided, why, what was rejected |
+| [port-status.md](port-status.md) | the rewritten game, function by function |
 | [modernization-feasibility.md](modernization-feasibility.md) | what the material allows |
 | [compatibility-matrix.md](compatibility-matrix.md) | every feature with its state |
 | [background-upscaling.md](background-upscaling.md), [sprite-enhancements.md](sprite-enhancements.md), [enhancement-cache.md](enhancement-cache.md) | enlarged pictures |

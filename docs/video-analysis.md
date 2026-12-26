@@ -19,7 +19,7 @@ setting (supposed: violence). Films are left out when the sound system could not
 
 ## Our version
 
-`src/win32/smack.cpp` offers the nine functions; `src/video/smacker.cpp` decodes with FFmpeg (`smackvid`, `smackaud`). The game still draws the picture itself.
+`src/host/film.cpp` plays a film and its sound; `src/video/smacker.cpp` decodes with FFmpeg (`smackvid`, `smackaud`). The game still draws the picture itself.
 
 - Pictures are due at multiples of the exact picture time since the beginning. The sound begins with the first picture and runs on the sound device. Nothing corrects a drift between
   the two; the longest film has 66 seconds.

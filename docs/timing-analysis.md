@@ -16,16 +16,16 @@ at the counter and ends when five more ticks have passed (`0x42b11c`).
 - A step can take longer than five ticks on a slow computer. The game then runs slower; it never skips anything.
 - Speeds, pauses and lifetimes are numbers per step. No game rule uses elapsed time. The stopwatch at `0x4277ac` serves only the displays of loading time
   and frame rate.
-- Drawing more often in the original loop would therefore make everything faster. That is why we leave the loop alone.
+- Drawing more often in the original loop would therefore make everything faster. That is why our loop keeps its order and its pace.
 
 ## Our version
 
 | | |
 |---|---|
-| Clock | A thread wakes at absolute times of `CLOCK_MONOTONIC`, every 1/72 s, and runs the program's callback (`src/win32/miles.cpp`) |
+| Clock | A thread wakes at absolute times of `CLOCK_MONOTONIC`, every 1/72 s, and counts the game's ticks (`src/host/clock.cpp`) |
 | Waiting for the end of a step | The two waiting loops sleep until the next tick (`src/game/timing.cpp`) |
-| Menus | Showing a picture waits 1/70 s, as the monitor did (`s_Flip` in `src/win32/ddraw.cpp`) |
-| Films | `SmackWait` sleeps until the picture is due (`src/win32/smack.cpp`) |
+| Menus | Showing a picture waits 1/70 s, as the monitor did (`wait_for_monitor` in `src/host/picture.cpp`) |
+| Films | `film_waits` sleeps while the next picture is not due yet (`src/host/film.cpp`) |
 | After a pause of the computer | More than 250 ms behind: the clock goes on from now, nothing is made up for |
 | Window without focus | The game goes on. The picture rate falls to `display.background_fps` (30), keys are released |
 

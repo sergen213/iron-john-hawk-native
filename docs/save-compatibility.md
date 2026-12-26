@@ -1,9 +1,10 @@
 # Saved games
 
-`ijh-native` uses the saved games of the original program. The program's own routines read and write them, so its files can be copied in both
-directions. Automatic saves, backups and safe writing are described in [checkpoint-system.md](checkpoint-system.md).
+`ijh-native` uses the saved games of the original program. Its routines are rewritten after the original's and keep the same layout, so files can be copied in
+both directions. Automatic saves, backups and safe writing are described in [checkpoint-system.md](checkpoint-system.md).
 
-Marks: **run** = seen with the real program (tests in `tests/game`), **code** = read in the program, not provoked.
+Marks: **run** = seen with the real program (tests in `tests/game`), **code** = read in the program, not provoked. The addresses are
+those of the original. The runs marked here were made up to version 0.1.2, with the original's routines.
 
 ## Files
 

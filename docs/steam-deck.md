@@ -42,4 +42,3 @@ SteamOS mounts AppImages only with FUSE; otherwise set `APPIMAGE_EXTRACT_AND_RUN
 | Monitor on the dock, connected and removed | UNVERIFIED |
 | Game on the SD card | UNVERIFIED |
 | Power in milliwatts, Classic and `deck` | UNVERIFIED |
-| `modify_ldt` allowed in the Steam runtime | UNVERIFIED |

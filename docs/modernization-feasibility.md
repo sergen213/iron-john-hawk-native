@@ -22,7 +22,7 @@ Judged by what the disc contains and what the program does. "Done" means that it
 | HDR | no gain | 5 or 6 bits per channel ([decision 7](architecture-decisions.md#7-no-hdr-output)) | not planned |
 | Controllers, own keys | yes | translated into the original's keys | done |
 | Walking at any speed or angle | no | scripts know yes or no and 16 directions | not planned |
-| Automatic saves, backups | yes | the program's own routines can be called | see [checkpoint-system.md](checkpoint-system.md) |
+| Automatic saves, backups | yes | the game has routines that can be called | see [checkpoint-system.md](checkpoint-system.md) |
 | Enlarged films | whole picture only | 600x300, 256 colours | done like menus |
 | Stereo position of sounds | yes, but new | the original has loudness only | open; would need a switch |
 | Other languages | texts only | texts are in scripts and in pictures, speech in films | not planned |

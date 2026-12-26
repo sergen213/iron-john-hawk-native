@@ -1,5 +1,15 @@
 # Changes
 
+## Unreleased
+
+**Changed**
+- The game is now a native Linux program of its own. It no longer needs `IJWIN.EXE` or the DLLs of the disc, only the game's data: levels, pictures, texts, sounds,
+  films and music
+
+**The same as before**
+- Your saved games, all 22 levels and all options
+- The rules, speed and look of the game. They were compared with the original; sound and music have not been checked by ear yet
+
 ## 0.1.2 (2026-12-24)
 
 First public release.

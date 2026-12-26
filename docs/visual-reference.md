@@ -1,7 +1,7 @@
 # Visual reference
 
 Pictures of the original program under Wine compared with pictures of `ijh-native` (Classic) at the same step of the same input. How both programs
-are brought to the same step is in [reference-baseline.md](reference-baseline.md).
+are brought to the same step is in [reference-baseline.md](reference-baseline.md). The pictures were made up to version 0.1.2, before the rewrite.
 
 **Result:** all 162 pictures are equal in every pixel. There are no known differences.
 

@@ -1,6 +1,6 @@
 # Controls: keyboard and mouse
 
-Without any assignment every key and mouse button reaches the program exactly as in the original. The controller is described in
+Without any assignment every key and mouse button does exactly what it did in the original. The controller is described in
 [controller-support.md](controller-support.md).
 
 ## In a level
@@ -90,7 +90,7 @@ mouse_sensitivity = 1.5
 
 ## How keys reach the program
 
-The program receives keys through DirectInput and looks at them once per step of 69 ms. It forgets a key that is pressed and released
-within one step. We hold back the release until the program has seen the key, for at most 250 ms. Longer presses are passed on at once.
+Like the original, the game looks at the keys once per step of 69 ms. It would forget a key that is pressed and released
+within one step. We hold back the release until the game has seen the key, for at most 250 ms. Longer presses are passed on at once.
 When the window loses the focus, all keys are released. A key that is held while a screen opens or closes is released with the code it was
 pressed with, whatever it would mean on the new screen.

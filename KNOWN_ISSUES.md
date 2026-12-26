@@ -25,7 +25,7 @@ They are part of the game, and we leave them as they are.
 
 ## Limits
 
-- Only the program of the 1998 disc runs.
+- Only the data of the 1998 disc are supported.
 - x86-64 only.
 - 14.4 animation drawings a second.
 - Not tried: AMD and Intel graphics, Steam Deck, real controllers, real CD drives. See [COMPATIBILITY.md](COMPATIBILITY.md).

@@ -22,7 +22,8 @@ It uses the Miles Sound System 3.6 (`mss32.dll`) through 41 functions.
 
 | Part | File |
 |---|---|
-| The 41 functions | `src/win32/miles.cpp` |
+| What the game asks for: voices, volumes, tracks | `src/port/media_sound.cpp`, `src/port/media_music.cpp` |
+| Voices and music on our side | `src/host/sound.cpp`, `src/host/music.cpp` |
 | Mixer: 48,000 Hz, stereo, 4-point interpolation, changes of volume without clicks | `src/audio/mixer.cpp` |
 | Output | SDL 3 |
 

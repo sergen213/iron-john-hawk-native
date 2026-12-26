@@ -3,6 +3,10 @@
 How `ijh-native` compares with the original program of the disc, `IJWIN.EXE` (SHA-256 `6dd5cd80…506f`), running under Wine 11.23. Measured on
 2026-12-23. This page has the method, the state of the game and the timing; [visual-reference.md](visual-reference.md) has the pictures.
 
+**These are results from before the rewrite.** At that time `ijh-native` ran the original's code. The native port is compared with that code inside
+`ijh-reference` instead: [testing.md](testing.md#comparison-with-the-original). The scripts on this page need the original's code on our side too, so select
+`ijh-reference` with `IJH_NATIVE`; they have not been run again since.
+
 **Result:** with the same input, both programs compute the same game. In 28 scenarios, among them the start of all 22 levels, the random generator,
 the camera and every object are equal after each of 4508 game steps, and a saved game is equal byte for byte.
 

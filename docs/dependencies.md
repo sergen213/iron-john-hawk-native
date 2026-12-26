@@ -1,22 +1,23 @@
 # Dependencies
 
-Read on 2026-12-23 from the import table of the original program and from the `CMakeLists.txt` files of this tree. Check this list again
-before a release.
+Read on 2026-12-23 from the import table of the original program and from the `CMakeLists.txt` files of this tree; source paths corrected on
+2026-12-26. Check this list again before a release.
 
 ## What the original needs
 
-`IJWIN.EXE` (sha256 `6dd5cd80…506f`), imported functions:
+`IJWIN.EXE` (sha256 `6dd5cd80…506f`), imported functions. `ijh-native` has none of these libraries and no imitation of them; its game code asks `src/host`
+for what it needs. Only `ijh-reference`, which runs the original for comparisons, answers the imports themselves, in `src/reference/win32`.
 
-| Windows library | Functions | Replacement here |
-|---|---|---|
-| KERNEL32 | 97 | `src/win32` |
-| mss32 (Miles Sound System) | 41, among them `AIL_redbook_*` for CD music | `src/win32` with `src/audio` |
-| USER32 | 25 | `src/win32` |
-| smackw32 (Smacker) | 9 | `src/win32` with `src/video` |
-| ole32 | 3 | `src/win32`. DirectDraw has no import and is created through COM |
-| DINPUT | 1 | `src/win32` |
+| Windows library | Functions | In `ijh-native` | In `ijh-reference` |
+|---|---|---|---|
+| KERNEL32 | 97 | `src/host/files.cpp`, `settings.cpp`, and the C++ library | `kernel32.cpp`, `files.cpp`, `locale.cpp` |
+| mss32 (Miles Sound System) | 41, among them `AIL_redbook_*` for CD music | `src/host/sound.cpp`, `music.cpp`, `clock.cpp` with `src/audio` | `miles.cpp` |
+| USER32 | 25 | `src/app` (window and events) | `user32.cpp` |
+| smackw32 (Smacker) | 9 | `src/host/film.cpp` with `src/video` | `smack.cpp` |
+| ole32 | 3 | `src/host/picture.cpp`. DirectDraw has no import and is created through COM | `misc.cpp`, `ddraw.cpp` |
+| DINPUT | 1 | `src/host/input.cpp` | `dinput.cpp` |
 
-`mss32.dll` and `smackw32.dll` lie on the user's disc and stay there. They are neither loaded nor shipped. No GDI32, WINMM or DDRAW import exists.
+`mss32.dll` and `smackw32.dll` lie on the user's disc. They are neither loaded nor shipped. No GDI32, WINMM or DDRAW import exists.
 
 ## What the programs link
 

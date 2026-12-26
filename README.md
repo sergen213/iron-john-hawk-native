@@ -1,12 +1,14 @@
 # Iron John Hawk Native
 
-Play your own copy of *Iron John Hawk: The Shards of Power* (JVC Digital Arts, 1998) on 64-bit Linux, without Windows, Wine or Proton. The game itself is the
-original program from your disc, so it plays like in 1998. Window, sound, films, controls and saved games are new.
+Play your own copy of *Iron John Hawk: The Shards of Power* (JVC Digital Arts, 1998) on 64-bit Linux, without Windows, Wine or Proton. This is a native Linux
+port: the whole game is rewritten as our own C++ and compared with the original, so it plays like in 1998. It needs only the data files of your copy and never
+opens the original EXE or a DLL.
 
 **No game files are included.** You need the original disc or a copy of it.
 
-> This is an early version. The game starts and can be played; nobody has played all levels through yet. See
-> [COMPATIBILITY.md](COMPATIBILITY.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+> The port is in the development state and not released yet. **The released version 0.1.2 still runs the original program from your disc.** Both are early
+> versions: the game starts and can be played; nobody has played all levels through yet. See [COMPATIBILITY.md](COMPATIBILITY.md) and
+> [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ## What you need
 
@@ -19,7 +21,7 @@ Only an image with a `.cue` sheet, or the CD, brings the music along.
 
 ## Installation
 
-1. Get `iron-john-hawk-native-….AppImage` from the [releases](https://github.com/sergen213/iron-john-hawk-native/releases), make it executable and start it. You can also [build it](docs/packaging.md).
+1. Get `iron-john-hawk-native-….AppImage` from the [releases](https://github.com/sergen213/iron-john-hawk-native/releases), make it executable and start it. That is 0.1.2; for the port, [build it yourself](BUILDING.md).
 2. The launcher asks for your disc, image or folder. Choose it and wait for the import. Your copy is only read, never changed.
 3. Press **Play**.
 

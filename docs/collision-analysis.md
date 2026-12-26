@@ -1,7 +1,7 @@
 # Collision and movement
 
-Everything here is original code that runs unchanged. It was read in `IJWIN.EXE`; numbers are the constants of the program. We do not have a
-copy of it that could deviate. The inspector shows the areas and bodies ([level-inspector.md](level-inspector.md)).
+This describes the original. It was read in `IJWIN.EXE`; addresses and numbers are those of the program. Our own version in `src/port/collision.cpp`,
+`areas.cpp` and `physics.cpp` keeps all of it and is compared with the original ([port-status.md](port-status.md)). The inspector shows the areas and bodies ([level-inspector.md](level-inspector.md)).
 
 ## Space
 
@@ -61,4 +61,5 @@ After a contact an object is kept 0.01 of a step away. Scripts read what was tou
 
 ## Checked
 
-Position, speed and state of the hero are compared with the original under Wine, step by step: [reference-baseline.md](reference-baseline.md).
+Position, speed and state of the hero are compared with the original step by step: under Wine up to version 0.1.2
+([reference-baseline.md](reference-baseline.md)), and since the rewrite with `ijh-reference` ([testing.md](testing.md#comparison-with-the-original)).

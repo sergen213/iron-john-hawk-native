@@ -3,6 +3,27 @@
 State of 2026-12-24, on CachyOS, Ryzen 7 5700X3D, GTX 1080 Ti, on a machine that was busy with other work.
 PASS, FAIL, SKIPPED, BLOCKED (cannot be run here), UNVERIFIED (not run). How to run the tests: [docs/testing.md](docs/testing.md).
 
+## The native port, 2026-12-26
+
+`ijh-native` from a folder without `IJWIN.EXE` and the DLLs; the original runs in `ijh-reference`. How this is done: [docs/port-status.md](docs/port-status.md).
+
+| Test | Result |
+|---|---|
+| All 566 tests with the game's data, GCC | 565 PASS, 1 SKIPPED (needs the Turkish locale) |
+| The 520 tests without the game's data, with address and with undefined-behaviour sanitizers | 519 PASS, 1 SKIPPED, each |
+| Build with GCC and Clang, warnings as errors | PASS |
+| No EXE or DLL is opened, also when they are there; no 32-bit code segment is asked for (`strace`) | PASS |
+| Recorded input in 22 levels: state of all objects after every step equal to the original's | PASS, 22 of 22 |
+| 12 of the 35 ways between levels, and there and back again: states equal | PASS; the other 23 UNVERIFIED |
+| Menus, options, loading, saving, inventory: 33 pictures equal to the original's | PASS |
+| 317 functions compared one by one with the original | PASS; 23 for devices and messages cannot be, 5 for recording the mouse were not reached |
+| Eight levels with the undefined-behaviour sanitizer, without its check of alignment, which the original's data do not keep | PASS |
+| Import and launcher for a copy without `IJWIN.EXE` | PASS |
+| Sound and music by ear; one play from the first level to the end | UNVERIFIED |
+| Wine comparison (`scripts/reference/ijhref.py`) with `ijh-reference` | UNVERIFIED since the port |
+
+The results below are those of version 0.1.2, which runs the original program.
+
 ## Without the game
 
 | Test | Result |

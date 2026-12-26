@@ -1,6 +1,6 @@
 # The original engine
 
-How `IJWIN.EXE` works, and where our program takes part. Addresses are those of the disc's executable
+How the original `IJWIN.EXE` works, and where our own additions take part. Our program does the same in its own C++ (`src/port`). Addresses are those of the disc's executable
 ([executable-versions.md](executable-versions.md)), image base `0x400000`. Statements come from reading the code; the scene check and
 the runs with the original ([reference-baseline.md](reference-baseline.md)) confirm parts of them. What is only supposed says so.
 
@@ -71,19 +71,22 @@ An object, offsets from its start:
 
 ## How our program takes part
 
-- The executable is mapped unchanged. Its imports lead to native functions in `src/win32`; `src/runtime` switches between 32 and 64 bits.
-- Hooks and patches are few, and each checks the code before it changes something:
+- `ijh-native` does not open the executable. The game is rewritten in `src/port`; the original's addresses are the names of our functions
+  (`src/runtime/direct.cpp`), and the game's data lie at the original's addresses. `src/host` answers for picture, clock, input, sound, films and files.
+  How this came about: [architecture-decisions.md](architecture-decisions.md).
+- What the original did not have is kept apart from the game. These modules stand in front of some functions of the game or listen to them:
 
 | Module | Purpose |
 |---|---|
 | `src/game/timing.cpp` | sleep instead of spinning while the step waits |
 | `src/game/view.cpp` | wider picture |
 | `src/game/saves.cpp` | safe writing, automatic saves, start in a saved game |
-| `src/game/messages.cpp` | the program's messages go to our log |
+| `src/game/messages.cpp` | the game's messages go to our log |
 | `src/scene/capture.cpp` | list of everything that is drawn, for the enhanced picture |
 | `src/input/game_view.cpp` | which screen is open, state of the hero |
 
-- The program has its own threads. The window, the graphics API and the input devices belong to our main thread.
+- The game has its own thread. The window, the graphics API and the input devices belong to our main thread.
+- Only `ijh-reference`, the tool for comparisons, maps the executable and runs it (`src/reference`).
 
 ## Development leftovers
 

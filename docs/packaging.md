@@ -122,4 +122,4 @@ use. Copyright licences do not cover patents; nobody has examined that question 
 |---|---|
 | "Cannot mount AppImage" | Install fuse3, or set `APPIMAGE_EXTRACT_AND_RUN=1` |
 | "version `GLIBC_…` not found" | The image was built directly on a newer system; use the container image |
-| `modify_ldt` error | The kernel or a sandbox blocks it; the program needs 32-bit code segments |
+| `modify_ldt` error, up to version 0.1.2 | The kernel or a sandbox blocks 32-bit code segments, which these versions need. Later ones do not |

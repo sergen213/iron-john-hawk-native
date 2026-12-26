@@ -51,17 +51,18 @@ Both use one canvas with Vulkan or OpenGL behind it (`src/renderer/canvas.h`). `
 
 ### Capture of a scene
 
-`src/scene/capture.cpp` hooks four functions: tiles, blitter, mask painter and display. For each picture it notes
+The drawing code of the game (`src/port/drawing.cpp`) tells `src/scene/capture.cpp` about tiles, images, cut-outs of the map and the display. For each
+picture it notes
 
 - tiles, sprites, shadows and cut-outs of the map, with position, blending, mirroring, brightness and object number,
 - point lights, ambient colour and camera,
 - the display: the pixels that differ before and after the scripts have drawn it.
 
-Images are recognised by a hash of their contents. The program itself draws as before, so capturing cannot change the game.
+Images are recognised by a hash of their contents. The game itself draws as before, so capturing cannot change the game.
 
 ### Check
 
-`--check-scene` draws the list again in software and compares every pixel with the program's back buffer. Left out are the last row and the
+`--check-scene` draws the list again in software and compares every pixel with the game's back buffer. Left out are the last row and the
 rectangles of shadows and added images, because of the oddities above.
 
 | Run (headless, `--level N`, walking, turning and shooting; on 2026-12-23) | Pictures | Equal |

@@ -59,7 +59,10 @@ also named in 601 (`WALLGUN.X`) and `FALL1.SMK` in 803 (`GREATINQ.X`).
 
 PASS in the first four columns comes from automatic runs of every level, not from playing it: started directly, walked, turned and shot for some seconds. Pictures and
 game state equal the original's under Wine at the start and in several steps of each level ([visual-reference.md](visual-reference.md)), and the composed picture
-equals the program's own pixels (`--check-scene`). The other columns need somebody who plays the level.
+equals the game's own pixels (`--check-scene`). These runs were made up to version 0.1.2. The other columns need somebody who plays the level.
+
+The native port was run with recorded input in all 22 levels on 2026-12-26: the state after every compared step equals the original's
+([testing.md](testing.md#comparison-with-the-original)).
 
 | Id | Loading | Start | Background | Sprites | Collision | Enemies | Objects | Audio | Triggers | Exits | Completion | Remaining problems |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|

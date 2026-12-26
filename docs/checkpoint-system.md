@@ -1,6 +1,6 @@
 # Automatic saves, backups and safe writing
 
-All of it is in `src/game/saves.cpp`. Every state is written and read by the program's own routines
+All of it is in `src/game/saves.cpp`. Every state is written and read by the game's own routines
 ([save-compatibility.md](save-compatibility.md)); there is no second format and no memory snapshot.
 
 ## Automatic saves
@@ -67,7 +67,7 @@ Automatic saves are not part of backups.
 
 ## Tests
 
-`tests/game/saves_test.cpp` uses made-up files, `tests/game/saves_game_test.cpp` the real program.
+`tests/game/saves_test.cpp` uses made-up files, `tests/game/saves_game_test.cpp` the real game. The results are from version 0.1.2 and before.
 
 | Check | Result |
 |---|---|

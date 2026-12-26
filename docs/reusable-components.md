@@ -15,8 +15,8 @@ The tree was copied from the local sibling Hooligans (GPL-3.0), which was itself
 
 | Source | Commit | File | Licence | Purpose | Dependencies | Adaptations | Suitability |
 |---|---|---|---|---|---|---|---|
-| Hooligans, pizza2-native | local, `a1599af` | `src/runtime` | GPL-3.0 | Runs 32-bit code inside a 64-bit process | Linux `modify_ldt` | One executable at `0x400000`; memory at `0xB0000` ([external research](external-research.md)) | seeded |
-| Hooligans, pizza2-native | local, `a1599af` | `src/win32` | GPL-3.0 | Windows functions in C++ | SDL3 | COM creation of DirectDraw, DirectInput, Miles and Smacker are new | seeded |
+| Hooligans, pizza2-native | local, `a1599af` | `src/runtime`; here `src/reference/runtime`, only for `ijh-reference` | GPL-3.0 | Runs 32-bit code inside a 64-bit process | Linux `modify_ldt` | One executable at `0x400000`; memory at `0xB0000` ([external research](external-research.md)) | seeded |
+| Hooligans, pizza2-native | local, `a1599af` | its Windows layer; here `src/reference/win32`, only for `ijh-reference` | GPL-3.0 | Windows functions in C++ | SDL3 | COM creation of DirectDraw, DirectInput, Miles and Smacker are new | seeded |
 | Hooligans, pizza2-native | local, `a1599af` | `src/renderer` | GPL-3.0 | One canvas on Vulkan or OpenGL, with nearest, area and smooth scaling | SDL3, Vulkan headers, VMA | Optional extra passes for FSR 1 | seeded |
 | Hooligans, pizza2-native | local, `a1599af` | `src/app/layout.h` | GPL-3.0 | One mapping for picture, mouse and controller | none | Size of this game's picture | seeded |
 | Hooligans, pizza2-native | local, `a1599af` | `src/app/{display,frame_store,script}.*` | GPL-3.0 | Presents the newest picture, scripted tests | SDL3 | Deadlines without drift | seeded |

@@ -27,7 +27,8 @@ An import that lacks parts succeeds, lists them and ends with exit code 9. `--im
 
 ## What the import does
 
-1. It recognises the medium by content, checks the program (see [executable-versions.md](executable-versions.md)) and the free space.
+1. It recognises the medium by content, checks that the data are those of the known version (see [executable-versions.md](executable-versions.md)) and the free
+   space. The original program and its DLLs are copied when they are there; the game does not need them.
 2. It writes everything below a locked folder `ijh.staging-…` next to the destination, and hashes every written file.
 3. It writes `manifest.json` with the path, size and SHA-256 of every file and the origin.
 4. One rename makes the installation visible. Until then a cancelled or failed import leaves nothing behind. What a crash leaves is removed at the next start.
@@ -39,7 +40,7 @@ Names in archives and images that lead out of the destination end the import. An
 | Command | Effect |
 | --- | --- |
 | `--inspect-media [PATH]` | what a medium holds; without PATH the discs in the drives |
-| `--validate-assets` | every file present, right size, readable; the program by content |
+| `--validate-assets` | every file present, right size, readable; the original program by content, if there is one |
 | `--verify-installation` | SHA-256 of every file |
 | `--repair-installation [PATH]` | restores bad files; without PATH from the medium of the import |
 | `--import-media PATH --replace` | imports again over the existing installation |
@@ -47,7 +48,7 @@ Names in archives and images that lead out of the destination end the import. An
 
 Repair and reimport leave `SAVE`, `IronJohn.INI` and unknown files alone. On a reimport the old `SAVE` folder stays as a whole.
 
-Exit codes: 0 success, 1 read or write error, 2 wrong options, 3 not found, 4 not the game or damaged, 5 no space, 6 already imported, 7 files missing or damaged, 8 unsupported program, 9 intact but incomplete, 130 cancelled.
+Exit codes: 0 success, 1 read or write error, 2 wrong options, 3 not found, 4 not the game or damaged, 5 no space, 6 already imported, 7 files missing or damaged, 8 unsupported version of the game, 9 intact but incomplete, 130 cancelled.
 
 ## Limits
 

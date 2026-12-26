@@ -27,16 +27,16 @@ The keys are fixed in the scripts. The original has no way to change them.
 
 | Part | File |
 |---|---|
-| DirectInput functions | `src/win32/dinput.cpp` |
+| What the game reads once per step | `src/port/media_keyboard.cpp`, `src/host/input.cpp` |
 | Actions, assignments, controllers | `src/input` |
 | Which screen is open, state of the hero | `src/input/game_view.cpp` |
 
-- In levels the program gets the plain counts, whatever the size of the window. In menus it gets the movement of the desktop's pointer, divided by the enlargement
+- In levels the game gets the plain counts, whatever the size of the window. In menus it gets the movement of the desktop's pointer, divided by the enlargement
   of the picture.
-- In the enhanced picture the pointer is not drawn by the program but by the window (`scene::take_pointer`), at the rate of the monitor and at the place it will
-  have after the next look at the mouse. The program itself draws the inventory only 14 times a second.
-- The window gets events from SDL and hands on the key codes of the original. Assignments and controllers are translated into such codes and into mouse movements; the program does not notice.
-- A short press is held until the program has seen it, at most 250 ms.
+- In the enhanced picture the pointer is not drawn by the game but by the window (`scene::take_pointer`), at the rate of the monitor and at the place it will
+  have after the next look at the mouse. The game itself draws the inventory only 14 times a second.
+- The window gets events from SDL and hands on the key codes of the original. Assignments and controllers are translated into such codes and into mouse movements; the game does not notice.
+- A short press is held until the game has seen it, at most 250 ms.
 - The joystick is reported as missing. A controller reaches more as keys, and it works in menus, which never knew the joystick.
 - When the window loses the focus, all keys are released. The game is not told, because it would give up its devices and stop, while its clock runs on.
 

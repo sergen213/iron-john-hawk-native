@@ -15,8 +15,9 @@ The height is always 400. The width is a multiple of 8, chosen when the game sta
 
 ## How it works
 
-The program takes its size from a table of video modes. `src/game/view.cpp` changes the width there; tiles, clipping and text follow by
-themselves. Four instructions that count on 640 are corrected, four that let the pointer go beyond the 640 pixels of a menu page, and in `src/scene/capture.cpp` one that takes the width of a tile for that of the screen.
+The game takes its size from a table of video modes. `src/game/view.cpp` changes the width there; tiles, clipping and text follow by
+themselves. The places where the original counts on 640 ask for the width in our code. For the original's own code in `ijh-reference`,
+`src/reference/widen.cpp` corrects the instructions.
 
 | Part | In a wide picture |
 |---|---|
@@ -39,7 +40,7 @@ The scripts read position and size of the view, and the game depends on it:
   two scenes would never have gone on in 21:9 and wider without a key press.
 - Loudness is worked out from the middle of the view.
 
-For that reason the program keeps its own camera, 640 pixels wide, for scripts, simulation, sounds and saved games. After it has been placed, a
+For that reason the game keeps its own camera, 640 pixels wide, for scripts, simulation, sounds and saved games. After it has been placed, a
 wide camera around the same middle takes its place, moved where the map ends. It is there only while the picture is drawn. So aiming, enemies
 and scenes are the same in every width.
 

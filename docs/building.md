@@ -22,10 +22,21 @@ ctest --preset linux-release --output-on-failure
 |---|---|
 | `linux-release`, `linux-debug`, `linux-relwithdebinfo` | ordinary builds |
 | `linux-asan`, `linux-ubsan` | sanitizers; undefined behaviour ends the program, so tests notice it |
-| `linux-tsan` | thread sanitizer. Not tried with code that runs the guest |
+| `linux-tsan` | thread sanitizer. Not tried with the running game |
 | `linux-profile` | optimised, with frame pointers for `perf` |
 
-CMake options: `IJH_BUILD_TESTS` (on), `IJH_BUILD_LAUNCHER` (on, needs Qt), `IJH_BUILD_TOOLS` (on), `IJH_WERROR` (off).
+CMake options: `IJH_BUILD_TESTS` (on), `IJH_BUILD_LAUNCHER` (on, needs Qt), `IJH_BUILD_INSPECTOR` (on, needs Qt), `IJH_BUILD_TOOLS` (on),
+`IJH_BUILD_REFERENCE` (off), `IJH_WERROR` (off).
+
+### The program for comparisons
+
+`IJH_BUILD_REFERENCE=ON` also builds `ijh-reference` and its tests. It maps the `IJWIN.EXE` of your copy and runs it, to compare our functions with it
+([testing.md](testing.md#comparison-with-the-original)). Only developers need it; it is not installed and never shipped.
+
+```sh
+cmake --preset linux-release -DIJH_BUILD_REFERENCE=ON
+cmake --build --preset linux-release          # build/linux-release/src/reference/ijh-reference
+```
 
 ## Requirements
 

@@ -1,6 +1,7 @@
 # The installed game
 
 The original setup copies the disc's folders into one folder and writes a small settings file. The import makes the same layout without running the setup.
+`ijh-native` uses the data only; it opens neither the program nor the DLLs.
 
 | Path | Origin on the disc | Files |
 | --- | --- | --- |

@@ -4,22 +4,33 @@ Each entry: what was decided, why, and what was rejected.
 
 ## 0. Rewrite the game as native source (2026-12-24, replaces decision 1)
 
-The user wants a true Linux port: the game as our own C++ source, without the original program, a PE loader, a 32-bit code segment or an imitation of
-Win32 and DirectX. The program is rewritten one subsystem at a time while the game stays playable, and every function is compared with the original in
-the same state before it counts as done ([port-status.md](port-status.md)).
+**Reached for `ijh-native` on 2026-12-26**, in the development state; the released 0.1.2 still follows decision 1. The whole game is our own C++ source
+(`src/port`). `ijh-native` reads the user's data files, opens neither `IJWIN.EXE` nor a DLL, and contains no PE loader, no 32-bit code segment and no
+imitation of Win32 and DirectX.
 
-**Reason.** The user does not count a program that runs the original machine code as a native port. **Price.** Much more work than decision 1, and every
-function is a chance to change the game; the comparison is there to catch that. *Rejected:* static recompilation and translated decompiler output, which
-only hide the original code.
+| Part of the design | Why |
+|---|---|
+| The addresses of the original's functions serve as names. `src/runtime/direct.cpp` finds our function for an address and calls it | The game's data hold such addresses, and the same source can be built for the comparison |
+| The game's data stay at the original's addresses below 4 GiB (`src/runtime/memory.cpp`) | Saved games and the comparison need the same layout |
+| `src/host` is the only border to the machine: picture, clock, keys and mouse, sound, music, films, files, settings. `src/port/platform_host.cpp` connects the game to it | The game's code knows neither SDL nor the application |
+| The code for the comparison is compiled only with `IJH_REFERENCE`, into `ijh-reference` | Nothing of it gets into the program that players use |
 
-Decision 1 describes what runs until the rewrite is complete. After that it remains as a tool for development.
+**How it was done.** The program was rewritten one subsystem at a time while the game stayed playable, and every function was compared with the original in
+the same state ([port-status.md](port-status.md)).
+
+**Reason.** The user wants a true Linux port and does not count a program that runs the original machine code as one. **Price.** Much more work than
+decision 1, and every function is a chance to change the game; the comparison is there to catch that. *Rejected:* static recompilation and translated
+decompiler output, which only hide the original code.
 
 ## 1. Run the original code in a 32-bit code segment (replaced by 0)
 
-The user's own `IJWIN.EXE` is mapped at its address inside our 64-bit process. The processor runs it directly through a 32-bit code segment
-(`modify_ldt`), and everything it imports is native C++ (`src/runtime`, `src/win32`).
+**Today this describes only `ijh-reference`**, a tool for development that compares our functions with the original. It is built with
+`IJH_BUILD_REFERENCE=ON` and never shipped ([testing.md](testing.md#comparison-with-the-original)). Up to version 0.1.2 `ijh-native` itself worked like this.
 
-**Reason.** The behaviour is the original's, with every oddity, and there is nothing to imitate. The program is small and imports only 176
+The user's own `IJWIN.EXE` is mapped at its address inside our 64-bit process. The processor runs it directly through a 32-bit code segment
+(`modify_ldt`), and everything it imports is native C++ (`src/reference/runtime`, `src/reference/win32`).
+
+**Reason at that time.** The behaviour is the original's, with every oddity, and there is nothing to imitate. The program is small and imports only 176
 functions from six libraries.
 
 | Rejected | Why |
@@ -29,20 +40,20 @@ functions from six libraries.
 | Wine or Proton at run time | A project goal excludes it. It would also leave the picture at 640x400 and 14.4 steps a second |
 | Emulated processor | Slower and larger, no advantage on x86-64 |
 
-**Price.** x86-64 only. A kernel or sandbox that forbids `modify_ldt` stops the program; `--self-test` checks it.
+**Price.** x86-64 only. A kernel or sandbox that forbids `modify_ldt` stops the program.
 
 ## 2. Exactly one version of the program
 
-Only the file with the known SHA-256 runs. Hooks and patches compare the code first. **Reason:** addresses are valid for one file. Changed copies
-are brought back to the original during the import ([executable-versions.md](executable-versions.md)). *Rejected:* searching for patterns; the disc has
-one version, and other copies found are changes of it.
+The port was written after the `IJWIN.EXE` with the known SHA-256, and its addresses are those of this file. `ijh-reference` runs only this file, and its
+hooks and patches compare the code first. `ijh-native` needs no program file ([executable-versions.md](executable-versions.md)). **Reason:** addresses are
+valid for one file. *Rejected:* searching for patterns; the disc has one version, and other copies found are changes of it.
 
 ## 3. Capture the drawing list instead of enlarging the finished picture
 
-The enhanced picture is composed from the images that the program draws (`src/scene`, `src/app/scene_view.cpp`).
+The enhanced picture is composed from the images that the game draws (`src/scene`, `src/app/scene_view.cpp`).
 
 **Reason.** Only so can figures move between two steps, shadows become soft, lights reach the ground, and each image be enlarged once and kept. The
-program still draws its own picture, which gives a check of every pixel ([rendering-analysis.md](rendering-analysis.md#check)).
+game still draws its own picture, which gives a check of every pixel ([rendering-analysis.md](rendering-analysis.md#check)).
 
 | Rejected | Why |
 |---|---|
@@ -58,7 +69,7 @@ scripts; guessing ahead, which would have to be taken back at every wall. **Pric
 
 ## 5. Widen the table of video modes, keep the game's own camera
 
-The picture is really wider: the program draws more of the map. Scripts and simulation still get the view of 640x400 pixels
+The picture is really wider: the game draws more of the map. Scripts and simulation still get the view of 640x400 pixels
 ([widescreen.md](widescreen.md)). *Rejected:* stretching; cutting off top and bottom; putting pictures of the map beside the view ourselves;
 giving scripts the wide view, because aiming, damage and scenes depend on it.
 
