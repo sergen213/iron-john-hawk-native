@@ -700,6 +700,10 @@
         <translation>Diğer kopyalar</translation>
     </message>
     <message>
+        <source>Choose the folder that contains MISC.GOB</source>
+        <translation>MISC.GOB dosyasını içeren klasörü seçin</translation>
+    </message>
+    <message>
         <source>No other copy of the game was found.</source>
         <translation>Oyunun başka bir kopyası bulunamadı.</translation>
     </message>
@@ -746,10 +750,6 @@ The earlier folder is no longer there: %2</source>
         <translation>Bu kopya başlatılamaz</translation>
     </message>
     <message>
-        <source>Import an original disc, or this copy; an import restores the original program.</source>
-        <translation>Özgün bir disk veya bu kopyayı içe aktarın; içe aktarma özgün programı geri getirir.</translation>
-    </message>
-    <message>
         <source>All files are in order</source>
         <translation>Tüm dosyalar sağlam</translation>
     </message>
@@ -794,10 +794,6 @@ The earlier folder is no longer there: %2</source>
         <translation>Wine, Lutris, Bottles ve Heroic içindeki kopyaları arar.</translation>
     </message>
     <message>
-        <source>Choose the folder that contains IJWIN.EXE</source>
-        <translation>IJWIN.EXE dosyasını içeren klasörü seçin</translation>
-    </message>
-    <message>
         <source>cannot be started</source>
         <translation>başlatılamaz</translation>
     </message>
@@ -812,10 +808,6 @@ The earlier folder is no longer there: %2</source>
     <message>
         <source>Imported from: %1</source>
         <translation>İçe aktarıldığı yer: %1</translation>
-    </message>
-    <message>
-        <source>The game program is missing</source>
-        <translation>Oyun programı eksik</translation>
     </message>
     <message>
         <source>The game can be played, but it is not complete</source>
@@ -850,6 +842,10 @@ The earlier folder is no longer there: %2</source>
     <message>
         <source>Import your original to get a complete copy.</source>
         <translation>Eksiksiz bir kopya için orijinal oyununu içe aktar.</translation>
+    </message>
+    <message>
+        <source>Files the game needs are missing</source>
+        <translation>Oyun için gerekli dosyalar eksik</translation>
     </message>
     <message>
         <source>Nothing was added</source>
@@ -1133,12 +1129,12 @@ The earlier folder is no longer there: %2</source>
         <translation>Bazı oyun dosyaları eksik veya bozuk.</translation>
     </message>
     <message>
-        <source>The game program is missing.</source>
-        <translation>Oyun programı eksik.</translation>
+        <source>Files the game needs are missing.</source>
+        <translation>Oyun için gerekli dosyalar eksik.</translation>
     </message>
     <message>
-        <source>The program of this copy cannot be started.</source>
-        <translation>Bu kopyanın programı başlatılamaz.</translation>
+        <source>This version of the game is not known.</source>
+        <translation>Oyunun bu sürümü bilinmiyor.</translation>
     </message>
     <message>
         <source>Import the game</source>
@@ -1912,8 +1908,16 @@ The earlier folder is no longer there: %2</source>
         <translation>Oyun zaten içe aktarılmış</translation>
     </message>
     <message>
-        <source>This version of the game program is not known</source>
-        <translation>Oyun programının bu sürümü bilinmiyor</translation>
+        <source>This version of the game is not known</source>
+        <translation>Oyunun bu sürümü bilinmiyor</translation>
+    </message>
+    <message>
+        <source>Files the game needs are missing. Another original of yours can add them.</source>
+        <translation>Oyun için gerekli dosyalar eksik. Elinizdeki başka bir özgün kopya bunları tamamlayabilir.</translation>
+    </message>
+    <message>
+        <source>The game files in this copy are not those of the 1998 disc, so it cannot be played here.</source>
+        <translation>Bu kopyadaki oyun dosyaları 1998 diskindeki dosyalar değil; bu yüzden burada oynanamaz.</translation>
     </message>
     <message>
         <source>The files could not be read or written</source>
@@ -1988,10 +1992,6 @@ The earlier folder is no longer there: %2</source>
         <translation>Eksik, ama burada gerekli değil</translation>
     </message>
     <message>
-        <source>The program in this copy was changed by somebody else, so it is not started. Importing the copy restores the original program.</source>
-        <translation>Bu kopyadaki program başkası tarafından değiştirilmiş; bu yüzden başlatılmaz. Kopyayı içe aktarmak özgün programı geri getirir.</translation>
-    </message>
-    <message>
         <source>Films</source>
         <translation>Filmler</translation>
     </message>
@@ -2008,10 +2008,6 @@ The earlier folder is no longer there: %2</source>
         <translation>
             <numerusform>Eksik: %n dosya</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>The program of this copy is not known, so it cannot be started here.</source>
-        <translation>Bu kopyanın programı bilinmediği için burada başlatılamaz.</translation>
     </message>
     <message>
         <source>Unknown edition</source>
@@ -2228,6 +2224,10 @@ Bulunduğu sürücüyü bağlayıp yeniden başlat veya oyunu aşağıdan içe a
         <translation>Özgün diskteki setup.exe veya autorun.exe. Çalıştırılmaz, yalnızca okunur.</translation>
     </message>
     <message>
+        <source>Choose the folder that contains MISC.GOB</source>
+        <translation>MISC.GOB dosyasını içeren klasörü seçin</translation>
+    </message>
+    <message>
         <source>Search this computer</source>
         <translation>Bu bilgisayarda ara</translation>
     </message>
@@ -2258,10 +2258,6 @@ Bulunduğu sürücüyü bağlayıp yeniden başlat veya oyunu aşağıdan içe a
     <message>
         <source>Import game</source>
         <translation>Oyunu içe aktar</translation>
-    </message>
-    <message>
-        <source>Its program was changed by somebody else. The import restores the original program.</source>
-        <translation>İçindeki program başkası tarafından değiştirilmiş. İçe aktarma özgün programı geri getirir.</translation>
     </message>
     <message>
         <source>Import progress</source>
@@ -2330,10 +2326,6 @@ Bulunduğu sürücüyü bağlayıp yeniden başlat veya oyunu aşağıdan içe a
     <message>
         <source>A folder in which the game was installed earlier.</source>
         <translation>Oyunun daha önce kurulduğu bir klasör.</translation>
-    </message>
-    <message>
-        <source>Choose the folder that contains IJWIN.EXE</source>
-        <translation>IJWIN.EXE dosyasını içeren klasörü seçin</translation>
     </message>
     <message>
         <source>Extracted files</source>
@@ -2460,6 +2452,10 @@ Bulunduğu sürücüyü bağlayıp yeniden başlat veya oyunu aşağıdan içe a
     <message>
         <source>Put these files next to the CUE file, then choose it again:</source>
         <translation>Bu dosyaları CUE dosyasının yanına koy ve onu yeniden seç:</translation>
+    </message>
+    <message>
+        <source>Its original program was changed by somebody else. The import restores it, but the game does not need it.</source>
+        <translation>İçindeki özgün program başkası tarafından değiştirilmiş. İçe aktarma onu geri getirir, ama oyunun ona ihtiyacı yok.</translation>
     </message>
     <message>
         <source>This original can be imported, but parts are missing</source>

@@ -126,7 +126,7 @@ auto entry_of(std::vector<FileEntry>& files, std::string_view path) {
 
 bool same_files(std::vector<FileEntry> a, std::vector<FileEntry> b) {
     const auto normal = [](std::vector<FileEntry>& v) {
-        std::erase_if(v, [](const FileEntry& f) { return is_user_file(f.path); });
+        std::erase_if(v, [](const FileEntry& f) { return is_user_file(f.path) || is_unused(resource_of(f.path)); });
         for (auto& f : v) f.path = ascii_lower(f.path);
         std::ranges::sort(v, {}, &FileEntry::path);
     };
@@ -331,7 +331,8 @@ Result import_into(const Paths& paths, Medium seen, std::vector<Medium> suppleme
 
     context.report(Stage::Commit, 0);
     GameVersion version = identify(staging.content());
-    if (!version.supported) throw Failure(Error::InvalidData, "The program was not restored correctly.");
+    if (!version.recognised()) throw Failure(Error::InvalidData, "The game files were not copied correctly.");
+    version.label = catalogue().label; // without what is missing now: a supplement can add it
     version.source = to_string(medium.info.kind);
     std::string id = version.id;
     std::error_code ec;
@@ -512,6 +513,7 @@ Result repair_impl(const Paths& paths, const Installation& installation, const f
         context.line(std::format("restored {}", f.path));
         bad.erase(ascii_lower(f.path));
     }
+    std::erase_if(bad, [](const auto& b) { return is_unused(resource_of(b.first)); }); // a medium need not have these
     if (!bad.empty()) {
         std::string names;
         size_t shown = 0;

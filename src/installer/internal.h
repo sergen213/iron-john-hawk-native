@@ -100,11 +100,11 @@ const KnownFile* known_file(std::string_view path); // ignores ASCII case; nullp
 struct ProgramFile { Program state = Program::Unknown; std::string found_sha256; std::vector<uint8_t> bytes; /* the original, unless Unknown */ };
 ProgramFile restore_program(std::vector<uint8_t> found);
 inline constexpr uint64_t kMaxProgram = 16u << 20;
-std::string unsupported_program(std::string_view sha256); // user-readable
 
 // Saved games and settings change while playing: never compared, repaired or overwritten.
 bool is_user_file(std::string_view path);
 bool is_required(Resource);
+bool is_unused(Resource); // the original program and its libraries: ijh-native never reads them, so they are never missing
 Resource resource_of(std::string_view path);
 bool is_cut_short(std::string_view path, uint64_t size); // smaller than the original
 enum class Match { Unknown /* no such file */, Same, Different };
@@ -112,7 +112,14 @@ Match compare_with_known(std::string_view path, uint64_t size, std::string_view 
 
 using Presence = std::map<std::string, uint64_t>; // lower-case path below the game folder -> size
 std::vector<MissingResource> missing_resources(const Presence& have);
-Presence presence_of(const fs::path& game_dir);
+Presence presence_of(const fs::path& game_dir, bool only_game_data = false);
+// Whether the files of Resource::GameData are those of the known version, by name and size. The game starts without a
+// level, so a missing or damaged one is only reported as missing.
+enum class DataState { None /* not one of them is there */, Known, Incomplete /* some are absent, the others fit */, Foreign /* one has another size */ };
+struct DataCheck { DataState state = DataState::None; size_t missing = 0; const KnownFile* foreign = nullptr; uint64_t foreign_size = 0; };
+DataCheck check_data(const Presence& have);
+// Tells a game folder from one of another game that also has a MISC.GOB. A damaged copy still counts by its program.
+bool holds_game(const fs::path& dir);
 // Also names files whose recorded content is not that of the original.
 void add_altered(std::vector<MissingResource>&, const std::vector<FileEntry>& files);
 std::vector<MissingResource> lacking(const std::vector<FileEntry>& files);

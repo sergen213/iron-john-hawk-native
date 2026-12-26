@@ -50,14 +50,18 @@ Validation validate(const fs::path& game_dir, bool full_hash, const ProgressFn& 
         const uint64_t base = done;
         done += f.size;
         const auto path = resolve_nocase(game_dir, f.path);
-        if (!path) { issue(Kind::Missing, "missing"); continue; }
+        const bool unused = is_unused(resource_of(f.path));
+        if (!path) {
+            if (!unused) issue(Kind::Missing, "missing");
+            continue;
+        }
         if (!fs::is_regular_file(fs::status(*path, ec))) { issue(Kind::Damaged, "not a file"); continue; }
         const uint64_t size = fs::file_size(*path, ec);
-        if (!manifest && is_cut_short(f.path, size)) continue; // listed in `missing`
+        if (!manifest && !unused && is_cut_short(f.path, size)) continue; // listed in `missing`
         if (ec || size != f.size) { issue(Kind::WrongSize, std::format("{} bytes instead of {}", size, f.size)); continue; }
-        if (known_file(f.path) && known_file(f.path)->resource == Resource::Program) { // identify() has read it already
-            if (out.version.program == Program::Modified) issue(Kind::Damaged, "changed by a patch; an import of this folder restores the original");
-            else if (out.version.program != Program::Runnable) issue(out.version.exe_sha256.empty() ? Kind::Unreadable : Kind::Damaged, "the content differs from the original");
+        if (resource_of(f.path) == Resource::Program) { // identify() has read it already
+            if (out.version.program == Program::Modified) issue(Kind::Damaged, "changed by a patch; the game does not need this file");
+            else if (out.version.program != Program::Runnable) issue(out.version.exe_sha256.empty() ? Kind::Unreadable : Kind::Damaged, "not the original; the game does not need this file");
             continue;
         }
         if (!full_hash) {
@@ -73,7 +77,7 @@ Validation validate(const fs::path& game_dir, bool full_hash, const ProgressFn& 
         } else if (hash->digest != f.digest) issue(Kind::Damaged, "the content differs from the original");
     }
     out.missing = missing_in(game_dir, manifest);
-    out.ok = out.issues.empty() && !(cancel && *cancel);
+    out.ok = std::ranges::all_of(out.issues, [](const ValidationIssue& i) { return is_unused(resource_of(i.file)); }) && !(cancel && *cancel);
     out.complete = out.ok && out.missing.empty();
     return out;
 }
@@ -103,22 +107,22 @@ using namespace detail;
 GameVersion identify(const fs::path& game_dir) {
     try {
         const auto manifest = load_manifest(game_dir);
-        const auto exe = resolve_nocase(game_dir, kExeName);
-        // An import that lost its program is still known by its record.
-        if (!exe && manifest) return {manifest->version.id, manifest->version.label, manifest->version.source, {}, false, Program::Unknown};
-        GameVersion v{"unknown", "No " + std::string(kExeName) + " found", manifest ? manifest->version.source : "directory", {}, false, Program::Unknown};
-        if (!exe) return v;
-        const ProgramFile program = restore_program(read_all(*open_file(*exe), kMaxProgram));
-        v.exe_sha256 = program.found_sha256;
-        v.program = program.state;
-        v.supported = v.program == Program::Runnable;
-        if (v.program == Program::Unknown) {
-            v.label = std::format("Iron John Hawk: The Shards of Power (unsupported version, program {})", v.exe_sha256.substr(0, 12));
-            return v;
+        const DataCheck data = check_data(presence_of(game_dir, true));
+        GameVersion v{"unknown", "No game data found", manifest ? manifest->version.source : "directory", {}, data.state == DataState::Known, Program::Unknown};
+        if (const auto exe = resolve_nocase(game_dir, kExeName)) try {
+            const ProgramFile program = restore_program(read_all(*open_file(*exe), kMaxProgram));
+            v.exe_sha256 = program.found_sha256;
+            v.program = program.state;
+        } catch (const Failure& f) { // nothing that the game needs
+            log::warn(log::Cat::Installer, "{}: {}", exe->string(), f.message);
         }
-        v.id = catalogue().id;
-        v.label = catalogue().label;
-        if (v.program == Program::Modified) v.label += ", with a changed program";
+        // An import that lost or damaged its data is still known by its record.
+        if (manifest || data.state == DataState::Known || data.state == DataState::Incomplete) {
+            v.id = catalogue().id;
+            v.label = catalogue().label;
+            if (data.foreign) v.label += std::format(", damaged: {} has the wrong size", data.foreign->path);
+            else if (data.missing) v.label += std::format(", incomplete: {} of the files the game needs {} missing", data.missing, data.missing == 1 ? "is" : "are");
+        } else if (data.foreign) v.label = std::format("Iron John Hawk: The Shards of Power, unsupported version: {} is not that of the 1998 disc", data.foreign->path);
         return v;
     } catch (const std::exception& e) {
         log::error(log::Cat::Installer, "identify {}: {}", game_dir.string(), e.what());
@@ -139,6 +143,8 @@ Validation validate(const fs::path& game_dir, bool full_hash) {
 std::vector<Installation> list_installations(const Paths& paths) {
     std::vector<Installation> out;
     try {
+        // Also a copy that lost one of the two, so that it can be repaired.
+        const auto has_game = [](const fs::path& dir) { return resolve_nocase(dir, kMainArchive) || resolve_nocase(dir, kExeName); };
         const auto add = [&](const fs::path& dir) {
             auto i = describe(paths, dir);
             if (!std::ranges::contains(out, i.game_dir, &Installation::game_dir)) out.push_back(std::move(i));
@@ -154,13 +160,13 @@ std::vector<Installation> list_installations(const Paths& paths) {
                 const fs::path& dir = it->path();
                 if (!it->is_directory(ignored) || dir.filename().native().contains(kStagingInfix)) continue;
                 // Below our own directory a game without a manifest is still ours (and repairable).
-                if (load_manifest(dir) || (root == roots.front() && (fs::exists(dir / kManifestName, ignored) || resolve_nocase(dir, kExeName)))) dirs.push_back(dir);
+                if (load_manifest(dir) || (root == roots.front() && (fs::exists(dir / kManifestName, ignored) || has_game(dir)))) dirs.push_back(dir);
             }
             std::ranges::sort(dirs);
             for (const auto& d : dirs) add(d);
         }
         for (const auto& d : registry.directories)
-            if (resolve_nocase(d, kExeName)) add(d);
+            if (has_game(d)) add(d);
     } catch (const std::exception& e) {
         log::error(log::Cat::Installer, "listing installations: {}", e.what());
     }
@@ -172,8 +178,7 @@ Result register_directory(const Paths& paths, const fs::path& game_dir) {
         std::error_code ec;
         const fs::path dir = fs::canonical(game_dir, ec);
         if (ec || !fs::is_directory(dir, ec)) return {Error::NotFound, std::format("\"{}\" is not a directory.", game_dir.string()), {}};
-        if (!resolve_nocase(dir, kExeName) || !resolve_nocase(dir, kMainArchive))
-            return {Error::NotIronJohn, std::format("\"{}\" does not contain an installed game: {} and {} are expected there.", dir.string(), kExeName, kMainArchive), {}};
+        if (!holds_game(dir)) return {Error::NotIronJohn, std::format("\"{}\" does not contain an installed game: the {} of the 1998 disc and the other game files are expected there.", dir.string(), kMainArchive), {}};
         if (!valid_utf8(dir.native())) return {Error::Io, "The directory name is not valid UTF-8.", {}};
         const auto known = list_installations(paths);
         if (const auto it = std::ranges::find(known, dir, &Installation::game_dir); it != known.end()) return {Error::None, {}, *it};

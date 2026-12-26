@@ -81,7 +81,7 @@ public:
         connect(open_, &QPushButton::clicked, this, [this] { if (context_.state.installation) open_folder(context_.state.installation->game_dir); });
         connect(cancel_, &QPushButton::clicked, this, [this] { if (progress_) { progress_->cancel = true; cancel_->setEnabled(false); } });
         connect(import_, &QPushButton::clicked, this, [this] { emit context_.wizard_requested({}); });
-        connect(folder_, &QPushButton::clicked, this, [this] { choose_folder(this, tr("Choose the folder that contains IJWIN.EXE"), [this](const std::filesystem::path& dir) { use(dir); }); });
+        connect(folder_, &QPushButton::clicked, this, [this] { choose_folder(this, tr("Choose the folder that contains MISC.GOB"), [this](const std::filesystem::path& dir) { use(dir); }); });
         connect(search_, &QPushButton::clicked, this, [this] {
             run_async(context_, this, context_.services.installer.detect_external, [this](std::vector<installer::Installation> found) {
                 detected_ = std::move(found);
@@ -162,8 +162,8 @@ private:
     void show_validation(const installer::Validation& v) {
         const Condition condition = condition_of(*context_.state.installation, v);
         if (condition == Condition::Incomplete || condition == Condition::Unsupported)
-            return banner_->show_message(Tone::Bad, condition == Condition::Incomplete ? tr("The game program is missing") : tr("This copy cannot be started"),
-                                         program_text(v.version.program) + "\n" + tr("Import an original disc, or this copy; an import restores the original program."));
+            return banner_->show_message(Tone::Bad, condition == Condition::Incomplete ? tr("Files the game needs are missing") : tr("This copy cannot be started"),
+                                         unsupported_text(v.version) + "\n" + tr("Import your original to get a complete copy."));
         if (v.ok && v.missing.empty()) return banner_->show_message(Tone::Good, tr("All files are in order"), tr("%n files checked.", nullptr, int(v.checked_files)));
         if (v.ok) return banner_->show_message(Tone::Warn, tr("The game can be played, but it is not complete"), tr("The list below shows what is missing. Add it from another original of yours."));
         QStringList lines;

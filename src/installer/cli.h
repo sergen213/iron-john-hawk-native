@@ -15,7 +15,7 @@ enum class ExitCode : int {
     NoSpace = 5,
     AlreadyImported = 6,
     Invalid = 7,            // validation found missing or damaged files
-    Unsupported = 8,        // the program is not the original one; import a supported copy
+    Unsupported = 8,        // the data are not those of the known version; import a supported copy
     Incomplete = 9,         // the files are intact (or were imported), but parts of the original game are missing
     Cancelled = 130,
 };

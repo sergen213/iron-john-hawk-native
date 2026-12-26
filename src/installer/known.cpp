@@ -61,8 +61,22 @@ ProgramFile restore_program(std::vector<uint8_t> found) {
     return out;
 }
 
-std::string unsupported_program(std::string_view sha256) {
-    return std::format("This version of the game is not supported: its {} is neither the original of the 1998 disc nor a known variant of it (SHA-256 {}).", kExeName, sha256);
+DataCheck check_data(const Presence& have) {
+    DataCheck out;
+    size_t present = 0;
+    for (const auto& f : catalogue().files) {
+        if (f.resource != Resource::GameData) continue;
+        const auto it = have.find(ascii_lower(f.path));
+        if (it == have.end()) { ++out.missing; continue; }
+        if (it->second != f.size) return {DataState::Foreign, 0, &f, it->second};
+        ++present;
+    }
+    out.state = !out.missing ? DataState::Known : present ? DataState::Incomplete : DataState::None;
+    return out;
+}
+
+bool holds_game(const fs::path& dir) {
+    return resolve_nocase(dir, kMainArchive) && (resolve_nocase(dir, kExeName) || check_data(presence_of(dir, true)).state != DataState::Foreign);
 }
 
 bool is_user_file(std::string_view path) {
@@ -70,7 +84,8 @@ bool is_user_file(std::string_view path) {
     return p.starts_with("save/") || p == ascii_lower(kSettingsFile);
 }
 
-bool is_required(Resource r) { return r == Resource::Program || r == Resource::GameData || r == Resource::Levels; }
+bool is_required(Resource r) { return r == Resource::GameData || r == Resource::Levels; }
+bool is_unused(Resource r) { return r == Resource::Program || r == Resource::Libraries; }
 
 Resource resource_of(std::string_view path) {
     if (const KnownFile* f = known_file(path)) return f->resource;
@@ -93,6 +108,7 @@ Match compare_with_known(std::string_view path, uint64_t size, std::string_view 
 
 namespace {
 void add_missing(std::vector<MissingResource>& out, Resource r, std::string_view path, bool placeholder) {
+    if (is_unused(r)) return;
     auto it = std::ranges::find_if(out, [&](const MissingResource& m) { return m.resource == r && m.placeholder == placeholder; });
     if (it == out.end()) it = out.insert(out.end(), MissingResource{r, {}, is_required(r), placeholder});
     it->files.emplace_back(path);
@@ -111,9 +127,10 @@ std::vector<MissingResource> missing_resources(const Presence& have) {
     return out;
 }
 
-Presence presence_of(const fs::path& game_dir) {
+Presence presence_of(const fs::path& game_dir, bool only_game_data) {
     Presence out;
     for (const auto& f : catalogue().files) {
+        if (only_game_data && f.resource != Resource::GameData) continue;
         std::error_code ec;
         const auto path = resolve_nocase(game_dir, f.path);
         if (!path || !fs::is_regular_file(*path, ec)) continue;

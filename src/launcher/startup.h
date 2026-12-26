@@ -13,8 +13,8 @@ enum class Condition {
     Good,
     Playable,    // used in place, with problems only in files the game starts without
     Damaged,     // files the game needs are missing or changed; an import of ours can be repaired
-    Unsupported, // its program cannot be run here
-    Incomplete,  // the program is missing; another original can supply it
+    Unsupported, // its data are not those of the known version
+    Incomplete,  // files the game needs were never there; another original can supply them
 };
 Condition condition_of(const installer::Installation&, const installer::Validation&);
 inline bool can_play(Condition c) { return c == Condition::Good || c == Condition::Playable; }

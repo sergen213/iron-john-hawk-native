@@ -10,6 +10,6 @@ QString stage_name(installer::Stage);
 QString media_name(const installer::MediaInfo&);          // "Archive (disc image, BIN/CUE)"
 QString resource_name(installer::Resource);
 QString missing_text(const installer::MissingResource&);  // what its absence means
-QString program_text(installer::Program);                 // why this program cannot be started; empty for Runnable
+QString unsupported_text(const installer::GameVersion&);  // why this copy cannot be played; empty when it is supported
 QString edition_label(const installer::GameVersion&);
 } // namespace ijh::launcher

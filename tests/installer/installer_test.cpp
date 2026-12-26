@@ -287,9 +287,91 @@ TEST(InstallerProgram, OnlyKnownChangesAreUndone) {
     for (const std::string& s : {foreign(), both, program() + "x", program().substr(0, 0x18), std::string()}) EXPECT_EQ(restore(s).state, Program::Unknown);
 }
 
-TEST_F(Installer, UnknownProgramIsRefused) {
-    Files other = game();
+TEST_F(Installer, UnknownProgramIsLeftOut) {
+    Files other = with_music(game()), want = other;
     other["IJWIN.EXE"] = foreign();
+    want.erase("IJWIN.EXE");
+    write_folder(dir / "other", other);
+    const GameVersion version = identify(dir / "other");
+    EXPECT_TRUE(version.supported) << "only the data count";
+    EXPECT_EQ(version.id, "synthetic");
+    EXPECT_EQ(version.program, Program::Unknown);
+    EXPECT_EQ(version.exe_sha256, detail::sha256_of(bytes(foreign())));
+    const Validation in_place = validate(dir / "other", true);
+    EXPECT_TRUE(in_place.complete);
+    ASSERT_EQ(in_place.issues.size(), 1u) << "it is still told";
+    EXPECT_FALSE(in_place.issues[0].required);
+
+    EXPECT_EQ(inspect(dir / "other").code, Error::None);
+    const Result r = import(dir / "other");
+    ASSERT_TRUE(r) << r.message;
+    EXPECT_TRUE(r.installation->version.supported);
+    EXPECT_EQ(content(r.installation->game_dir), want);
+    EXPECT_TRUE(validate(r.installation->game_dir, true).complete);
+}
+
+TEST_F(Installer, ProgramAndLibrariesAreNotNeeded) {
+    Files data = with_music(game());
+    data.erase("IJWIN.EXE");
+    data.erase("mss32.dll");
+    write_folder(dir / "data only", data);
+    EXPECT_TRUE(identify(dir / "data only").supported);
+    EXPECT_TRUE(validate(dir / "data only", true).complete);
+    const Result used = register_directory(paths, dir / "data only");
+    ASSERT_TRUE(used) << used.message;
+    EXPECT_TRUE(used.installation->missing.empty());
+
+    write_folder(dir / "disc", disc(data));
+    EXPECT_EQ(inspect(dir / "disc/DATA").kind, MediaKind::DiscFolder);
+    make_archive(dir / "data.zip", data);
+    for (const char* media : {"data only", "disc", "data.zip"}) {
+        const MediaInfo info = inspect(dir / media);
+        EXPECT_EQ(info.code, Error::None) << info.error;
+        EXPECT_EQ(info.edition, "synthetic");
+        EXPECT_TRUE(info.missing.empty()) << media;
+        const Result r = import(dir / media);
+        ASSERT_TRUE(r) << r.message;
+        EXPECT_TRUE(r.installation->version.supported);
+        EXPECT_TRUE(r.installation->missing.empty());
+        EXPECT_EQ(content(r.installation->game_dir), data);
+        EXPECT_TRUE(validate(r.installation->game_dir, true).complete);
+        EXPECT_EQ(list_installations(paths).size(), 2u);
+        fs::remove_all(paths.installs());
+    }
+}
+
+TEST_F(Installer, ImportStaysCompleteWithoutItsProgram) {
+    const fs::path cue = write_disc(dir / "dump");
+    const Result first = import(cue);
+    ASSERT_TRUE(first) << first.message;
+    const fs::path at = first.installation->game_dir;
+    put(at / "IJWIN.EXE", patched());
+    const Validation changed = validate(at, true);
+    EXPECT_TRUE(changed.complete);
+    EXPECT_TRUE(changed.version.supported);
+    EXPECT_EQ(changed.issues.size(), 1u);
+    // A medium without the program can still repair the rest.
+    Files data = game();
+    data.erase("IJWIN.EXE");
+    write_folder(dir / "data only", data);
+    put(at / "MISC.GOB", "damaged");
+    EXPECT_FALSE(identify(at).supported);
+    const Result repaired = repair(paths, *first.installation, dir / "data only", {}, cancel);
+    EXPECT_TRUE(repaired) << repaired.message;
+    EXPECT_EQ(get(at / "MISC.GOB"), game().at("MISC.GOB"));
+
+    fs::remove(at / "IJWIN.EXE");
+    const Validation without = validate(at, true);
+    EXPECT_TRUE(without.issues.empty());
+    EXPECT_TRUE(without.complete);
+    EXPECT_TRUE(without.version.supported);
+    EXPECT_EQ(import(cue).error, Error::AlreadyImported);
+}
+
+TEST_F(Installer, ForeignDataAreRefused) {
+    Files other = game(); // with the original program
+    other["MISC.GOB"] = noise(140'000, 50);
+    other["levels/1Beach/BEACH.GOB"] = noise(210'000, 51);
     put(dir / "other.iso", iso(other));
     write_folder(dir / "other", other);
     for (const char* media : {"other.iso", "other"}) {
@@ -298,13 +380,63 @@ TEST_F(Installer, UnknownProgramIsRefused) {
         EXPECT_EQ(r.error, Error::UnsupportedVersion);
         EXPECT_TRUE(r.message.contains("not supported")) << r.message;
     }
-    // Packed, the image is only recognised after unpacking.
-    make_archive(dir / "other.zip", {{"other.iso", iso(other)}});
+    // Packed, the image of an unknown disc is only recognised after unpacking.
+    make_archive(dir / "other.zip", {{"other.iso", make_iso(disc(other), "2031010100000000")}});
     EXPECT_EQ(import(dir / "other.zip").error, Error::UnsupportedVersion);
-    other.erase("IJWIN.EXE");
-    write_folder(dir / "none", other);
-    EXPECT_EQ(import(dir / "none").error, Error::InvalidData);
     EXPECT_FALSE(fs::exists(paths.installs()));
+    const GameVersion version = identify(dir / "other");
+    EXPECT_FALSE(version.supported);
+    EXPECT_EQ(version.id, "unknown");
+    EXPECT_EQ(version.program, Program::Runnable);
+    EXPECT_TRUE(version.label.contains("unsupported version")) << version.label;
+    other.erase("IJWIN.EXE");
+    write_folder(dir / "another game", other);
+    EXPECT_EQ(register_directory(paths, dir / "another game").error, Error::NotIronJohn);
+}
+
+TEST_F(Installer, LevelsDoNotDecideTheVersion) {
+    const fs::path cue = write_disc(dir / "disc");
+    for (const bool truncated : {false, true}) {
+        Files partial = game();
+        if (truncated) partial["levels/2Cliff/Cliff.gob"].resize(2'000);
+        else partial.erase("levels/2Cliff/Cliff.gob");
+        const fs::path from = dir / (truncated ? "truncated" : "absent");
+        write_folder(from, partial);
+        const MediaInfo info = inspect(from);
+        EXPECT_EQ(info.code, Error::None) << info.error;
+        EXPECT_TRUE(lacks(info.missing, Resource::Levels, truncated));
+        const Result r = import(from);
+        ASSERT_TRUE(r) << r.message;
+        EXPECT_TRUE(r.message.contains("NOT complete")) << r.message;
+        EXPECT_TRUE(r.installation->version.supported);
+        EXPECT_EQ(content(r.installation->game_dir), partial);
+        const auto level = std::ranges::find(r.installation->missing, Resource::Levels, &MissingResource::resource);
+        ASSERT_NE(level, r.installation->missing.end());
+        EXPECT_TRUE(level->required);
+        EXPECT_EQ(level->placeholder, truncated);
+        const Validation v = validate(r.installation->game_dir, true);
+        EXPECT_TRUE(v.ok);
+        EXPECT_FALSE(v.complete);
+        const Result later = supplement(paths, *r.installation, cue, {}, cancel);
+        ASSERT_TRUE(later) << later.message;
+        EXPECT_TRUE(validate(r.installation->game_dir, true).complete);
+        fs::remove_all(paths.installs());
+    }
+}
+
+TEST_F(Installer, MissingDataCanBeAddedLater) {
+    Files partial = game();
+    partial.erase("Objects.gob");
+    write_folder(dir / "partial", partial);
+    const Result first = import(dir / "partial");
+    ASSERT_TRUE(first) << first.message;
+    EXPECT_EQ(first.installation->id, "synthetic");
+    EXPECT_FALSE(first.installation->version.supported);
+    EXPECT_TRUE(first.installation->version.label.contains("incomplete")) << first.installation->version.label;
+    const Result later = supplement(paths, *first.installation, write_disc(dir / "disc"), {}, cancel);
+    ASSERT_TRUE(later) << later.message;
+    EXPECT_TRUE(later.installation->version.supported);
+    EXPECT_TRUE(later.installation->missing.empty());
 }
 
 // ---- things that are not the game --------------------------------------------------------------------------------
@@ -532,7 +664,7 @@ TEST_F(Installer, Repair) {
     put(at / "SAVE/00000/SAVE.SAV", "my save");
     const Validation quick = validate(at, false), full = validate(at, true);
     EXPECT_EQ(quick.issues.size(), 3u) << "the program is always compared";
-    EXPECT_FALSE(quick.version.supported);
+    EXPECT_FALSE(quick.ok);
     ASSERT_EQ(full.issues.size(), 4u);
     EXPECT_TRUE(std::ranges::any_of(full.issues, [](const ValidationIssue& i) { return i.file == "levels/1Beach/BEACH.GOB" && i.kind == ValidationIssue::Kind::Damaged && i.required; }));
 
@@ -615,8 +747,8 @@ TEST_F(Installer, UsedInPlace) {
 
     write_folder(dir / "rip", rip());
     EXPECT_EQ(identify(dir / "rip").program, Program::Modified);
-    EXPECT_FALSE(identify(dir / "rip").supported) << "a changed program is never run in place";
-    EXPECT_FALSE(validate(dir / "rip", false).ok);
+    EXPECT_TRUE(identify(dir / "rip").supported) << "the game does not need its program";
+    EXPECT_TRUE(validate(dir / "rip", false).ok);
 }
 
 TEST_F(Installer, FoundInWinePrefixes) {
@@ -648,7 +780,7 @@ TEST_F(Installer, CommandLine) {
     EXPECT_EQ(cli({"--import-cue=" + cue, "--replace"}), int(ExitCode::Ok));
     EXPECT_EQ(cli({"--list-installations"}), int(ExitCode::Ok));
     Files other = game();
-    other["IJWIN.EXE"] = foreign();
+    other["MISC.GOB"] = noise(140'000, 50);
     write_folder(dir / "other", other);
     EXPECT_EQ(cli({"--import-media", (dir / "other").string()}), int(ExitCode::Unsupported));
 }

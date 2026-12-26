@@ -702,6 +702,10 @@
         <translation>Weitere Kopien</translation>
     </message>
     <message>
+        <source>Choose the folder that contains MISC.GOB</source>
+        <translation>Wähle den Ordner mit MISC.GOB</translation>
+    </message>
+    <message>
         <source>No other copy of the game was found.</source>
         <translation>Keine weitere Kopie des Spiels gefunden.</translation>
     </message>
@@ -746,10 +750,6 @@ Der bisherige Ordner ist nicht mehr vorhanden: %2</translation>
     <message>
         <source>This copy cannot be started</source>
         <translation>Diese Kopie kann nicht gestartet werden</translation>
-    </message>
-    <message>
-        <source>Import an original disc, or this copy; an import restores the original program.</source>
-        <translation>Importiere eine Original-CD oder diese Kopie; ein Import stellt das Originalprogramm wieder her.</translation>
     </message>
     <message>
         <source>All files are in order</source>
@@ -798,10 +798,6 @@ Der bisherige Ordner ist nicht mehr vorhanden: %2</translation>
         <translation>Sucht nach Kopien in Wine, Lutris, Bottles und Heroic.</translation>
     </message>
     <message>
-        <source>Choose the folder that contains IJWIN.EXE</source>
-        <translation>Wähle den Ordner mit IJWIN.EXE</translation>
-    </message>
-    <message>
         <source>cannot be started</source>
         <translation>nicht startbar</translation>
     </message>
@@ -816,10 +812,6 @@ Der bisherige Ordner ist nicht mehr vorhanden: %2</translation>
     <message>
         <source>Imported from: %1</source>
         <translation>Importiert aus: %1</translation>
-    </message>
-    <message>
-        <source>The game program is missing</source>
-        <translation>Das Spielprogramm fehlt</translation>
     </message>
     <message>
         <source>The game can be played, but it is not complete</source>
@@ -855,6 +847,10 @@ Der bisherige Ordner ist nicht mehr vorhanden: %2</translation>
     <message>
         <source>Import your original to get a complete copy.</source>
         <translation>Importiere dein Original, um eine vollständige Kopie zu erhalten.</translation>
+    </message>
+    <message>
+        <source>Files the game needs are missing</source>
+        <translation>Dateien, die das Spiel braucht, fehlen</translation>
     </message>
     <message>
         <source>Nothing was added</source>
@@ -1138,12 +1134,12 @@ Der bisherige Ordner ist nicht mehr vorhanden: %2</translation>
         <translation>Einige Spieldateien fehlen oder sind beschädigt.</translation>
     </message>
     <message>
-        <source>The game program is missing.</source>
-        <translation>Das Spielprogramm fehlt.</translation>
+        <source>Files the game needs are missing.</source>
+        <translation>Dateien, die das Spiel braucht, fehlen.</translation>
     </message>
     <message>
-        <source>The program of this copy cannot be started.</source>
-        <translation>Das Programm dieser Kopie kann nicht gestartet werden.</translation>
+        <source>This version of the game is not known.</source>
+        <translation>Diese Version des Spiels ist nicht bekannt.</translation>
     </message>
     <message>
         <source>Import the game</source>
@@ -1920,8 +1916,16 @@ Der bisherige Ordner ist nicht mehr vorhanden: %2</translation>
         <translation>Das Spiel ist schon importiert</translation>
     </message>
     <message>
-        <source>This version of the game program is not known</source>
-        <translation>Diese Version des Spielprogramms ist nicht bekannt</translation>
+        <source>This version of the game is not known</source>
+        <translation>Diese Version des Spiels ist nicht bekannt</translation>
+    </message>
+    <message>
+        <source>Files the game needs are missing. Another original of yours can add them.</source>
+        <translation>Dateien, die das Spiel braucht, fehlen. Ein anderes Original von dir kann sie ergänzen.</translation>
+    </message>
+    <message>
+        <source>The game files in this copy are not those of the 1998 disc, so it cannot be played here.</source>
+        <translation>Die Spieldateien dieser Kopie sind nicht die der CD von 1998, deshalb kann sie hier nicht gespielt werden.</translation>
     </message>
     <message>
         <source>The files could not be read or written</source>
@@ -1996,10 +2000,6 @@ Der bisherige Ordner ist nicht mehr vorhanden: %2</translation>
         <translation>Fehlt, wird hier aber nicht gebraucht</translation>
     </message>
     <message>
-        <source>The program in this copy was changed by somebody else, so it is not started. Importing the copy restores the original program.</source>
-        <translation>Das Programm in dieser Kopie wurde von jemand anderem verändert und wird deshalb nicht gestartet. Ein Import der Kopie stellt das Originalprogramm wieder her.</translation>
-    </message>
-    <message>
         <source>Films</source>
         <translation>Filme</translation>
     </message>
@@ -2017,10 +2017,6 @@ Der bisherige Ordner ist nicht mehr vorhanden: %2</translation>
             <numerusform>Fehlt: %n Datei</numerusform>
             <numerusform>Es fehlen: %n Dateien</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>The program of this copy is not known, so it cannot be started here.</source>
-        <translation>Das Programm dieser Kopie ist nicht bekannt und kann hier nicht gestartet werden.</translation>
     </message>
     <message>
         <source>Unknown edition</source>
@@ -2239,6 +2235,10 @@ Schließe das Laufwerk an und starte neu oder importiere das Spiel unten.</trans
         <translation>setup.exe oder autorun.exe der Original-CD. Sie wird gelesen, nicht ausgeführt.</translation>
     </message>
     <message>
+        <source>Choose the folder that contains MISC.GOB</source>
+        <translation>Wähle den Ordner mit MISC.GOB</translation>
+    </message>
+    <message>
         <source>Search this computer</source>
         <translation>Diesen Computer durchsuchen</translation>
     </message>
@@ -2269,10 +2269,6 @@ Schließe das Laufwerk an und starte neu oder importiere das Spiel unten.</trans
     <message>
         <source>Import game</source>
         <translation>Spiel importieren</translation>
-    </message>
-    <message>
-        <source>Its program was changed by somebody else. The import restores the original program.</source>
-        <translation>Das Programm darin wurde von jemand anderem verändert. Der Import stellt das Originalprogramm wieder her.</translation>
     </message>
     <message>
         <source>Import progress</source>
@@ -2341,10 +2337,6 @@ Schließe das Laufwerk an und starte neu oder importiere das Spiel unten.</trans
     <message>
         <source>A folder in which the game was installed earlier.</source>
         <translation>Ein Ordner, in dem das Spiel früher installiert wurde.</translation>
-    </message>
-    <message>
-        <source>Choose the folder that contains IJWIN.EXE</source>
-        <translation>Wähle den Ordner mit IJWIN.EXE</translation>
     </message>
     <message>
         <source>Extracted files</source>
@@ -2472,6 +2464,10 @@ Schließe das Laufwerk an und starte neu oder importiere das Spiel unten.</trans
     <message>
         <source>Put these files next to the CUE file, then choose it again:</source>
         <translation>Lege diese Dateien neben die CUE-Datei und wähle sie dann erneut:</translation>
+    </message>
+    <message>
+        <source>Its original program was changed by somebody else. The import restores it, but the game does not need it.</source>
+        <translation>Das Originalprogramm darin wurde von jemand anderem verändert. Der Import stellt es wieder her, das Spiel braucht es aber nicht.</translation>
     </message>
     <message>
         <source>This original can be imported, but parts are missing</source>

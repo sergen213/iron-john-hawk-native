@@ -56,7 +56,7 @@ struct FakeInstaller {
     std::vector<installer::MissingResource> import_lacks;
     std::atomic<bool> hold = false;         // import waits here until released or cancelled
     std::atomic<bool> saw_cancel = false, import_running = false;
-    std::vector<fs::path> damaged, modified, no_exe; // modified: with a program that somebody changed
+    std::vector<fs::path> damaged, modified, foreign; // modified: with an original program that somebody changed; foreign: with other data
     std::map<fs::path, std::vector<installer::MissingResource>> lacks;
     installer::ImportRequest request;
 
@@ -122,15 +122,16 @@ struct FakeInstaller {
             installer::Validation v;
             v.version = version();
             v.checked_files = 61;
-            if (std::ranges::contains(modified, dir)) v.version = {"ij980826", version().label, "directory", std::string(64, 'b'), false, installer::Program::Modified};
+            if (std::ranges::contains(modified, dir)) v.version = {"ij980826", version().label, "directory", std::string(64, 'b'), true, installer::Program::Modified};
             if (std::ranges::contains(damaged, dir)) v.issues = {{"Objects.gob", installer::ValidationIssue::Kind::Damaged, {}}, {"levels/3Desert/LEVEL.GOB", installer::ValidationIssue::Kind::Missing, {}}};
-            if (std::ranges::contains(no_exe, dir)) {
-                v.version = {"unknown", {}, "disc", {}, false, installer::Program::Unknown};
-                v.issues = {{"IJWIN.EXE", installer::ValidationIssue::Kind::Missing, {}}};
+            if (std::ranges::contains(foreign, dir)) {
+                v.version = {"unknown", {}, "directory", std::string(64, 'a'), false, installer::Program::Runnable};
+                v.issues = {{"MISC.GOB", installer::ValidationIssue::Kind::WrongSize, {}}};
             }
             if (const auto l = lacks.find(dir); l != lacks.end()) v.missing = l->second;
-            if (std::ranges::contains(v.missing, installer::Resource::Program, &installer::MissingResource::resource)) v.version = {"unknown", {}, "archive", {}, false, installer::Program::Unknown};
+            if (std::ranges::contains(v.missing, installer::Resource::GameData, &installer::MissingResource::resource)) v.version.supported = false;
             v.ok = v.issues.empty();
+            if (std::ranges::contains(modified, dir)) v.issues.push_back({"IJWIN.EXE", installer::ValidationIssue::Kind::Damaged, {}, false});
             v.complete = v.ok && v.missing.empty();
             return v;
         };

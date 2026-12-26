@@ -117,7 +117,7 @@ QWidget* ImportWizard::build_source() {
         tile("choose_disc", "disc", tr("Original CD-ROM"), tr("Looks for the disc in the drives of this computer."), [this, media] { choose_disc(context_, this, media); }),
         tile("choose_archive", "archive", tr("Archive"), tr("A ZIP, 7z or RAR file with a disc image or the game."), [this, media] { choose_archive(this, media); }),
         tile("choose_installer", "setup", tr("Installer"), tr("setup.exe or autorun.exe of the original disc. It is read, not run."), [this, media] { choose_installer(this, media); }),
-        tile("choose_installed", "installation", tr("Installed game"), tr("A folder in which the game was installed earlier."), [this, media] { choose_folder(this, tr("Choose the folder that contains IJWIN.EXE"), media); }),
+        tile("choose_installed", "installation", tr("Installed game"), tr("A folder in which the game was installed earlier."), [this, media] { choose_folder(this, tr("Choose the folder that contains MISC.GOB"), media); }),
         tile("choose_folder", "folder", tr("Extracted files"), tr("A folder with the contents of the disc or of an archive."), [this, media] { choose_folder(this, tr("Choose the folder with the extracted files"), media); }),
         tile("search", "search", tr("Search this computer"), tr("Earlier imports, and copies in Wine, Lutris, Bottles and Heroic."), [this] { search_computer(); }),
         tile("verify_folder", "check", tr("Verify an installation"), tr("Checks every file of a game folder and changes nothing."), [this] { choose_folder(this, tr("Choose the game folder to verify"), [this](const fs::path& p) { verify(p); }); }),
@@ -168,9 +168,9 @@ void ImportWizard::verify(const fs::path& dir) {
     check_source(tr("Reading every file…"), dir);
     run_async(context_, this, [validate = context_.services.installer.validate, dir] { return validate(dir, true); }, [this, dir](const installer::Validation& v) {
         for (auto* w : source_buttons_) w->setEnabled(true);
-        if (v.version.exe_sha256.empty() && !v.checked_files) return source_banner_->show_message(Tone::Bad, tr("There is no installation in this folder"), qs(dir));
+        if (!v.version.recognised() && !v.checked_files) return source_banner_->show_message(Tone::Bad, tr("There is no installation in this folder"), qs(dir));
         QStringList lines{edition_label(v.version), qs(dir)};
-        if (!v.version.supported) lines << program_text(v.version.program);
+        if (!v.version.supported) lines << unsupported_text(v.version);
         for (const auto& m : v.missing) lines << resource_name(m.resource) + ": " + missing_text(m);
         const bool good = v.ok && v.complete && v.version.supported;
         if (!v.ok) lines << tr("%n files have a problem", nullptr, int(v.issues.size()));
@@ -299,10 +299,10 @@ void ImportWizard::show_info(const installer::MediaInfo& info) {
         for (const auto& name : info.missing_companions) notes << QString::fromStdString(name);
         check_banner_->show_message(Tone::Bad, error_headline(MissingCompanion), tr("Put these files next to the CUE file, then choose it again:") + "\n" + notes.join('\n'));
     } else if (info.program == installer::Program::Modified) {
-        check_banner_->show_message(Tone::Info, tr("This original can be imported"), tr("Its program was changed by somebody else. The import restores the original program.") + (notes.isEmpty() ? QString() : "\n" + notes.join('\n')));
+        check_banner_->show_message(Tone::Info, tr("This original can be imported"), tr("Its original program was changed by somebody else. The import restores it, but the game does not need it.") + (notes.isEmpty() ? QString() : "\n" + notes.join('\n')));
     } else if (!info.missing.empty()) check_banner_->show_message(Tone::Warn, tr("This original can be imported, but parts are missing"), notes.join('\n'));
     else check_banner_->show_message(Tone::Good, tr("This original can be imported"), notes.join('\n'));
-    in_place_->setVisible(info.kind == installer::MediaKind::GameFolder && info.program == installer::Program::Runnable);
+    in_place_->setVisible(info.kind == installer::MediaKind::GameFolder && info.code == None && !std::ranges::contains(info.missing, installer::Resource::GameData, &installer::MissingResource::resource));
     refresh_supplements();
     refresh_space();
     go(Check);
@@ -497,7 +497,7 @@ void ImportWizard::show_installation(const installer::Installation& installation
         if (installation.managed) lines << tr("Open the launcher and choose Repair to restore the files.");
     } else {
         result_title_->setText(tr("The files are here, but the game cannot be started yet"));
-        lines << program_text(v.version.program);
+        lines << unsupported_text(v.version);
     }
     result_text_->setText(lines.join('\n'));
     result_resources_->show_resources(v.missing, true);

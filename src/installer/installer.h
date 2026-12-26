@@ -10,30 +10,31 @@
 #include "core/paths.h"
 
 namespace ijh::installer {
-// What is known about the program file. Only Runnable programs can be started by ijh-native.
+// What is known about the original program file. ijh-native does not need it; only its developers compare with it.
 enum class Program {
-    Unknown,
+    Unknown,  // not there, not readable, or not known
     Runnable, // the original, byte for byte
     Modified, // the original with known changes by third parties; an import restores the original bytes
 };
 
 struct GameVersion {
-    std::string id;          // stable id: "ij980826"; "unknown" when the program is not recognised
+    std::string id;          // stable id: "ij980826"; "unknown" when the data are not recognised
     std::string label;       // for people
     std::string source;      // MediaKind of the import as text, or "directory"
-    std::string exe_sha256;
-    bool supported = false;  // program == Runnable
+    std::string exe_sha256;  // of the original program; empty when it is not there
+    bool supported = false;  // the files of Resource::GameData are all there, with the sizes of the known version
     Program program = Program::Unknown;
+    bool recognised() const { return id != "unknown"; }
 };
 
 enum class Error {
     None, NotFound, UnknownMedia /* format not recognised */, NotIronJohn, MissingCompanion /* files a CUE sheet names */,
     NoSpace, ExtractFailed, Cancelled, InvalidData, Incompatible /* supplement that does not fit */, AlreadyImported, Io,
-    UnsupportedVersion /* a program that is neither the original nor a known variant of it */
+    UnsupportedVersion /* the data are not those of the known version */
 };
 
 // ---- resources ---------------------------------------------------------------------------------------------
-enum class Resource { Program, Libraries /* the publisher's DLLs; ijh-native does not need them */, GameData, Levels, Sounds, Films, Music, Saves /* saved games that came with the disc */ };
+enum class Resource { Program /* IJWIN.EXE */, Libraries /* the publisher's DLLs; ijh-native needs neither, so they are never reported as missing */, GameData, Levels, Sounds, Films, Music, Saves /* saved games that came with the disc */ };
 struct MissingResource {
     Resource resource;
     std::vector<std::string> files; // relative to the game folder; also files that are only placeholders
@@ -54,7 +55,7 @@ struct MediaInfo {
     int audio_tracks = 0;             // CD audio or ready WAV files found with the medium; a complete disc has 9
     std::vector<std::string> missing_companions; // BIN files a CUE sheet names, or the CUE sheet a BIN file lacks
     std::vector<MissingResource> missing;        // what an import from this medium alone will lack, as far as it can be seen now
-    std::vector<std::string> notes;   // user-readable remarks, e.g. that the program will be restored
+    std::vector<std::string> notes;   // user-readable remarks, e.g. that there is no music
     uint64_t media_bytes = 0;
     uint64_t required_bytes = 0;      // free space an import needs, temporary files and headroom included
     std::string error;                // user-readable; empty when usable
@@ -64,7 +65,8 @@ struct MediaInfo {
 // ---- installations -----------------------------------------------------------------------------------------
 struct ValidationIssue { std::string file; enum class Kind { Missing, WrongSize, Damaged, Unreadable, Placeholder } kind; std::string detail; bool required = true; /* see MissingResource */ };
 struct Validation {
-    bool ok = false;                      // every imported file is intact; says nothing about parts that were never imported
+    bool ok = false;                      // every imported file that the game uses is intact; says nothing about parts that were never
+                                          // imported. A changed program or library is only listed in `issues`.
     bool complete = false;                // ok and nothing of the original game is missing
     GameVersion version;
     std::vector<ValidationIssue> issues;
@@ -74,7 +76,7 @@ struct Validation {
 
 struct Installation {
     std::string id;                    // directory name below Paths::installs(), or a hash of an external path
-    std::filesystem::path game_dir;    // contains IJWIN.EXE
+    std::filesystem::path game_dir;    // contains MISC.GOB
     GameVersion version;
     bool managed = false;              // imported by us (has a manifest) rather than referenced in place
     std::string imported_at;           // ISO 8601
@@ -104,7 +106,7 @@ std::vector<MediaInfo> detect_media();
 // Extracts into <destination_root>/ijh.staging-<random>, verifies, writes manifest.json, then renames into place as
 // <destination_root>/<edition>. Blocking: callers run it on a worker thread; `cancel` is honoured within about 0.1 s until
 // the final rename. An existing equal import returns AlreadyImported with `installation` set, unless request.replace.
-// The media are only read. The program of a successful import is always the original one, byte for byte.
+// The media are only read. The original program is copied when it is there; a known changed one is restored, any other left out.
 Result import_media(const Paths&, const ImportRequest&, const ProgressFn&, const std::atomic<bool>& cancel);
 // Adds what installation.missing lists from another original. Intact files that are already there are never changed.
 Result supplement(const Paths&, const Installation&, const std::filesystem::path& media, const ProgressFn&, const std::atomic<bool>& cancel);
@@ -112,7 +114,7 @@ Result supplement(const Paths&, const Installation&, const std::filesystem::path
 // Refuses installations that are only referenced in place (managed == false): those are read-only to us.
 Result repair(const Paths&, const Installation&, const std::filesystem::path& media, const ProgressFn&, const std::atomic<bool>& cancel);
 
-// Never writes. full_hash == false checks presence, size and readability, and the content of the program only.
+// Never writes. full_hash == false checks presence, size and readability, and the content of the program if there is one.
 // SAVE and IronJohn.INI are the player's to change and are not compared. Whether the runtime can run the files is
 // version.supported.
 Validation validate(const std::filesystem::path& game_dir, bool full_hash);

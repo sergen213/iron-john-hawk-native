@@ -40,7 +40,7 @@ QString error_headline(installer::Error error) {
     case InvalidData: return T::tr("The game files are incomplete or damaged");
     case Incompatible: return T::tr("These files do not fit this copy");
     case AlreadyImported: return T::tr("The game is already imported");
-    case UnsupportedVersion: return T::tr("This version of the game program is not known");
+    case UnsupportedVersion: return T::tr("This version of the game is not known");
     case Io: return T::tr("The files could not be read or written");
     }
     return {};
@@ -84,21 +84,16 @@ QString missing_text(const installer::MissingResource& m) {
     if (m.placeholder) return T::tr("Cut short or altered, as in RIP versions");
     using enum installer::Resource;
     switch (m.resource) {
-    case Program: case GameData: return T::tr("Missing: the game cannot start without it");
-    case Libraries: return T::tr("Missing, but not needed here");
+    case GameData: return T::tr("Missing: the game cannot start without it");
+    case Program: case Libraries: return T::tr("Missing, but not needed here");
     case Levels: case Sounds: case Music: case Films: case Saves: break;
     }
     return T::tr("Missing: %n files", nullptr, int(m.files.size()));
 }
 
-QString program_text(installer::Program p) {
-    using enum installer::Program;
-    switch (p) {
-    case Runnable: return {};
-    case Modified: return T::tr("The program in this copy was changed by somebody else, so it is not started. Importing the copy restores the original program.");
-    case Unknown: break;
-    }
-    return T::tr("The program of this copy is not known, so it cannot be started here.");
+QString unsupported_text(const installer::GameVersion& v) {
+    if (v.supported) return {};
+    return v.recognised() ? T::tr("Files the game needs are missing. Another original of yours can add them.") : T::tr("The game files in this copy are not those of the 1998 disc, so it cannot be played here.");
 }
 
 QString edition_label(const installer::GameVersion& v) { return v.label.empty() ? T::tr("Unknown edition") : QString::fromStdString(v.label); }

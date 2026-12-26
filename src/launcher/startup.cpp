@@ -5,11 +5,10 @@ namespace fs = std::filesystem;
 namespace ijh::launcher {
 Condition condition_of(const installer::Installation& i, const installer::Validation& v) {
     const bool required = std::ranges::any_of(v.issues, &installer::ValidationIssue::required);
-    // An executable that is missing or changed has no known version, so an import is judged by its files first.
-    if (i.managed ? !v.issues.empty() : required && v.version.exe_sha256.empty()) return Condition::Damaged;
-    if (!v.version.supported) return std::ranges::contains(v.missing, installer::Resource::Program, &installer::MissingResource::resource) ? Condition::Incomplete : Condition::Unsupported;
-    if (required) return Condition::Damaged;
-    return v.issues.empty() ? Condition::Good : Condition::Playable;
+    // A folder used in place with data nobody knows is another version, however many of its files differ.
+    if (i.managed ? !v.ok : required && v.version.recognised()) return Condition::Damaged;
+    if (!v.version.supported) return v.version.recognised() ? Condition::Incomplete : Condition::Unsupported;
+    return v.ok ? Condition::Good : Condition::Playable;
 }
 
 installer::Installation describe_installation(const Services& services, const fs::path& dir, const installer::Validation& validation) {

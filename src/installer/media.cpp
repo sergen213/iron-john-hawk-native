@@ -91,21 +91,23 @@ void name_game(MediaInfo& info) {
 }
 
 void add_notes(MediaInfo& info) {
-    if (info.program == Program::Modified) info.notes.push_back("The program in this copy was changed by somebody else. The import restores the original bytes and checks the result; the changed program is never run.");
+    if (info.program == Program::Modified) info.notes.push_back("The original program in this copy was changed by somebody else. The import restores its bytes; the game does not need it.");
+    else if (info.program == Program::Unknown && !info.exe_sha256.empty()) info.notes.push_back(std::format("The {} in this copy is not the original one and is left out; the game does not need it.", kExeName));
     if (info.audio_tracks == 0 && info.code == Error::None) info.notes.push_back("There is no CD audio here, so the game will have no music. A BIN/CUE image or the original CD has it.");
 }
 
-// Finds the game in the tree, identifies the program and fills in the rest of info.
+// Finds the game in the tree, checks that its data are those we know and fills in the rest of info.
 void recognise(Medium& m) {
     MediaInfo& info = m.info;
     if (m.tree && locate(m)) {
         if (info.kind == MediaKind::Unknown) info.kind = m.disc_layout ? MediaKind::DiscFolder : MediaKind::GameFolder;
-        const TreeFile* exe = program_of(m);
-        if (!exe) throw Failure(Error::InvalidData, std::format("The game's data is here, but its program {} is missing. Choose the original disc, an image of it, or a complete copy of the game.", kExeName));
-        const ProgramFile program = restore_program(read_all(*m.tree->open(*exe), kMaxProgram));
-        if (program.state == Program::Unknown) throw Failure(Error::UnsupportedVersion, unsupported_program(program.found_sha256));
-        info.program = program.state;
-        info.exe_sha256 = program.found_sha256;
+        if (const TreeFile* exe = program_of(m)) try {
+            const ProgramFile program = restore_program(read_all(*m.tree->open(*exe), kMaxProgram));
+            info.program = program.state;
+            info.exe_sha256 = program.found_sha256;
+        } catch (const Failure& f) {
+            if (f.code != Error::InvalidData) throw; // a damaged one is left out, see write_items()
+        }
         name_game(info);
     } else {
         const bool program = m.tree && shallowest(*m.tree, kExeName);
@@ -119,6 +121,9 @@ void recognise(Medium& m) {
     info.required_bytes = kHeadroom;
     for (const auto& i : items_of(m)) { have.emplace(ascii_lower(i.path), i.size); info.required_bytes += i.size; }
     info.audio_tracks = int(std::ranges::count_if(have, [](const auto& f) { return f.first.starts_with("music/"); }));
+    if (m.tree)
+        if (const DataCheck data = check_data(have); data.foreign)
+            throw Failure(Error::UnsupportedVersion, std::format("This version of the game is not supported: its {} has {} bytes, but that of the 1998 disc has {}. It is another version, or the file is damaged.", data.foreign->path, data.foreign_size, data.foreign->size));
     info.missing = missing_resources(have);
 }
 
@@ -340,7 +345,7 @@ fs::path disc_around(const fs::path& chosen) {
     const fs::path dir = fs::canonical(chosen, ec);
     const std::string name = ascii_lower(dir.filename().string());
     if (ec || (name != "program" && name != "data")) return chosen;
-    const bool disc = resolve_nocase(dir.parent_path(), "PROGRAM\\" + std::string(kExeName)) && resolve_nocase(dir.parent_path(), "DATA\\" + std::string(kMainArchive));
+    const bool disc = resolve_nocase(dir.parent_path(), "PROGRAM\\PROG.FNT") && resolve_nocase(dir.parent_path(), "DATA\\" + std::string(kMainArchive));
     return disc ? dir.parent_path() : chosen;
 }
 
@@ -420,7 +425,7 @@ std::vector<Item> items_of(const Medium& m) {
 void write_item(const Medium& m, const Item& item, const fs::path& to, const Context& context, const BytesFn& on_bytes) {
     if (item.resource == Resource::Program) {
         const ProgramFile program = restore_program(read_all(*m.tree->open(*item.loose), kMaxProgram));
-        if (program.state == Program::Unknown) throw Failure(Error::UnsupportedVersion, unsupported_program(program.found_sha256));
+        if (program.state == Program::Unknown) throw Failure(Error::InvalidData, "not the original program; the game does not need it"); // left out
         write_new_file(to, [&](const Sink& sink) { sink(program.bytes); });
         on_bytes(program.bytes.size());
         return;

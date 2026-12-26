@@ -68,7 +68,7 @@ int exit_code(Error e) {
     return int(ExitCode::Failed);
 }
 
-int state_code(const Installation& i) { return int(!i.version.supported ? ExitCode::Unsupported : !i.missing.empty() ? ExitCode::Incomplete : ExitCode::Ok); }
+int state_code(const Installation& i) { return int(!i.missing.empty() ? ExitCode::Incomplete : i.version.supported ? ExitCode::Ok : ExitCode::Unsupported); }
 
 int usage(std::string_view problem) {
     std::println(stderr, "{}\n"
@@ -96,7 +96,7 @@ void print_missing(const std::vector<MissingResource>& missing) {
 }
 
 void print_installation(const Installation& i, std::string_view kind) {
-    std::println("{}\n  version:   {}{}\n  directory: {}\n  kind:      {}{}", i.id, i.version.label, i.version.supported ? "" : " [cannot be run]", i.game_dir.string(), kind,
+    std::println("{}\n  version:   {}{}\n  directory: {}\n  kind:      {}{}", i.id, i.version.label, i.version.supported ? "" : " [cannot be played]", i.game_dir.string(), kind,
         i.imported_at.empty() ? "" : ", imported " + i.imported_at);
     print_missing(i.missing);
 }
@@ -250,7 +250,7 @@ std::optional<int> run_cli(std::span<const std::string> args, Paths paths) {
         print_missing(v.missing);
         std::println("{} file(s) checked, {} problem(s). {}", v.checked_files, v.issues.size(), v.complete ? "The game is complete." : v.ok ? "The imported files are intact, but the game is not complete." : "");
         if (!v.ok) return int(ExitCode::Invalid);
-        if (command == Command::Verify && !v.version.supported) { std::println("The program of this installation is not the original and cannot be run."); return int(ExitCode::Unsupported); }
+        if (command == Command::Verify && !v.version.recognised()) { std::println("The game data here are not those of the 1998 disc and cannot be played."); return int(ExitCode::Unsupported); }
         return int(v.complete ? ExitCode::Ok : ExitCode::Incomplete);
     } catch (const std::exception& e) {
         printer.finish();

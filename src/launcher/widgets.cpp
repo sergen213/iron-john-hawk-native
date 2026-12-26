@@ -258,7 +258,7 @@ void ResourceList::show_resources(const std::vector<installer::MissingResource>&
         grid->addWidget(text_label(state, "muted"), row++, 2);
     };
     QStringList there;
-    for (const auto r : {Program, GameData, Levels, Sounds, Films, Music, Saves, Libraries}) {
+    for (const auto r : {GameData, Levels, Sounds, Films, Music, Saves}) { // the game does not use the others
         const auto found = std::ranges::find(missing, r, &installer::MissingResource::resource);
         if (found == missing.end()) there << resource_name(r);
         else add(found->required ? Tone::Bad : Tone::Warn, resource_name(r), missing_text(*found));

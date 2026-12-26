@@ -129,13 +129,13 @@ TEST_F(Ui, DamagedInstallationOpensTheInstallationPage) {
     EXPECT_FALSE(window->game().running());
 }
 
-TEST_F(Ui, MissingExecutableOfAnImportSuggestsRepair) {
+TEST_F(Ui, MissingFileOfAnImportSuggestsRepair) {
     const auto dir = world.install();
-    world.installer.no_exe = {dir};
+    world.installer.damaged = {dir};
     open(); // not configured: found as an earlier import, and still no wizard
     EXPECT_FALSE(window->wizard());
     EXPECT_EQ(window->page(), InstallationPage);
-    EXPECT_TRUE(banners().contains("IJWIN.EXE: missing")) << banners().toStdString();
+    EXPECT_TRUE(banners().contains("LEVEL.GOB: missing")) << banners().toStdString();
     EXPECT_TRUE(banners().contains("Repair"));
     EXPECT_FALSE(banners().contains("not supported"));
     EXPECT_TRUE(find("repair")->isEnabled());
@@ -145,13 +145,25 @@ TEST_F(Ui, MissingExecutableOfAnImportSuggestsRepair) {
     ASSERT_TRUE(on_step(ImportWizard::Finished));
     EXPECT_EQ(find<QLabel>("result_title")->text(), error_headline(Error::InvalidData));
 }
-TEST_F(Ui, ChangedProgramIsExplainedAndNotStarted) {
+TEST_F(Ui, ChangedProgramDoesNotStopTheGame) {
     const auto dir = world.install();
     world.installer.modified = {dir};
     edit_config([&](Settings& s) { s.game_dir = dir; });
     open();
+    EXPECT_EQ(window->page(), PlayPage);
+    EXPECT_TRUE(window->context().ready());
+    EXPECT_EQ(window->context().state.condition(), Condition::Good);
+    EXPECT_EQ(find<QPushButton>("play")->text(), "Play");
+}
+TEST_F(Ui, ForeignDataAreExplainedAndNotStarted) {
+    const auto dir = world.temp.path / "C/Other";
+    world.installer.known = {FakeInstaller::at(dir, false)};
+    world.installer.foreign = {dir};
+    edit_config([&](Settings& s) { s.game_dir = dir; });
+    open();
     EXPECT_EQ(window->page(), InstallationPage);
-    EXPECT_TRUE(banners().contains("changed by somebody else")) << banners().toStdString();
+    EXPECT_EQ(window->context().state.condition(), Condition::Unsupported);
+    EXPECT_TRUE(banners().contains("not those of the 1998 disc")) << banners().toStdString();
     window->play();
     EXPECT_FALSE(window->game().running());
 }
@@ -277,8 +289,21 @@ TEST_F(Ui, IncompleteImportSaysSoAndCanBeCompleted) {
     EXPECT_EQ(find<QLabel>("result_title")->text(), "Your game is ready");
     EXPECT_FALSE(find("complete")->isVisible());
 }
-TEST_F(Ui, CopyWithoutUsableProgramIsNotReady) {
-    world.installer.info.missing = world.installer.import_lacks = {{installer::Resource::Program, {"IJWIN.EXE"}, true, false}};
+TEST_F(Ui, CopyWithoutALevelCanBePlayed) {
+    world.installer.info.missing = world.installer.import_lacks = {{installer::Resource::Levels, {"levels/2Cliff/CLIFF.GOB"}, true, false}};
+    open();
+    window->wizard()->open_media("/tmp/rip.zip");
+    ASSERT_TRUE(on_step(ImportWizard::Check));
+    EXPECT_TRUE(banners().contains("parts are missing")) << banners().toStdString();
+    click("import");
+    ASSERT_TRUE(on_step(ImportWizard::Finished));
+    EXPECT_TRUE(find<QLabel>("result_title")->text().contains("parts are missing"));
+    EXPECT_TRUE(find("play")->isVisible());
+    EXPECT_TRUE(find("complete")->isVisible());
+    EXPECT_TRUE(window->context().ready());
+}
+TEST_F(Ui, CopyWithoutNeededFilesIsNotReady) {
+    world.installer.info.missing = world.installer.import_lacks = {{installer::Resource::GameData, {"SCRIPT.GOB"}, true, false}};
     open();
     window->wizard()->open_media("/tmp/rip.zip");
     ASSERT_TRUE(on_step(ImportWizard::Check));
