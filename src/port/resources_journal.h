@@ -11,11 +11,19 @@
 namespace ijh::port::journal {
 void install();                           // for comparisons: lets the allocations of original code through here too
 
+#ifdef IJH_REFERENCE
 guest::addr allocate(uint32_t bytes);     // zeroed; 0 when there is no memory left
 void release(guest::addr block, void (*really)(guest::addr) = guest::free);
 bool dry();                               // what is done now is taken back later, so nothing may leave this process
 void note(std::string what);              // done to a file; compared as text
 void undo_later(std::function<void()>);
+#else
+inline guest::addr allocate(uint32_t bytes) { return guest::alloc(bytes); }
+inline void release(guest::addr block, void (*really)(guest::addr) = guest::free) { really(block); }
+constexpr bool dry() { return false; }
+inline void note(const std::string&) {}
+inline void undo_later(const std::function<void()>&) {}
+#endif
 
 // For port.cpp, in this order.
 void begin_ours();

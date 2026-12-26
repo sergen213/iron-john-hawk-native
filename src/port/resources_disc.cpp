@@ -1,6 +1,7 @@
 // Copies of archives: what the program reads from the disc it first copies to the hard disk, keeps a list of the copies with
 // the most recently made last, and removes the oldest ones when there is not enough room.
 #include "core/log.h"
+#include "port/system_platform.h"
 #include "port/resources.h"
 #include "port/resources_trial.h"
 #include <algorithm>
@@ -28,19 +29,11 @@ uint32_t most_used() { return ref<uint32_t>(0x45a040); }
 bool is_letter(char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); }
 // 1 for A. Any path that begins with a letter counts as one with a drive.
 uint8_t current_drive() {
-    static const addr folder = alloc(0x104);
-    const uint32_t length = call(ref<addr>(0x43f514), {0x104, folder});     // GetCurrentDirectoryA
-    const char first = *ptr<char>(folder);
-    return length && is_letter(first) ? uint8_t(first) % 32 : 3;
+    const std::string folder = platform::current_folder();
+    return !folder.empty() && is_letter(folder[0]) ? uint8_t(folder[0]) % 32 : 3;
 }
 uint8_t drive_of(const char* path) { return path && is_letter(*path) ? uint8_t(*path) % 32 : current_drive(); }
-uint32_t free_space(uint8_t drive) {
-    static const addr root = alloc(4), numbers = alloc(16);
-    std::memcpy(ptr(root), "?:\\", 4);
-    *ptr<char>(root) = char(drive % 32 + '@');
-    call(ref<addr>(0x43f528), {root, numbers, numbers + 4, numbers + 8, numbers + 12}); // GetDiskFreeSpaceA
-    return ref<uint32_t>(numbers) * ref<uint32_t>(numbers + 4) * ref<uint32_t>(numbers + 8);
-}
+uint32_t free_space(uint8_t drive) { return platform::free_space(char(drive % 32 + '@')); }
 bool can_be_read(const char* path) {
     const files::Stream s = files::open(path, "rb");
     if (s) files::close(s);
@@ -218,5 +211,5 @@ constexpr Function kFunctions[] = {
      .vary = [](std::mt19937& random, Regs&) { rehearse_files(random); rehearse_pictures(random); rehearse_animations(random); }, .variations = 1},
 };
 } // namespace
-std::span<const Function> disc_functions() { return kFunctions; }
+Functions disc_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::resource

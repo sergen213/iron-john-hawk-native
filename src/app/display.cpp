@@ -81,9 +81,9 @@ void Display::wake() {
     e.type = wake_event_;
     SDL_PushEvent(&e);
 }
-void Display::present(const win32::Frame& f) {
+void Display::present(const host::Frame& f) {
     auto s = f.bpp == 16 ? scene::take(f.pixels, f.pitch, f.width, f.height) : nullptr;
-    const bool news = frames_.store(f, win32::film_playing());
+    const bool news = frames_.store(f, host::film_playing());
     bool changed = news;
     if (settings_.enhanced) {
         auto pointer = scene::take_pointer();
@@ -249,16 +249,16 @@ void Display::set_fullscreen(bool on) {
 }
 void Display::handle(const SDL_Event& e) {
     switch (e.type) {
-    case SDL_EVENT_QUIT: case SDL_EVENT_WINDOW_CLOSE_REQUESTED: win32::post_close(); break;
+    case SDL_EVENT_QUIT: case SDL_EVENT_WINDOW_CLOSE_REQUESTED: host::post_close(); break;
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: SDL_GetWindowSizeInPixels(window_, &win_w_, &win_h_); if (canvas_) canvas_->resize(); dirty_ = true; break;
     case SDL_EVENT_WINDOW_EXPOSED: case SDL_EVENT_WINDOW_RESTORED: case SDL_EVENT_WINDOW_SHOWN: visible_ = true; dirty_ = true; break;
     case SDL_EVENT_WINDOW_MINIMIZED: case SDL_EVENT_WINDOW_OCCLUDED: case SDL_EVENT_WINDOW_HIDDEN:
         visible_ = false;
         break;
-    case SDL_EVENT_WINDOW_FOCUS_GAINED: focused_ = true; win32::post_focus(true); dirty_ = true; break;
+    case SDL_EVENT_WINDOW_FOCUS_GAINED: focused_ = true; host::post_focus(true); dirty_ = true; break;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
         focused_ = false;
-        win32::post_focus(false);
+        host::post_focus(false);
         break;
     case SDL_EVENT_KEY_DOWN:                                // keys of this program do not reach the game
         if (!e.key.repeat) {

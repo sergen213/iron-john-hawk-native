@@ -2,13 +2,13 @@
 #include "app/display.h"
 #include "app/options.h"
 #include "app/script.h"
+#include "app/program.h"
 #include "app/session.h"
 #include "core/log.h"
 #include "enhance/generate.h"
 #include "game/game.h"
 #include "installer/cli.h"
 #include "installer/installer.h"
-#include "port/port.h"
 #include "runtime/guest.h"
 #include "scene/scene.h"
 #include "version.h"
@@ -40,9 +40,9 @@ int fail(const std::string& message, bool window) {
     if (window) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Iron John Hawk: The Shards of Power", message.c_str(), nullptr);
     return 1;
 }
-struct NullHost final : win32::Host {
+struct NullHost final : host::Application {
     app::FrameStore frames;
-    void present(const win32::Frame& f) override { frames.store(f); }
+    void present(const host::Frame& f) override { frames.store(f); }
     int message_box(std::string_view t, std::string_view, uint32_t) override { log::warn(log::Cat::App, "message box: {}", t); return 1; }
 };
 // Leaves the loading picture and lets the level run for two seconds.
@@ -96,8 +96,7 @@ int main(int argc, char** argv) {
         run_launcher(dirs); // opens the import wizard; does not return when it exists
         return fail("No installation of Iron John Hawk: The Shards of Power was found. Import your disc image with the launcher or --import-media.", !cl.headless);
     }
-    const auto version = installer::identify(settings.game_dir);
-    if (!version.supported) return fail("This version of the game is not supported: " + version.label + "\n" + settings.game_dir.string(), !cl.headless);
+    if (std::string why; !app::can_play(settings.game_dir, why)) return fail(why, !cl.headless);
 
     app::SessionOptions o;
     o.settings = settings; o.paths = paths; o.arguments = cl.game_arguments.empty() && cl.benchmark ? game::level_file(101) : cl.game_arguments; o.check_scene = cl.check_scene; o.load_slot = cl.load_slot;
@@ -136,7 +135,7 @@ int main(int argc, char** argv) {
     std::string error;
     std::unique_ptr<app::Display> display;
     std::unique_ptr<NullHost> null_host;
-    win32::Host* host;
+    host::Application* host;
     if (cl.headless) {
         null_host = std::make_unique<NullHost>();
         host = null_host.get();
@@ -199,17 +198,8 @@ int main(int argc, char** argv) {
         std::cout << std::format("scene check: {} of {} pictures exact, at worst {} pixels differ\n", c.exact, c.pictures, c.worst);
         if (!c.pictures || c.exact != c.pictures) script_ok = false;
     }
-    if (port::mode_from_environment() == port::Mode::Compare) {
-        uint64_t compared = 0;
-        for (const auto& r : port::results()) {
-            if (r.shown_by) { std::cout << std::format("port check: {:#x} {}: {} calls, shown by {:#x}\n", r.where, r.name, r.calls, r.shown_by); continue; }
-            std::cout << std::format("port check: {:#x} {}: {} calls, {} compared, {} different{}\n", r.where, r.name, r.calls, r.compared, r.different, r.compared ? r.by_chance ? std::format(", {} left to chance by the original", r.by_chance) : "" : " (NOT REACHED)");
-            compared += r.compared;
-            if (r.different) script_ok = false;
-        }
-        if (!compared) script_ok = false;                         // nothing was proven
-    }
-    win32::shutdown();
+    if (!app::report_comparison()) script_ok = false;
+    host::shutdown();
     if (display) display->close();
     display.release();                                // guest and mirror threads may still call it until the process ends
     if (!script_ok) result = 1;

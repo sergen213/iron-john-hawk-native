@@ -17,7 +17,7 @@
 #include "core/paths.h"
 #include "input/input.h"
 #include "renderer/canvas.h"
-#include "win32/host.h"
+#include "host/host.h"
 
 union SDL_Event;
 struct SDL_Cursor;
@@ -30,7 +30,7 @@ struct FrameStats { // milliseconds between presents
     double seconds = 0;
 };
 
-class Display final : public win32::Host {
+class Display final : public host::Application {
 public:
     Display(const Settings&, const Paths&);
     ~Display() override;
@@ -48,8 +48,8 @@ public:
     std::string renderer_name() const;
     Canvas* canvas() { return canvas_.get(); }
 
-    // win32::Host, on guest threads
-    void present(const win32::Frame&) override;
+    // host::Application, on guest threads
+    void present(const host::Frame&) override;
     int message_box(std::string_view text, std::string_view caption, uint32_t flags) override;
 
 private:

@@ -1,6 +1,6 @@
 #include "input/game_view.h"
 #include "runtime/guest.h"
-#include "win32/host.h"
+#include "host/host.h"
 #include <atomic>
 #include <cstring>
 
@@ -30,8 +30,8 @@ void install_probe() {
 }
 GameView look_at_game() {
     GameView v;
-    if (!g_installed || !win32::window_ready() || has_exited()) return v;
-    if (win32::film_playing()) { v.screen = Screen::Page; return v; }
+    if (!g_installed || !host::window_ready() || has_exited()) return v;
+    if (host::film_playing()) { v.screen = Screen::Page; return v; }
     if (const addr dialog = g_dialog; ref<int32_t>(kDialogs) > 0 && dialog) {
         v.screen = Screen::Dialog;
         v.entry = ref<int32_t>(kMarked);
@@ -59,7 +59,7 @@ GameView look_at_game() {
     return v;
 }
 bool game_has_seen(Code c, bool down) {
-    if (!g_installed || !win32::window_ready() || has_exited()) return true;
+    if (!g_installed || !host::window_ready() || has_exited()) return true;
     if (c < 256) return bool(ref<uint8_t>(kKeys + uint32_t(c & 0x7f)) & (c & 0x80 ? 2 : 1)) == down;
     if (c == kButtonMiddle) return true;                    // the program ignores it
     return bool(ref<uint8_t>(kMouseButtons) >> (c - kButtonLeft) & 1) == down;

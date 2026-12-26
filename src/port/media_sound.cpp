@@ -325,5 +325,5 @@ constexpr Function kFunctions[] = {
     {.where = 0x4274cc, .name = "resume the sounds", .run = [](Call&) { resume_sounds(); }, .prologue = 5, .result = 0, .vary_call = situation, .variations = 300, .prove = kProve},
 };
 } // namespace
-std::span<const Function> sound_functions() { return kFunctions; }
+Functions sound_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::medium

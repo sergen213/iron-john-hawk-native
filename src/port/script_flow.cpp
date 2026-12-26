@@ -1,4 +1,5 @@
 // Operations of the scripts for flow, arithmetic, variables, files and timing.
+#include "port/system_platform.h"
 #include "port/script.h"
 #include "port/script_engine.h"
 #include <cstdlib>
@@ -88,7 +89,7 @@ void write(Step& s) {
 void delete_file(Step& s) { engine::call(0x4339c4, {.eax = s.text(s.word(1))}); }
 void delete_store(Step& s) { engine::call(0x41926c, {.eax = s.text(s.word(1))}); }
 constexpr addr kSettingsFile = 0x4447b8;  // its name
-void read_setting(Step& s) { s.set(1, int(engine::call(ref<addr>(0x43f558), {}, {s.text(s.word(2)), s.text(s.word(3)), 0, kSettingsFile}))); }
+void read_setting(Step& s) { s.set(1, platform::read_setting_for_script(s.text(s.word(2)), s.text(s.word(3)), kSettingsFile)); }
 void write_setting(Step& s) {
     const uint32_t v = uint32_t(s.value(1));
     engine::call(0x40a190, {.eax = s.text(s.word(2)), .ecx = kSettingsFile, .edx = s.text(s.word(3)), .ebx = v});

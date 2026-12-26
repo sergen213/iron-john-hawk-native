@@ -362,5 +362,5 @@ void free_font(addr f) {
     resource::release(pixels_of(ref<Font>(f)));
     resource::release(f);
 }
-std::span<const Function> drawing_functions() { return kFunctions; }
+Functions drawing_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::screen

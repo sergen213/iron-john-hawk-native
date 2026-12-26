@@ -3,7 +3,7 @@
 #include "core/log.h"
 #include "game/game.h"
 #include "runtime/guest.h"
-#include "win32/host.h"
+#include "host/host.h"
 #include <cstdio>
 #include <mutex>
 
@@ -33,7 +33,7 @@ std::string format_guest(const char* f, const uint32_t* a) {
         out += text;
     }
     while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
-    return win32::to_utf8(out);
+    return host::to_utf8(out);
 }
 void message(Call& c) { log::debug(log::Cat::Simulation, "{}", format_guest(ptr<char>(c.args[0]), c.args + 1)); c.r.eax = 0; }
 void fatal(Call& c) {

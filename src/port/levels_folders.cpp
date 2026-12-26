@@ -111,5 +111,5 @@ constexpr Function kFunctions[] = {
     {.where = 0x407848, .name = "first free name", .run = [](Call& c) { std::strcpy(ptr<char>(c.r.edx), first_free_name(ptr<char>(c.r.eax)).c_str()); }, .prologue = 5, .result = 0, .outputs = given_name},
 };
 } // namespace
-std::span<const Function> folder_functions() { return kFunctions; }
+Functions folder_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::level

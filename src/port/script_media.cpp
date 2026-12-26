@@ -338,5 +338,5 @@ constexpr Function kFunctions[] = {
 };
 } // namespace
 std::span<const Entry> media_operations() { return kEntries; }
-std::span<const Function> media_functions() { return kFunctions; }
+Functions media_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::script

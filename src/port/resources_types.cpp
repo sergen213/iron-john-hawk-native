@@ -234,5 +234,5 @@ constexpr Function kFunctions[] = {
     {.where = 0x4147cc, .name = "skip a type of objects", .run = [](Call& c) { TypeReader{ref<LevelText>(c.r.eax), ref<ObjectType>(c.r.edx)}.skip(); }, .prologue = 5, .result = 0, .outputs = reader},
 };
 } // namespace
-std::span<const Function> type_functions() { return kFunctions; }
+Functions type_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::resource

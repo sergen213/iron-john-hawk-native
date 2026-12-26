@@ -4,7 +4,6 @@
 #include "core/log.h"
 #include "installer/installer.h"
 #include "runtime/guest.h"
-#include "runtime/sync.h"
 #include "version.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -90,17 +89,8 @@ int self_test(const Settings& s, const Paths& paths, const fs::path& json) {
         }
         return {"PASS", ""};
     });
-    check(t, "guest_execution", []() -> std::pair<std::string, std::string> {
-        if (!guest::init_memory()) return {"FAIL", "the low 4 GiB of the address space are not available"};
-        // mov eax,[esp+4]; imul eax,eax,3; ret 4
-        const guest::addr code = guest::alloc_pages(16, true);
-        constexpr uint8_t body[] = {0x8b, 0x44, 0x24, 4, 0x6b, 0xc0, 3, 0xc2, 4, 0};
-        std::copy(std::begin(body), std::end(body), guest::ptr<uint8_t>(code));
-        const uint32_t h = guest::create_thread(code, 14, 0, false, nullptr);
-        const uint32_t hs[] = {h};
-        if (!h || guest::wait_objects(hs, false, 3000) != 0) return {"FAIL", "32-bit code does not run; modify_ldt may be blocked"};
-        const auto r = guest::handles().as<guest::ThreadObject>(h)->exit_code();
-        return {r == 42 ? "PASS" : "FAIL", ""};
+    check(t, "memory", []() -> std::pair<std::string, std::string> {
+        return {guest::init_memory() ? "PASS" : "FAIL", guest::init_memory() ? "" : "the low 4 GiB of the address space are not available"};
     });
     check(t, "renderer_vulkan", [] { return renderer_check(Backend::Vulkan); });
     check(t, "renderer_opengl", [] { return renderer_check(Backend::OpenGL); });

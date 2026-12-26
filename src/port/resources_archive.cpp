@@ -134,5 +134,5 @@ constexpr Function kFunctions[] = {
     {.where = 0x4084b8, .name = "read a file of an archive", .run = [](Call& c) { c.r.eax = archive::read(c.r.eax, ptr<char>(c.r.edx), ref<uint32_t>(c.r.ebx)); }, .prologue = 10, .outputs = size},
 };
 } // namespace
-std::span<const Function> archive_functions() { return kFunctions; }
+Functions archive_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::resource

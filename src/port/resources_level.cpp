@@ -108,5 +108,5 @@ constexpr Function kFunctions[] = {
     {.where = 0x4054b4, .name = "read a text", .run = [](Call& c) { c.r.eax = read_text(text(c)); }, .prologue = 5, .outputs = reader},
 };
 } // namespace
-std::span<const Function> level_functions() { return kFunctions; }
+Functions level_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::resource

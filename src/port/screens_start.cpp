@@ -266,5 +266,5 @@ constexpr Function kFunctions[] = {
      .outputs = [](const Call&, resource::Outputs& out) { for (int n = 0; n < kFonts; ++n) out.push_back({font(FontNumber(n)), sizeof(Font)}); }},
 };
 } // namespace
-std::span<const Function> start_functions() { return kFunctions; }
+Functions start_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::screen

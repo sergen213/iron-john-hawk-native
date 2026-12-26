@@ -148,9 +148,10 @@ uint32_t& direct_input() { return ref<uint32_t>(0x447028); }
 int32_t& direct_input_users() { return ref<int32_t>(0x447024); }
 uint32_t& direct_input_started() { return ref<uint32_t>(0x44702c); }
 void use_direct_input(Call&) {
-    constexpr addr kCreate = 0x43f634;                        // in the import table
-    constexpr uint32_t kVersion = 0x500;
-    if (++direct_input_users() == 1 && imported(kCreate, {instance().value, kVersion, to_guest(&direct_input()), 0})) give_up("INPUT: no DirectInput");
+    [[maybe_unused]] constexpr addr kCreate = 0x43f634;       // in the import table
+    [[maybe_unused]] constexpr uint32_t kVersion = 0x500;
+    const bool first = ++direct_input_users() == 1;
+    if constexpr (kReference) if (first && imported(kCreate, {instance().value, kVersion, to_guest(&direct_input()), 0})) give_up("INPUT: no DirectInput");
     direct_input_started() = 1;
 }
 // A mistake of the original: only the first of its users to leave is counted, because the mark is one for all.
@@ -229,5 +230,5 @@ constexpr Function kFunctions[] = {
     {.where = 0x43227c, .name = "read the joysticks", .run = [](Call&) {}, .prologue = 11, .result = 0, .prove = kProve},
 };
 } // namespace
-std::span<const Function> start_functions() { return kFunctions; }
+Functions start_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::medium

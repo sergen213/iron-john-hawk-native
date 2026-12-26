@@ -174,11 +174,13 @@ constexpr Function kFunctions[] = {
 } // namespace
 } // namespace script
 
-std::span<const Function> scripts() {
-    static const std::vector<Function> all = [] {
-        std::vector<Function> v;
-        for (const auto list : {std::span<const Function>(script::kFunctions), script::step_functions(), script::object_functions(), script::place_functions(), script::media_functions()}) v.insert(v.end(), list.begin(), list.end());
+Functions scripts() {
+    static const std::vector<Listed> all = [] {
+        std::vector<Listed> v;
+        for (const auto list : {listed<script::kFunctions>(), script::step_functions(), script::object_functions(), script::place_functions(), script::media_functions()}) v.insert(v.end(), list.begin(), list.end());
+#ifdef IJH_REFERENCE
         if (rehearsal::comparing()) for (const Function& f : v) rehearsal::check_on_the_way(f);
+#endif
         return v;
     }();
     return all;

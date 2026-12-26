@@ -104,5 +104,5 @@ constexpr Function kFunctions[] = {
     {.where = 0x42bdc0, .name = "begin to show the loading", .run = on_begin, .prologue = 8, .result = 0, .prove = proof<0x42bdc0, on_begin, 0, vary>},
 };
 } // namespace
-std::span<const Function> loading_functions() { return kFunctions; }
+Functions loading_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::screen

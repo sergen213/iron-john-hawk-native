@@ -1,25 +1,30 @@
 # iron-john-hawk-native: working agreement
 
-Native Linux x86-64 host for the user's own copy of *Iron John Hawk: The Shards of Power* (JVC Digital Arts, 1998). No Wine or
+Native Linux x86-64 port of *Iron John Hawk: The Shards of Power* (JVC Digital Arts, 1998) for the user's own copy of its data. No Wine or
 Proton at run time, no game files in the repository. `goal.md` (not tracked) is the specification.
 
 ## Direction (user, 2026-12-24)
 The goal is a true Linux port: the game itself as our own C++ source. Finished means that it plays from start to end without `IJWIN.EXE`, reads only the
-user's data files, and ships no PE loader, no 32-bit code segment and no Win32, DirectX or COM layer. Until then the original program still runs, and
-documents must say so plainly. The architecture below is the present state and becomes the development reference.
-- Rewrite one subsystem at a time as readable C++, hook it into the running game, and prove each function against the original with the same inputs
-  and state. Rules, timing, random numbers, x87 rounding and the format of saved games stay equal.
+user's data files, and ships no PE loader, no 32-bit code segment and no Win32, DirectX or COM layer. `ijh-native` is built that way now; the released
+version 0.1.2 still runs the original program, and documents must say so plainly.
+- The original runs only in `ijh-reference`, a development tool that is never shipped. A changed function is proven there against the original with the
+  same inputs and state. Rules, timing, random numbers, x87 rounding and the format of saved games stay equal.
 - Not allowed: static recompilation, pasted or machine-translated decompiler output, embedded original code, stubs, guessed behaviour.
 - `docs/port-status.md` has the counts: in scope, rewritten, proven equal, still original. Do not push or publish rewritten code; the user decides that.
 
 ## Architecture
-`IJWIN.EXE` is a 338 KB Watcom C++ program. We map it at its fixed address inside our 64-bit process and the CPU runs it
-directly through a 32-bit code segment (`src/runtime`). Everything it imports is native C++ (`src/win32`): kernel32, user32,
-DirectDraw 2 through COM, DirectInput 5, Miles 3.6 (`mss32`) and Smacker (`smackw32`). The program has its own threads; window,
-canvas, presentation and input run on the main thread through SDL3 (`src/app`, `src/renderer`). The game's only clock is a 72 Hz
-Miles timer (`src/win32/miles.cpp`), so the picture rate does not change its speed.
+The game (`src/port`) runs in a thread of its own; window, canvas, presentation and input run on the main thread through SDL3 (`src/app`,
+`src/renderer`). `src/host` is the only border between the game and the machine. The game's only clock runs at 72 Hz (`src/host/clock.cpp`), so
+the picture rate does not change its speed.
 
-The program draws RGB565 pictures by locking surfaces, one per game step, 14.4 a second. Its content is data: GOB archives with
+The game's data lie below 4 GiB at the addresses they had in the original, a 338 KB Watcom C++ program: saved games, 32-bit pointers in the data
+and the comparison need that. Addresses of functions are only names in a table (`src/runtime/direct.cpp`), because the game's data refer to functions.
+
+`ijh-reference` shares all of this and also maps the user's `IJWIN.EXE`, whose code the CPU runs through a 32-bit code segment (`src/reference/runtime`)
+with our versions of what it imports (`src/reference/win32`). `IJH_PORT=original|native|compare` chooses who plays; `compare` runs both and reports
+differences. What only the comparison needs in `src/port` is compiled with `IJH_REFERENCE`.
+
+The game draws RGB565 pictures, one per game step, 14.4 a second. Its content is data: GOB archives with
 TGA tiles, GAV sprites, compiled levels and compiled scripts that contain the game logic.
 
 Two pictures: the original look shows the program's own pixels. The enhanced look is composed on the GPU from the draw calls of the
@@ -30,15 +35,16 @@ steps, soft shadows and lights. Nothing of that may reach the simulation: script
 | Path | Purpose |
 |---|---|
 | `src/core` | Log, XDG folders, case-insensitive lookup, settings (`config.h` is the only place for options) |
-| `src/runtime` | Guest memory, PE loader, calls between 32 and 64 bit, threads, hooks (`guest.h`) |
-| `src/win32` | Native versions of the imported functions; `host.h` is the border to the application |
-|`src/port`|The game rewritten as native source; `port.h` has the comparison with the original (`IJH_PORT=compare`), `data.h` the program's data|
+| `src/port` | The game as native source; `port.h` has the list of functions and the comparison, `data.h` the game's data |
+| `src/runtime` | The game's memory and calls by address (`guest.h`) |
+| `src/host` | The machine for the game: picture, clock, input, sound, music, films, files, settings (`host.h`) |
+| `src/reference` | Only for `ijh-reference` (`-DIJH_BUILD_REFERENCE=ON`): PE loader, 32-bit calls, threads, Win32, DirectX |
 | `src/game` | What is special to this program: settings file, hooks, timing, wide view, automatic saves (`game.h`) |
 | `src/scene` | Records what the program draws in a picture; `--check-scene` compares a replay with its own pixels |
 | `src/enhance` | Enlarges images, keeps them on disk, prepares a whole installation |
 | `src/input` | Actions, key and controller mapping |
 | `src/renderer` | `canvas.h` with Vulkan and OpenGL behind it |
-| `src/audio`, `src/video` | SDL3 mixer; Smacker decoder on FFmpeg |
+| `src/audio`, `src/video` | Mixer on SDL3; Smacker decoder on FFmpeg |
 | `src/formats` | Readers of the game's file formats |
 | `src/installer` | Import, manifest, validation, repair |
 | `src/launcher` | Qt 6 launcher and import wizard; `look.cmake` is the style shared with the inspector |
@@ -77,6 +83,6 @@ Edit only the files your task names. Use your own build folder `build/<your name
   often lost, and hand-written assembly is unreliable: check the instructions.
 - `.local/ghidra/ijwin_fixed_headers.exe`: the same program with section sizes that objdump accepts, for
   `objdump -d -M intel --start-address=… --stop-address=…`.
-- The program logs through `0x40697c(format, …)` and gives up through `0x406a7c(format, …)`; both appear in our log at `--log-level debug`.
-- `IJH_TRACE=1` prints every import call with arguments and caller.
+- The original logs through `0x40697c(format, …)` and gives up through `0x406a7c(format, …)`; both appear in our log at `--log-level debug`.
+- `IJH_TRACE=1` with `ijh-reference` prints every import call with arguments and caller.
 - Test scripts: see `src/app/script.h`. `--level 'LEVELS\1BEACH\BEACH\LEVEL.TXT'` starts in a level.

@@ -13,8 +13,18 @@
 
 namespace ijh::port::rehearsal {
 void prepare();                           // copies the code; only for IJH_PORT=compare, before the first hook
-bool comparing();                         // whether prepare() was called
-bool active();                            // our own version rehearses on this thread: it reaches original functions through call()
+#ifdef IJH_REFERENCE
+bool comparing();
+#else
+constexpr bool comparing() { return false; }
+#endif
+//                         // whether prepare() was called
+#ifdef IJH_REFERENCE
+bool active();
+#else
+constexpr bool active() { return false; }
+#endif
+//                            // our own version rehearses on this thread: it reaches original functions through call()
 uint32_t call(guest::addr function, const guest::Regs&, std::initializer_list<uint32_t> stack);
 void check_on_the_way(const Function&);   // the original's rehearsal leads to the hooked version of this function, so that it is compared too
 
@@ -40,16 +50,29 @@ std::span<const Effect> script_effects();
 // the same for both. Nothing if there is no rehearsal on this thread.
 std::optional<uint32_t> note(const std::string&);
 bool silent();                            // the original rehearses; for effects that ours does without
+#ifdef IJH_REFERENCE
 guest::addr in_rehearsal(const Table&, guest::addr function);                  // where the rehearsing original has it; for tables of functions in the data
+#else
+// The finished program does not compare; without optimization the compiler keeps calls of these all the same.
+inline guest::addr in_rehearsal(const Table&, guest::addr) { return 0; }
+#endif
 
 struct Subject {
     guest::addr where; guest::Handler run; uint8_t stack_arguments; uint32_t result;
     void (*outputs)(const guest::Regs&, std::vector<Function::Output>&) = nullptr;        // as in Function
     const Table* effects = nullptr;       // those of the scripts if null
 };
+#ifdef IJH_REFERENCE
 bool prove(const Subject&, guest::Call&, guest::addr original);
+#else
+inline bool prove(const Subject&, guest::Call&, guest::addr) { return true; }
+#endif
 // Rehearses both versions from the present state and restores it. For made-up situations.
+#ifdef IJH_REFERENCE
 bool agree(const Subject&, const guest::Regs&, bool tell);         // tell: writes a difference to the log
+#else
+inline bool agree(const Subject&, const guest::Regs&, bool) { return true; }
+#endif
 // As Function::prove.
 template <guest::addr Where, guest::Handler Run, uint32_t Result = ~0u, uint8_t StackArguments = 0>
 bool proof(guest::Call& c, guest::addr original) { return prove({Where, Run, StackArguments, Result}, c, original); }

@@ -1,0 +1,12 @@
+# What only the program that runs the original has: calls into 32-bit code and the emulated Windows.
+if(NOT IJH_BUILD_REFERENCE)
+    return()
+endif()
+add_executable(ijh_reference_runtime_tests runtime/test_runtime.cpp runtime/calls_test.cpp runtime/sync_test.cpp runtime/loader_test.cpp runtime/seh_test.cpp runtime/seh_guest.S)
+add_executable(ijh_win32_tests win32/ddraw_test.cpp win32/dinput_test.cpp win32/miles_test.cpp win32/files_test.cpp win32/kernel_test.cpp)
+foreach(target ijh_reference_runtime_tests ijh_win32_tests)
+    target_include_directories(${target} PRIVATE ${CMAKE_SOURCE_DIR}/tests)
+    target_link_libraries(${target} PRIVATE ijh_reference ijh_app GTest::gtest_main)
+endforeach()
+ijh_discover_tests(ijh_reference_runtime_tests runtime)
+ijh_discover_tests(ijh_win32_tests win32 ENVIRONMENT SDL_AUDIODRIVER=dummy)

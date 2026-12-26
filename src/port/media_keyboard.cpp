@@ -6,6 +6,7 @@
 #include "port/media_trial.h"
 #include <algorithm>
 #include <cstring>
+#include <string_view>
 #include <utility>
 
 namespace ijh::port::medium {
@@ -143,9 +144,19 @@ void end_keyboard() {
 // ---- from codes to what the game sees ------------------------------------------------------------------------------------------
 namespace {
 char character_of(uint8_t code, uint8_t which) {
-    constexpr uint8_t kWithCharacter = 0x54;
-    constexpr int kColumns = 8;                               // for each combination of modifiers
-    return code < kWithCharacter ? ref<char>(0x446534 + code * addr(kColumns) + (which == Normal ? modifiers() : 0)) : '\0';
+    // The keys of an American keyboard in the order of their codes [table at 0x446534].
+    constexpr std::string_view kPlain("\0\x1b" "1234567890-=\b\tqwertyuiop[]\r\0asdfghjkl;'`\0\\zxcvbnm,./\0*\0 ", 58), kShifted("\0\x1b!@#$%^&*()_+\b\tQWERTYUIOP{}\r\0ASDFGHJKL:\"~\0|ZXCVBNM<>?\0*\0 ", 58);
+    constexpr std::string_view kPad = "789-456+1230.";
+    constexpr uint8_t kFirstOfPad = 0x47;
+    const uint8_t held = which == Normal ? modifiers() : 0;
+    if (code < kPlain.size()) {
+        const char c = kPlain[code];
+        const bool turned = held & CapsLock && c >= 'a' && c <= 'z';
+        return bool(held & ShiftHeld) != turned ? kShifted[code] : c;
+    }
+    if (code < kFirstOfPad || code >= kFirstOfPad + kPad.size()) return '\0';
+    const char c = kPad[code - kFirstOfPad];
+    return c == '-' || c == '+' || held & NumLock ? c : '\0';
 }
 void type(char character, uint8_t code) {
     for (Listener* l = listeners().first.get(); to_guest(l) != to_guest(&listeners()); l = l->next.get()) {
@@ -177,6 +188,7 @@ void use_queue() {
 }
 } // namespace
 bool read_keyboard() {
+    leave_if_ended();
     handle_window_messages();
     for (const platform::Key k : platform::take_keys()) keys::change(k);
     std::memcpy(ptr(0x468e50), key_states(), keys::kCodes);   // the states of the last step
@@ -325,5 +337,5 @@ constexpr Function kFunctions[] = {
     {.where = 0x40b71c, .name = "take what has been typed", .run = [](Call& c) { c.r.eax = take_typed(ref<Listener>(c.r.eax), ptr<char>(c.r.edx), ptr<uint8_t>(c.r.ebx)); }, .prologue = 6, .outputs = typed_heap, .vary_call = typed, .variations = 500, .prove = kProve},
 };
 } // namespace
-std::span<const Function> keyboard_functions() { return kFunctions; }
+Functions keyboard_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::medium

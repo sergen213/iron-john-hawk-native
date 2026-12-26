@@ -6,6 +6,7 @@
 #include "port/drawing.h"
 #include "port/levels_moments.h"
 #include "port/script_rehearsal.h"
+#include "port/system_platform.h"
 
 namespace ijh::port::level {
 namespace {
@@ -113,19 +114,8 @@ void ask_for_options() { go(ref<addr>(0x512370)); }
 uint32_t ticks() { return go(0x427760); }
 
 std::vector<Entry> list(const std::string& pattern) {
-    constexpr uint32_t kNone = ~0u, kFolder = 0x10;
-#pragma pack(push, 1)
-    struct Found { uint32_t attributes; uint8_t times_and_size[40]; char name[260], alternate[14]; };
-#pragma pack(pop)
-    static_assert(sizeof(Found) == 318);
-    static thread_local const addr place = guest::alloc(sizeof(Found)), text = guest::alloc(0x200);
-    const Found& found = ref<Found>(place);
     std::vector<Entry> all;
-    std::strncpy(ptr<char>(text), pattern.c_str(), 0x1ff);
-    const uint32_t search = guest::call(ref<addr>(0x43f4f0), {text, place});
-    if (search == kNone) return all;
-    do all.push_back({found.name, (found.attributes & kFolder) != 0}); while (guest::call(ref<addr>(0x43f4f4), {search, place}));
-    guest::call(ref<addr>(0x43f4ec), {search});
+    for (const platform::Entry& e : platform::list(pattern)) all.push_back({e.name, e.is_folder});
     return all;
 }
 } // namespace ijh::port::level::outside

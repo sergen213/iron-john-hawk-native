@@ -118,5 +118,5 @@ constexpr Function kFunctions[] = {
      .outputs = [](const Call& c, Outputs& out) { out.push_back({c.r.eax, c.r.edx * uint32_t(sizeof(GameInList))}); }, .vary = trial::vary_list, .variations = 6, .probe = [](Call&, addr) {}},
 };
 } // namespace
-std::span<const Function> save_functions() { return kFunctions; }
+Functions save_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::level

@@ -202,5 +202,5 @@ constexpr Function kFunctions[] = {
 };
 } // namespace
 std::span<const Entry> place_operations() { return kEntries; }
-std::span<const Function> place_functions() { return kFunctions; }
+Functions place_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::script

@@ -156,5 +156,5 @@ constexpr Function kFunctions[] = {
 };
 } // namespace
 
-std::span<const Function> physics() { return kFunctions; }
+Functions physics() { return listed<kFunctions>(); }
 } // namespace ijh::port

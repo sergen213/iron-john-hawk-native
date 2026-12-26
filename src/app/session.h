@@ -3,7 +3,7 @@
 #include <string>
 #include "core/config.h"
 #include "core/paths.h"
-#include "win32/host.h"
+#include "host/host.h"
 
 namespace ijh::app {
 struct SessionOptions {
@@ -16,5 +16,5 @@ struct SessionOptions {
     std::string arguments;                          // for the original program: a level file, /R FILE or /W FILE
 };
 // Loads the user's executable with its libraries and starts it. One session per process.
-bool start_game(const SessionOptions&, win32::Host&, std::string& error);
+bool start_game(const SessionOptions&, host::Application&, std::string& error);
 } // namespace ijh::app

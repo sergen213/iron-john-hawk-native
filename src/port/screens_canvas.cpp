@@ -54,6 +54,7 @@ int unlock_for_show(Buffer& b) {
 void lock_after_show(Buffer& b, int n) { if (n > 0) { lock_other(b); b.locks = n; } }
 
 void show() {
+    leave_if_ended();
     const Buffer* b = &buffer(target());
     const auto on_screen = [&] { return b == &next_buffer() || b == &shown_buffer(); };
     while (!on_screen() && b->link->is_part) b = &buffer(b->link->whole);
@@ -211,5 +212,5 @@ void unlock(Buffer& b) {
     if (!b.locks) { b.pixels = 0; b.pitch = 0; }
     if (to_guest(&b) == target()) refresh();
 }
-std::span<const Function> canvas_functions() { return kFunctions; }
+Functions canvas_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::screen

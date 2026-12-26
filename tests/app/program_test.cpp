@@ -117,7 +117,7 @@ TEST(Backdrop, ContinuesThePageAndGetsDarker) {
 }
 TEST(FrameStore, CountsOnlyNewPictures) {
     std::vector<uint8_t> px(3 * 10 * 4);                              // rows of 10 bytes for 4 pixels
-    const win32::Frame f{px.data(), 4, 12, 10, 16};
+    const host::Frame f{px.data(), 4, 12, 10, 16};
     app::FrameStore store;
     app::Picture p;
     EXPECT_FALSE(store.take(p));

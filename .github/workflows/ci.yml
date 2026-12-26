@@ -30,7 +30,7 @@ jobs:
       - run: pacman -Syu --noconfirm --needed git clang
       - uses: actions/checkout@v7
       - run: scripts/install-deps.sh --yes
-      - run: scripts/build.sh ${{ matrix.options }} -- -DIJH_WERROR=ON
+      - run: scripts/build.sh ${{ matrix.options }} -- -DIJH_WERROR=ON -DIJH_BUILD_REFERENCE=ON
 
   sanitizers:
     name: Address and undefined behaviour sanitizers
@@ -40,8 +40,8 @@ jobs:
       - run: pacman -Syu --noconfirm --needed git
       - uses: actions/checkout@v7
       - run: scripts/install-deps.sh --yes
-      - run: scripts/build.sh --preset linux-asan
-      - run: scripts/build.sh --preset linux-ubsan
+      - run: scripts/build.sh --preset linux-asan -- -DIJH_BUILD_REFERENCE=ON
+      - run: scripts/build.sh --preset linux-ubsan -- -DIJH_BUILD_REFERENCE=ON
 
   hygiene:
     name: Scripts and repository content

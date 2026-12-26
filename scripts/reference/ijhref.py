@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replays scenarios in the original program under Wine or in ijh-native, and takes pictures at exact game steps.
+"""Replays scenarios in the original program under Wine or in ijh-reference, and takes pictures at exact game steps.
 
 Run through run.sh. Both programs keep the game's data at the same addresses, so one driver reads both. It never writes
 to their memory. A hardware breakpoint stops the game each time before it polls the keyboard, which is once per step. The
@@ -333,13 +333,13 @@ class Ours(Program):
         (work / RECORDING).write_bytes(self.scenario.recording())
         self.fifo = work / "script"
         os.mkfifo(self.fifo)
-        program = os.environ.get("IJH_NATIVE") or ROOT / "build/Reference/src/app/ijh-native"
+        program = os.environ.get("IJH_NATIVE") or ROOT / "build/Reference/src/reference/ijh-reference"
         with open(self.out / "ours.log", "wb") as log:
             self.process = subprocess.Popen(
                 [program, "--config-dir", work / "config", "--data-dir", work / "data", "--game-dir", ROOT / ".local/game",
                  "--headless", self.mode, "--log-level", "debug", "--script", self.fifo, "--output", self.out,
                  "--replay", work / RECORDING], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                env={**os.environ, "SDL_AUDIODRIVER": "dummy", "SDL_VIDEODRIVER": "dummy"})
+                env={**os.environ, "SDL_AUDIODRIVER": "dummy", "SDL_VIDEODRIVER": "dummy", "IJH_PORT": os.environ.get("IJH_PORT", "original")})
         self.pid = self.process.pid
         # Open for both directions, so that it does not wait for a program that has already given up.
         self.commands = open(os.open(self.fifo, os.O_RDWR), "w", buffering=1)

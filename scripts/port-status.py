@@ -28,6 +28,10 @@ def main():
             native[int(m[1], 16)] = (m[2], path.relative_to(ROOT))
         for m in re.finditer(r"\.where = (0x[0-9a-f]+)(?:(?!\.where = ).)*?\.prove = &?(?:trial::pass\w*|not_compared)", path.read_text(), re.S):
             apart.add(int(m[1], 16))
+        for m in re.finditer(r"\{(0x[0-9a-f]+), \"([^\"]+)\", \w+\}", path.read_text()):  # the short list in messages.cpp
+            if path.name == "messages.cpp" and (a := int(m[1], 16)) < RUNTIME:
+                native[a] = (m[2], path.relative_to(ROOT))
+                apart.add(a)
         for m in re.finditer(r"// Never needed:.*(?:\n\s*// (?!Goes with them).*)*", path.read_text()):
             needless |= {int(a, 16) for a in re.findall(r"0x4[0-9a-f]{5}", m[0])}
         for m in re.finditer(r"// Goes with them:((?: 0x[0-9a-f]+|\s*//)+)", path.read_text()):
@@ -56,7 +60,7 @@ def main():
     row = lambda name, part: f"| {name} | {len(part)} | {sum(sizes[a] for a in part)} | {100 * sum(sizes[a] for a in part) / total:.1f} % |"
     lines = [BEGIN, "| | Functions | Bytes of original code | Share |", "|---|---|---|---|",
              f"| In scope: the game itself | {len(game)} and more | {total} | 100.0 % |", row("Rewritten", native), row("Proven equal", proven),
-             row("In use, but not compared: start and end of devices", apart),
+             row("In use, but not compared: devices, messages, end after an error", apart),
              row("Not needed any more: helpers of these", gone), row("Never needed", needless),
              row("Still original", [a for a in game if a not in native and a not in gone and a not in needless]),
              f"| Between them: functions reached only through pointers, and tables | not counted yet | {gaps} | {100 * gaps / total:.1f} % |", "",

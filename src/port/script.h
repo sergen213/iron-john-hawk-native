@@ -94,13 +94,18 @@ private:
 addr formatted(const Object& self, const Module&, const char* pattern, const int16_t* parameters);  // the caller gives the memory back
 
 // Rewritten functions of the original, by source file.
-std::span<const Function> step_functions();    // script_step.cpp
-std::span<const Function> object_functions();
-std::span<const Function> place_functions();
-std::span<const Function> media_functions();
+Functions step_functions();    // script_step.cpp
+Functions object_functions();
+Functions place_functions();
+Functions media_functions();
 
 std::string describe(addr function, const guest::Regs&);      // for messages of the comparison
 // script_trial.cpp
 int16_t some_variable(std::mt19937&, const Object& self);     // any that the object has, or a number
+#ifdef IJH_REFERENCE
 bool compare_made_up_procedures(const Module&, Object& self, const rehearsal::Subject&);
+#else
+// The finished program does not compare; without optimization the compiler keeps calls of these all the same.
+inline bool compare_made_up_procedures(const Module&, Object&, const rehearsal::Subject&) { return true; }
+#endif
 } // namespace ijh::port::script

@@ -166,5 +166,5 @@ constexpr Function kFunctions[] = {
     {.where = 0x418ed4, .name = "put a character back", .run = [](Call& c) { unget(int(c.r.eax), file(c.r.edx)); }, .prologue = 9, .result = 0, .outputs = add_file<&Regs::edx>},
 };
 } // namespace
-std::span<const Function> file_functions() { return kFunctions; }
+Functions file_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::resource

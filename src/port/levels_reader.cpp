@@ -208,5 +208,5 @@ constexpr Function kFunctions[] = {
     {.where = 0x42875c, .name = "read a level", .run = [](Call& c) { read_level(ref<LevelText>(c.r.eax), int8_t(c.r.edx)); }, .prologue = 5, .result = 0, .outputs = whole_level},
 };
 } // namespace
-std::span<const Function> reader_functions() { return kFunctions; }
+Functions reader_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::level

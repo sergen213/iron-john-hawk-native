@@ -4,7 +4,7 @@
 #include "port/listener.h"
 #include "runtime/guest.h"
 #include "scene/replay.h"
-#include "win32/host.h"
+#include "host/host.h"
 #include <algorithm>
 #include <atomic>
 #include <mutex>
@@ -114,7 +114,7 @@ void on_map(int camera_x, int camera_y, const Map& m) {
     s->camera_x = camera_x; s->camera_y = camera_y;
     s->tile_w = m.tile_w; s->tile_h = m.tile_h; s->map_w = m.tile_w * m.columns; s->map_h = m.tile_h * m.rows;
     s->level = uint32_t(ref<uint16_t>(kLevel)) << 16 | uint16_t(guest::to_guest(&m));
-    s->tick = win32::clock_ticks(); s->time = win32::tick_time();
+    s->tick = host::clock_ticks(); s->time = host::tick_time();
     g_scene = s; g_complete = false;
     if (g_images.size() > 6000) g_images.clear();                 // pictures in flight keep what they use
     for (int n = 0; n < 256; ++n) {
@@ -242,7 +242,7 @@ void on_cover(const Mask& m, int from_x, int from_y, int to_x, int to_y) {
 
 // The world is finished; now the objects draw the display on it.
 void on_display() {
-    const auto back = win32::back_buffer();
+    const auto back = host::back_buffer();
     if (g_scene && ref<uint32_t>(kFirstPictures) == 2 && back.pixels && back.width == g_scene->width && back.height == g_scene->height) {
         const int w = back.width, h = back.height;
         g_before.resize(size_t(w) * size_t(h));
@@ -322,7 +322,7 @@ void install() {
 }
 Pointer take_pointer() { return std::exchange(g_pointer, {}); }
 Place pointer_place(double rest_x, double rest_y) {
-    const auto waits = win32::waiting_motion();
+    const auto waits = host::waiting_motion();
     const auto at = [](addr place, addr low, addr high, double more) {
         const double from = ref<int16_t>(low), to = ref<int16_t>(high);
         return std::clamp(ref<int16_t>(place) + more, from, std::max(from, to));

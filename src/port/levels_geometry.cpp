@@ -115,5 +115,5 @@ constexpr Function kFunctions[] = {
      .vary = trial::vary_map, .variations = 2000, .probe = [](Call&, addr) {}},
 };
 } // namespace
-std::span<const Function> geometry_functions() { return kFunctions; }
+Functions geometry_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::level

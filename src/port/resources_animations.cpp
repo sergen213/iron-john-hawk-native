@@ -182,5 +182,5 @@ constexpr Function kFunctions[] = {
     // be hooked. They call this one.
 };
 } // namespace
-std::span<const Function> animation_functions() { return kFunctions; }
+Functions animation_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::resource

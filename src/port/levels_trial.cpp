@@ -9,7 +9,7 @@
 #include "port/levels.h"
 #include "port/levels_platform.h"
 #include "port/resources_journal.h"
-#include "win32/host.h"
+#include "host/host.h"
 
 namespace ijh::port::level::trial {
 using namespace guest;
@@ -35,7 +35,7 @@ addr text(const std::string& s) {
     std::memcpy(ptr(at), s.data(), std::min<size_t>(s.size(), kRoom - 1));
     return at;
 }
-std::filesystem::path host_file(const char* name) { return win32::host_path(name, true); }
+std::filesystem::path host_file(const char* name) { return host::host_path(name, true); }
 void put_file(const char* name, const void* data, size_t bytes) { std::ofstream(host_file(name), std::ios::binary).write(static_cast<const char*>(data), std::streamsize(bytes)); }
 template <class C> void put_file(const char* name, const C& contents) { put_file(name, contents.data(), contents.size() * sizeof contents[0]); }
 void drop_file(const char* name) { std::error_code ec; std::filesystem::remove(host_file(name), ec); }

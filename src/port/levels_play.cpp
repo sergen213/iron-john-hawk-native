@@ -278,7 +278,7 @@ void what_a_level_changes(const Call&, Outputs& out) { trial::add_what_scripts_c
 constexpr Function kFunctions[] = {
     {.where = 0x428ff4, .name = "enter a level", .run = [](Call& c) { enter(ptr<char>(c.r.eax)); c.r.eax = 1; }, .prologue = 5,
      .outputs = [](const Call& c, Outputs& out) { what_a_level_changes(c, out); out.push_back(whole(c.r.eax)); }, .stops_clock = true},
-    {.where = 0x4294b4, .name = "leave a level", .run = [](Call& c) { leave(); c.r.eax = 1; }, .prologue = 5, .outputs = what_a_level_changes, .stops_clock = true},
+    {.where = 0x4294b4, .name = "leave a level", .run = [](Call& c) { leave(); c.r.eax = 1; }, .prologue = 5, .outputs = what_a_level_changes, .stops_clock = true, .plays_sounds = true},
     {.where = 0x42a3f0, .name = "end of the levels", .run = [](Call& c) { c.r.eax = end(); }, .prologue = 6, .outputs = what_a_level_changes,
      .vary = trial::vary_end, .variations = 40, .probe = [](Call&, addr) {}},
     {.where = 0x42c008, .name = "expected size of a level", .run = [](Call&) { expect_size(); }, .prologue = 9, .result = 0},
@@ -292,5 +292,5 @@ constexpr Function kFunctions[] = {
      .outputs = [](const Call&, Outputs& out) { if (const addr screen = ref<addr>(0x44704c)) out.push_back({screen + ref<uint32_t>(0x447048) * kLastRow, uint32_t(view().width) * 2}); }, .vary = trial::vary_step, .variations = 3000, .probe = [](Call&, addr) {}, .only_trials = true},
 };
 } // namespace
-std::span<const Function> play_functions() { return kFunctions; }
+Functions play_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::level

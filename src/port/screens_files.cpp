@@ -105,5 +105,5 @@ constexpr Function kFunctions[] = {
     {.where = 0x405964, .name = "read for a script", .run = on_read, .prologue = 10, .prove = [](Call& c, addr) { return prove_use<&Regs::ecx>(kRead, c); }},
 };
 } // namespace
-std::span<const Function> file_functions() { return kFunctions; }
+Functions file_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::screen

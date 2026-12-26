@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <mutex>
 #include <vector>
-#include "win32/host.h"
+#include "host/host.h"
 
 namespace ijh::app {
 // Latest complete guest picture, RGB565 or XRGB8888. The guest thread stores, the main thread takes; neither waits for
@@ -24,7 +24,7 @@ bool continues_right(const Picture&, int page_width);
 class FrameStore {
 public:
     // Returns false when the pixels equal the previous picture, so unchanged frames are not counted as content.
-    bool store(const win32::Frame&, bool film = false);
+    bool store(const host::Frame&, bool film = false);
     // Swaps the newest picture into out if it is newer than out.sequence.
     bool take(Picture& out);
     uint64_t stored() const { return stored_; }   // presents by the game

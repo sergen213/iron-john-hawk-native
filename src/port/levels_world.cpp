@@ -137,8 +137,8 @@ constexpr Function kFunctions[] = {
     {.where = 0x40dba4, .name = "tell objects that they are restored", .run = [](Call&) { tell_restored(); }, .prologue = 6, .result = 0, .outputs = [](const Call&, Outputs& out) { trial::add_what_scripts_change(out); }},
     {.where = 0x415520, .name = "default rules", .run = [](Call& c) { default_rules(); c.r.eax = 1; }, .prologue = 7},
     {.where = 0x40c888, .name = "clear the world", .run = [](Call& c) { clear_world(); c.r.eax = 1; }, .prologue = 5},
-    {.where = 0x40c9a8, .name = "free the world", .run = [](Call& c) { free_world(); c.r.eax = 1; }, .prologue = 7, .outputs = [](const Call&, Outputs& out) { trial::add_types(out); trial::add_what_scripts_change(out); }},
+    {.where = 0x40c9a8, .name = "free the world", .run = [](Call& c) { free_world(); c.r.eax = 1; }, .prologue = 7, .outputs = [](const Call&, Outputs& out) { trial::add_types(out); trial::add_what_scripts_change(out); }, .plays_sounds = true},
 };
 } // namespace
-std::span<const Function> world_functions() { return kFunctions; }
+Functions world_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::level

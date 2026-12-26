@@ -204,5 +204,5 @@ void end_replay() {
     engine::call(kOpenMouse);
     state().replay = 0; state().replaying = 0;
 }
-std::span<const Function> pointer_functions() { return kFunctions; }
+Functions pointer_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::screen

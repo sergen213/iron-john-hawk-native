@@ -157,5 +157,5 @@ constexpr Function kFunctions[] = {
 };
 } // namespace
 
-std::span<const Function> areas() { return kFunctions; }
+Functions areas() { return listed<kFunctions>(); }
 } // namespace ijh::port

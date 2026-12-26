@@ -1,7 +1,7 @@
 #include "port/resources_files.h"
 #include "core/log.h"
 #include "port/resources_journal.h"
-#include "win32/host.h"
+#include "host/host.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -26,15 +26,15 @@ constexpr uint32_t kImage = 32, kFlags = 12, kEnded = 0x10;
 constexpr size_t kStreams = 64;
 std::mutex g_mutex;
 std::array<Open, kStreams> g_open;
-addr g_images = 0;
+addr images() { static const addr a = alloc(kStreams * kImage); return a; }
 
 Open* find(Stream s) {
-    const uint32_t n = (s - g_images) / kImage;
-    return s >= g_images && n < kStreams && g_open[n].used ? &g_open[n] : nullptr;
+    const uint32_t n = (s - images()) / kImage;
+    return s >= images() && n < kStreams && g_open[n].used ? &g_open[n] : nullptr;
 }
 void set_ended(Open& o, bool ended) {
     o.ended = ended;
-    ref<uint32_t>(g_images + uint32_t(&o - g_open.data()) * kImage + kFlags) = ended ? kEnded : 0;
+    ref<uint32_t>(images() + uint32_t(&o - g_open.data()) * kImage + kFlags) = ended ? kEnded : 0;
 }
 
 std::shared_ptr<const uint8_t> map(const fs::path& path, uint32_t& bytes) {
@@ -80,12 +80,12 @@ int character(Open& o) {
     return c;
 }
 const fs::path& own_folder() {            // for everything that the game writes
-    static const fs::path own = win32::host_path("C:\\IronJohn\\ASIDE", true).parent_path();
+    static const fs::path own = host::host_path("C:\\IronJohn\\ASIDE", true).parent_path();
     return own;
 }
 // Makes the folders on the way that the disc has. If what happens now is to be taken back, they are too.
 fs::path path_to_write(const char* name) {
-    if (!journal::dry()) return win32::host_path(name, true);
+    if (!journal::dry()) return host::host_path(name, true);
     const auto folders = [] {
         std::vector<fs::path> all;
         std::error_code ec;
@@ -93,7 +93,7 @@ fs::path path_to_write(const char* name) {
         return all;
     };
     const auto before = folders();
-    fs::path path = win32::host_path(name, true);
+    fs::path path = host::host_path(name, true);
     for (const fs::path& f : folders()) if (!std::ranges::contains(before, f)) journal::undo_later([f] { std::error_code e; fs::remove(f, e); });   // the outer ones come first
     return path;
 }
@@ -117,7 +117,7 @@ Stream open(const char* name, const char* mode) {
     o.name = name;
     o.writing = *mode != 'r';
     o.binary = std::strchr(mode, 'b');
-    o.path = o.writing ? path_to_write(name) : win32::host_path(name, false);
+    o.path = o.writing ? path_to_write(name) : host::host_path(name, false);
     if (o.path.empty()) return 0;
     if (!o.writing || *mode == 'a') {
         o.data = map(o.path, o.bytes);
@@ -133,7 +133,7 @@ Stream open(const char* name, const char* mode) {
     o.used = true;
     *slot = std::move(o);
     set_ended(*slot, false);
-    return g_images + uint32_t(slot - g_open.begin()) * kImage;
+    return images() + uint32_t(slot - g_open.begin()) * kImage;
 }
 int close(Stream s) {
     std::lock_guard lock(g_mutex);
@@ -217,15 +217,15 @@ bool at_end(Stream s) {
     return o && o->ended;
 }
 
-bool exists(const char* name) { return !win32::host_path(name, false).empty(); }
+bool exists(const char* name) { return !host::host_path(name, false).empty(); }
 uint32_t size(const char* name) {
     std::error_code ec;
-    const auto bytes = fs::file_size(win32::host_path(name, false), ec);
+    const auto bytes = fs::file_size(host::host_path(name, false), ec);
     return ec ? 0 : uint32_t(bytes);
 }
 bool remove(const char* name) {
     // Not path_to_write(): it would make the folders on the way, and a saved game of the disc counts as replaced as soon as its folder is there.
-    const fs::path path = win32::host_path(name, false);
+    const fs::path path = host::host_path(name, false);
     std::error_code ec;
     const bool there = !path.empty() && path.string().starts_with(own_folder().string()) && fs::is_regular_file(path, ec);
     journal::note(std::format("remove {} {}", path.string(), there));
@@ -235,7 +235,7 @@ bool remove(const char* name) {
     return !ec;
 }
 bool copy(const char* from, const char* to) {
-    const fs::path source = win32::host_path(from, false), target = path_to_write(to);
+    const fs::path source = host::host_path(from, false), target = path_to_write(to);
     std::error_code ec;
     if (source.empty() || target.empty()) return false;
     journal::note(std::format("copy {} to {}", source.string(), target.string()));
@@ -254,7 +254,7 @@ bool make_folder(const char* name) {
 }
 bool remove_folder(const char* name) {
     std::error_code ec;
-    const fs::path path = win32::host_path(name, false);
+    const fs::path path = host::host_path(name, false);
     const bool removed = path.string().starts_with(own_folder().string()) && fs::is_directory(path, ec) && fs::remove(path, ec);
     journal::note(std::format("remove folder {} {}", path.string(), removed));
     if (removed && journal::dry()) journal::undo_later([=] { std::error_code e; fs::create_directory(path, e); });
@@ -285,54 +285,5 @@ std::string difference(const State& ours) {
     return {};
 }
 
-// ---- for what is still original -----------------------------------------------------------------------------------------
-namespace {
-// Streams that were open before, such as the one for error messages, stay with the library.
-struct Library { addr close, read, write, seek, tell, get, unget, print; } g_library;
-bool ours(Stream s) { std::lock_guard lock(g_mutex); return find(s); }
-
-void on_open(Call& c) { c.r.eax = open(ptr<char>(c.r.eax), ptr<char>(c.r.edx)); }
-void on_close(Call& c) { c.r.eax = ours(c.r.eax) ? uint32_t(close(c.r.eax)) : call_with(g_library.close, c.r); }
-void on_read(Call& c) { c.r.eax = ours(c.r.ecx) ? read(ptr(c.r.eax), c.r.edx, c.r.ebx, c.r.ecx) : call_with(g_library.read, c.r); }
-void on_write(Call& c) { c.r.eax = ours(c.r.ecx) ? write(ptr(c.r.eax), c.r.edx, c.r.ebx, c.r.ecx) : call_with(g_library.write, c.r); }
-void on_seek(Call& c) { c.r.eax = ours(c.r.eax) ? uint32_t(seek(c.r.eax, int32_t(c.r.edx), c.r.ebx)) : call_with(g_library.seek, c.r); }
-void on_tell(Call& c) { c.r.eax = ours(c.r.eax) ? uint32_t(tell(c.r.eax)) : call_with(g_library.tell, c.r); }
-void on_get(Call& c) { c.r.eax = ours(c.r.eax) ? uint32_t(get(c.r.eax)) : call_with(g_library.get, c.r); }
-void on_unget(Call& c) {
-    if (!ours(c.r.edx)) c.r.eax = call_with(g_library.unget, c.r);
-    else unget(int(c.r.eax), c.r.edx);
-}
-void on_print(Call& c) { // fprintf(stream, format, ...), all on the stack
-    static const addr text = alloc(0x2000), arguments = alloc(4);
-    if (!ours(c.args[0])) { c.r.eax = call(g_library.print, {c.args[0], c.args[1], c.args[2], c.args[3], c.args[4], c.args[5], c.args[6], c.args[7], c.args[8], c.args[9]}); return; }
-    ref<uint32_t>(arguments) = to_guest(c.args + 2);
-    Regs r{};
-    r.eax = text; r.edx = c.args[1]; r.ebx = arguments;
-    c.r.eax = call_with(0x4331d9, r);        // vsprintf
-    write(ptr(text), 1, uint32_t(std::strlen(ptr<char>(text))), c.args[0]);
-}
-void on_exists(Call& c) { c.r.eax = exists(ptr<char>(c.r.eax)) ? 0 : ~0u; }
-void on_remove(Call& c) { c.r.eax = remove(ptr<char>(c.r.eax)) ? 0 : ~0u; }
-uint32_t on_copy(const char* from, const char* to, uint32_t) { return copy(from, to); }
-uint32_t on_make_folder(const char* name, uint32_t) { return make_folder(name); }
-uint32_t on_remove_folder(const char* name) { return remove_folder(name); }
-} // namespace
-
-void install() {
-    g_images = alloc(kStreams * kImage);
-    hook(0x432658, "fopen", &on_open, 0, 6);
-    g_library.close = hook(0x432938, "fclose", &on_close, 0, 10);
-    g_library.read = hook(0x4335a5, "fread", &on_read, 0, 6);
-    g_library.write = hook(0x4337aa, "fwrite", &on_write, 0, 6);
-    g_library.seek = hook(0x433c7b, "fseek", &on_seek, 0, 5);
-    g_library.tell = hook(0x434caa, "ftell", &on_tell, 0, 6);
-    g_library.get = hook(0x434d03, "fgetc", &on_get, 0, 5);
-    g_library.unget = hook(0x434eab, "ungetc", &on_unget, 0, 6);
-    g_library.print = hook(0x432917, "fprintf", &on_print, 0, 5);
-    hook(0x433ba4, "access", &on_exists, 0, 5);
-    hook(0x4374cb, "remove", &on_remove, 0, 10);
-    ref<addr>(0x43f4b0) = stdcall_thunk<&on_copy>("CopyFileA");
-    ref<addr>(0x43f4b4) = stdcall_thunk<&on_make_folder>("CreateDirectoryA");
-    ref<addr>(0x43f5ac) = stdcall_thunk<&on_remove_folder>("RemoveDirectoryA");
-}
+bool is_stream(Stream s) { std::lock_guard lock(g_mutex); return find(s); }
 } // namespace ijh::port::files

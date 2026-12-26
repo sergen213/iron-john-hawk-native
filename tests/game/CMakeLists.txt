@@ -1,6 +1,6 @@
 add_executable(ijh_saves_tests saves_test.cpp saves_game_test.cpp)
 target_include_directories(ijh_saves_tests PRIVATE ${CMAKE_SOURCE_DIR}/tests)
-target_link_libraries(ijh_saves_tests PRIVATE ijh_game ijh_formats GTest::gtest_main)
+target_link_libraries(ijh_saves_tests PRIVATE ijh_own ijh_game ijh_formats GTest::gtest_main)
 if(TARGET ijh-native)
     target_compile_definitions(ijh_saves_tests PRIVATE IJH_NATIVE="$<TARGET_FILE:ijh-native>")
     add_dependencies(ijh_saves_tests ijh-native)

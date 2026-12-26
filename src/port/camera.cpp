@@ -99,5 +99,5 @@ constexpr Function kFunctions[] = {
 };
 } // namespace
 
-std::span<const Function> camera() { return kFunctions; }
+Functions camera() { return listed<kFunctions>(); }
 } // namespace ijh::port

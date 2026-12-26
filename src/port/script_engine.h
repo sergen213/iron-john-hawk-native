@@ -11,7 +11,8 @@ struct Registers {                        // that carry parameters
     operator guest::Regs() const { guest::Regs r{}; r.eax = eax; r.ecx = ecx; r.edx = edx; r.ebx = ebx; return r; }
 };
 inline uint32_t call(addr function, const Registers& r = {}, std::initializer_list<uint32_t> stack = {}) {
-    return rehearsal::active() ? rehearsal::call(function, r, stack) : guest::call_with(function, r, stack);
+    if constexpr (kReference) if (rehearsal::active()) return rehearsal::call(function, r, stack);
+    return guest::call_with(function, r, stack);
 }
 
 // A block of guest memory for the length of a scope, for functions that take an address.

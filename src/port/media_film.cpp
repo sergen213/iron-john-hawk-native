@@ -147,5 +147,5 @@ constexpr Function kFunctions[] = {
     {.where = 0x427bc4, .name = "play a film", .run = [](Call& c) { play_film(ptr<const char>(c.r.eax)); }, .prologue = 5, .result = 0, .vary_call = situation, .variations = 300, .prove = kProve},
 };
 } // namespace
-std::span<const Function> film_functions() { return kFunctions; }
+Functions film_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::medium

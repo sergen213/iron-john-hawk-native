@@ -178,5 +178,5 @@ constexpr Function kFunctions[] = {
     {.where = 0x4180ac, .name = "end the disc", .run = [](Call&) { end_disc(); }, .prologue = 7, .result = 0, .vary_call = folders, .variations = 50, .prove = kProve},
 };
 } // namespace
-std::span<const Function> music_functions() { return kFunctions; }
+Functions music_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::medium

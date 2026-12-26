@@ -4,8 +4,14 @@
 #include "port/resources.h"
 
 namespace ijh::port::level::trial {
+#ifdef IJH_REFERENCE
 void add_what_scripts_change(resource::Outputs&);    // outside of the program's data: random numbers, the lists of sounds and of pictures
 void add_types(resource::Outputs&);                  // of objects, with their animations
+#else
+// The finished program does not compare; without optimization the compiler keeps calls of these all the same.
+inline void add_what_scripts_change(resource::Outputs&) {}
+inline void add_types(resource::Outputs&) {}
+#endif
 void vary_area_file(std::mt19937&, guest::Regs&);
 void vary_map(std::mt19937&, guest::Regs&);
 void vary_module(std::mt19937&, guest::Regs&);

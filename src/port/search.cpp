@@ -426,5 +426,5 @@ constexpr Function kFunctions[] = {
 };
 } // namespace
 
-std::span<const Function> search() { return kFunctions; }
+Functions search() { return listed<kFunctions>(); }
 } // namespace ijh::port

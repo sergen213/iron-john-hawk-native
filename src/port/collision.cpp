@@ -210,5 +210,5 @@ constexpr Function kFunctions[] = {
 };
 } // namespace
 
-std::span<const Function> collision() { return kFunctions; }
+Functions collision() { return listed<kFunctions>(); }
 } // namespace ijh::port

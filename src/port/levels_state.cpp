@@ -203,5 +203,5 @@ constexpr Function kFunctions[] = {
      .vary = trial::vary_state_to_read, .variations = 100, .probe = [](Call&, addr) {}, .plays_sounds = true},
 };
 } // namespace
-std::span<const Function> state_functions() { return kFunctions; }
+Functions state_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::level

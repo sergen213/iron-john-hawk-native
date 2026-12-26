@@ -115,18 +115,25 @@ enum FontNumber { SmallFont, TextFont, DialogFont, kFonts };
 inline addr& font(FontNumber n) { return ref<addr>(0x44f010 + addr(n) * 4); }
 constexpr addr kFontList = 0x44f010;
 
-std::span<const Function> canvas_functions(), drawing_functions(), pointer_functions(), dialog_functions(), loading_functions(), start_functions(), file_functions();
+Functions canvas_functions(), drawing_functions(), pointer_functions(), dialog_functions(), loading_functions(), start_functions(), file_functions();
 
 // ---- for the comparison (screens_trial.cpp) -----------------------------------------------------------------------------------------------------------------
 // As Function::prove: a rehearsal of the real situation, and before the first one some in made-up situations.
 struct Trial { rehearsal::Subject subject; void (*vary)(std::mt19937&, guest::Regs&); int variations; };
+#ifdef IJH_REFERENCE
 bool prove(const Trial&, guest::Call&, addr original);
 const rehearsal::Table* effects();        // of the screens, on top of those of the scripts
+// The same, and with it the made-up situations of related functions that play hardly calls. A difference in those counts here.
+bool prove_with(std::span<const Trial> related, const Trial&, guest::Call&, addr original);
+#else
+// The finished program does not compare; without optimization the compiler keeps calls of these all the same.
+inline bool prove(const Trial&, guest::Call&, addr) { return true; }
+inline const rehearsal::Table* effects() { return nullptr; }
+inline bool prove_with(std::span<const Trial>, const Trial&, guest::Call&, addr) { return true; }
+#endif
 template <addr Where, guest::Handler Run, uint32_t Result = 0, void (*Vary)(std::mt19937&, guest::Regs&) = nullptr, int Variations = 2000,
           void (*Outputs)(const guest::Regs&, std::vector<Function::Output>&) = nullptr>
 bool proof(guest::Call& c, addr original) { return prove({{Where, Run, 0, Result, Outputs}, Vary, Variations}, c, original); }
-// The same, and with it the made-up situations of related functions that play hardly calls. A difference in those counts here.
-bool prove_with(std::span<const Trial> related, const Trial&, guest::Call&, addr original);
 // For what starts and stops devices: the original does it alone, and only its use shows that ours does it as well.
 bool not_compared(guest::Call&, addr original);
 } // namespace ijh::port::screen

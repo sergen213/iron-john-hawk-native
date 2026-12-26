@@ -32,7 +32,7 @@ bool continues_right(const Picture& p, int width) {
     };
     return plain(width - 1, width - kStrip) && !plain(0, 0);
 }
-bool FrameStore::store(const win32::Frame& f, bool film) {
+bool FrameStore::store(const host::Frame& f, bool film) {
     ++stored_;
     std::lock_guard l(mutex_);
     const size_t row = size_t(f.width) * size_t(f.bpp / 8);

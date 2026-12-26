@@ -311,5 +311,5 @@ constexpr Function kFunctions[] = {
      .outputs = [](const Call& c, Outputs& out) { out.push_back({pixel_at(int16_t(c.r.eax), int16_t(c.r.edx)), 2}); }},
 };
 } // namespace
-std::span<const Function> picture_functions() { return kFunctions; }
+Functions picture_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::resource

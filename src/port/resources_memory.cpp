@@ -33,13 +33,13 @@ addr allocate_quietly(uint32_t bytes) {
 }
 // While a script operation only rehearses, memory is only noted.
 addr allocate(uint32_t bytes) {
-    if (rehearsal::active()) { Regs r{}; r.eax = bytes; return rehearsal::call(0x40b898, r, {}); }
+    if constexpr (kReference) if (rehearsal::active()) { Regs r{}; r.eax = bytes; return rehearsal::call(0x40b898, r, {}); }
     const addr block = allocate_quietly(bytes);
     if (!block && ready()) give_up(std::format("MEM: Allocation Failed. Free Mem:{} Attempt:{}", ref<uint32_t>(0x46934c), bytes));
     return block;
 }
 void release(addr& block) {
-    if (rehearsal::active()) { Regs r{}; r.eax = guest::to_guest(&block); rehearsal::call(0x40b8f8, r, {}); return; }
+    if constexpr (kReference) if (rehearsal::active()) { Regs r{}; r.eax = guest::to_guest(&block); rehearsal::call(0x40b8f8, r, {}); return; }
     const addr start = block - kHeader;
     count(-int32_t(ref<uint32_t>(start) + kHeader));
     journal::release(start);
@@ -54,5 +54,5 @@ constexpr Function kFunctions[] = {
     {.where = 0x40b8f8, .name = "free", .run = [](Call& c) { release(ref<addr>(c.r.eax)); c.r.eax = 1; }, .prologue = 6, .outputs = pointer},
 };
 } // namespace
-std::span<const Function> memory_functions() { return kFunctions; }
+Functions memory_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::resource

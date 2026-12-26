@@ -163,17 +163,3 @@ bool not_compared(Call& c, addr original) {
     return true;
 }
 } // namespace ijh::port::screen
-
-namespace ijh::port {
-std::span<const Function> screens() {
-    static const std::vector<Function> all = [] {
-        using namespace screen;
-        std::vector<Function> v;
-        effects();
-        for (const auto list : {canvas_functions(), drawing_functions(), pointer_functions(), dialog_functions(), loading_functions(), start_functions(), file_functions()}) v.insert(v.end(), list.begin(), list.end());
-        if (rehearsal::comparing()) for (const Function& f : v) if (f.prove && f.prove != not_compared) rehearsal::check_on_the_way(f);
-        return v;
-    }();
-    return all;
-}
-} // namespace ijh::port

@@ -19,5 +19,5 @@ constexpr Function kFunctions[] = {
 };
 } // namespace
 
-std::span<const Function> light() { return kFunctions; }
+Functions light() { return listed<kFunctions>(); }
 } // namespace ijh::port

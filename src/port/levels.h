@@ -129,5 +129,5 @@ TextUse text_use();                                                      // as t
 void end_loading();
 bool step();                                                             // of the running level; true: the player has left the game [0x42b11c]
 
-std::span<const Function> folder_functions(), reader_functions(), geometry_functions(), world_functions(), script_functions(), state_functions(), save_functions(), play_functions();
+Functions folder_functions(), reader_functions(), geometry_functions(), world_functions(), script_functions(), state_functions(), save_functions(), play_functions();
 } // namespace ijh::port::level

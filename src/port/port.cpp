@@ -3,7 +3,7 @@
 #include "port/resources_files.h"
 #include "port/resources_journal.h"
 #include "port/script_rehearsal.h"
-#include "win32/host.h"
+#include "host/host.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -107,11 +107,11 @@ thread_local Phase t_phase = Phase::Outside;
 constexpr size_t kDepth = 6;
 thread_local size_t t_depth = 0;
 
-// Keeps the clock from ticking. The sound library's lock holds its ticks back, so one that had begun is over once we have it.
+// Keeps the clock from ticking. One that had begun is over once we have its lock.
 class StillClock {
 public:
-    explicit StillClock(bool wanted) : wanted_(wanted) { if (wanted_) { if (!count_++) win32::hold_clock(true); call(ref<addr>(0x43f424)); } }
-    ~StillClock() { if (wanted_) { if (!--count_) win32::hold_clock(false); call(ref<addr>(0x43f4a0)); } }
+    explicit StillClock(bool wanted) : wanted_(wanted) { if (wanted_) { if (!count_++) host::hold_clock(true); host::clock_mutex().lock(); } }
+    ~StillClock() { if (wanted_) { if (!--count_) host::hold_clock(false); host::clock_mutex().unlock(); } }
     StillClock(const StillClock&) = delete;
 private:
     static thread_local inline int count_ = 0;
@@ -125,7 +125,7 @@ void check(Slot& s, Call& c) {
     auto& [before, ours, output_before, output_ours] = buffers[t_depth];
     const Regs entry = c.r;
     const StillClock still(s.f.stops_clock);
-    const auto voices = s.f.plays_sounds ? win32::voices() : nullptr;
+    const auto voices = s.f.plays_sounds ? host::voices() : nullptr;
     const auto output = s.f.output ? s.f.output(c) : Function::Output{};
     const auto keep = [&](std::vector<uint8_t>& to) { to.assign(ptr<uint8_t>(output.where), ptr<uint8_t>(output.where) + output.bytes); };
     save(before); keep(output_before);
@@ -141,7 +141,7 @@ void check(Slot& s, Call& c) {
     put_back(more_before);
     restore(before);
     std::ranges::copy(output_before, ptr<uint8_t>(output.where));
-    if (voices) win32::set_voices(voices);
+    if (voices) host::set_voices(voices);
     c.r = entry;
     t_phase = Phase::Original;
     ++t_depth;
@@ -228,17 +228,8 @@ Rehearsal::Rehearsal() : before_(int(std::exchange(t_phase, Phase::Native))) {}
 Rehearsal::~Rehearsal() { t_phase = Phase(before_); }
 bool rehearsing() { return g_mode == Mode::Compare && t_phase == Phase::Native; }
 
-Mode mode_from_environment() {
-    const char* const v = std::getenv("IJH_PORT");
-    const std::string_view s = v ? v : "native";
-    return s == "original" ? Mode::Original : s == "compare" ? Mode::Compare : Mode::Native;
-}
 void install(Mode mode) {
     g_mode = mode;
-    if (mode == Mode::Original) return;
-    if (mode == Mode::Compare) rehearsal::prepare();              // copies the code before anything is changed in it
-    files::install();
-    if (mode == Mode::Compare) journal::install();
     struct List { std::string_view name; std::span<const Function> functions; };
     const char* const only = std::getenv("IJH_PORT_ONLY");
     const std::string wanted = std::format(",{},", only ? only : "");

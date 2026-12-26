@@ -3,7 +3,7 @@
 #include "port/resources_trial.h"
 #include "port/data.h"
 #include "port/resources.h"
-#include "win32/host.h"
+#include "host/host.h"
 #include <algorithm>
 #include <cstring>
 #include <fstream>
@@ -220,7 +220,7 @@ void rehearse_animations(std::mt19937& random) {
     constexpr uint32_t kType = 63;                            // no level has so many
     if (object_type(kType).used) return;
     const addr name = text("IJDATA\\TRIAL.GAV");
-    const auto file = win32::host_path(ptr<char>(name), true);
+    const auto file = host::host_path(ptr<char>(name), true);
     for (int k = 0; k < 60; ++k) {
         ObjectType& type = object_type(kType);
         type = {};

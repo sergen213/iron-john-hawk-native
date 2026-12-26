@@ -1,5 +1,5 @@
 #include "core/log.h"
-#include "runtime/internal.h"
+#include "runtime/layout.h"
 #include <algorithm>
 #include <bit>
 #include <cerrno>
@@ -11,7 +11,6 @@ namespace ijh::guest {
 namespace {
 std::mutex g_mutex;
 bool g_ready = false;
-addr g_code_next = kCodeBase;
 
 // Page allocator: free ranges keyed by start, coalesced on release. Never destroyed: guest threads are detached, and the last ones
 // may still give their stacks back while the process exits.
@@ -80,22 +79,12 @@ bool init_memory() {
         if (p != MAP_FAILED) munmap(p, n);
         return false;
     };
-    // Placeholder for the fixed-base executable: graphics drivers also like low addresses and must not take it first.
+    // Kept free at first: graphics drivers also like low addresses.
     if (!map(kImageBase, kCodeBase - kImageBase, PROT_NONE)) return false;
-    if (!map(kCodeBase, kCodeSize, PROT_READ | PROT_WRITE | PROT_EXEC)) return false;
     if (!map(kArenaBase, kArenaEnd - kArenaBase, PROT_READ | PROT_WRITE)) return false;
-    // The monochrome adapter: the program clears and writes it without asking (0x402b86), which Windows 95 allowed.
-    if (!map(0xb0000, 0x10000, PROT_READ | PROT_WRITE)) return false;
     g_free_pages[kArenaBase] = kArenaEnd - kArenaBase;
     g_ready = true;
     return true;
-}
-
-addr alloc_code(size_t bytes) {
-    std::lock_guard lock(g_mutex);
-    const addr a = g_code_next;
-    g_code_next += addr((bytes + 15) & ~size_t(15));
-    return g_code_next <= kCodeBase + kCodeSize ? a : 0;
 }
 
 addr alloc_pages(size_t bytes, bool executable, addr wanted) {

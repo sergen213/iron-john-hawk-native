@@ -10,7 +10,7 @@
 namespace ijh::port::files {
 using Stream = guest::addr;               // 0: none
 
-void install();                           // after the program is mapped
+bool is_stream(Stream);                    // one of ours
 
 Stream open(const char* name, const char* mode);
 int close(Stream);

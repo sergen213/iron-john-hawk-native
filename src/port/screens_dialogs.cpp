@@ -540,5 +540,5 @@ constexpr Function kFunctions[] = {
     {.where = 0x409e40, .name = "show the credits", .run = on_credits, .prologue = 6, .result = 0, .prove = prove_credits},
 };
 } // namespace
-std::span<const Function> dialog_functions() { return kFunctions; }
+Functions dialog_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::screen

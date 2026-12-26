@@ -4,6 +4,7 @@
 #   scene LEVEL          every picture that was captured equals the program's own, pixel for pixel
 #   views SCENARIO       with the same input a view of 32:9 changes no step of the game (scripts/reference/scenarios)
 #   restarts [N]         loads a saved game N times without leaving; neither memory nor open files grow
+#   exits                goes from a level to the next and back
 #   soak [SECONDS]       turns, shoots, jumps and opens the inventory in a level all the time, with the same limits (docs/testing.md: 1800)
 #   startups [N]         starts and ends the program N times in a row, with the same folders
 #   no-audio, no-display, no-memory, full-disk
@@ -77,7 +78,15 @@ restarts)
     for ((n = 1; n <= laps; ++n)); do lines+=('steps 6' "${load[@]}" 'steps 6' "mark lap $n" 'wait 500'); done
     script "${lines[@]}" 'quit'
     watch "$laps" 4 --level 302 --log-level debug
-    [ "$(grep -ac 'Load rate' "$work/log")" -gt "$laps" ] || fail "not every lap loaded a level" ;;
+    [ "$(grep -ac 'loaded [0-9]* bytes in' "$work/log")" -gt "$laps" ] || fail "not every lap loaded a level" ;;
+exits)
+    leave=('wait 30' 'place 2297.5 999 2 0' 'hold Up' 'wait 1200' 'let Up' 'wait 5000' 'screen level 60000' 'steps 10')
+    back=('wait 30' 'place 1526 1359 2 0' "${leave[@]:2}")
+    script 'level' 'steps 12' "${leave[@]}" "${back[@]}" 'mark played' 'quit'
+    run --level 103 --state-log "$work/states" || fail "exit status $?"
+    has 'script: played'
+    way=$(awk '$3 != last {printf "%s ", $3; last = $3}' "$work/states")
+    [ "$way" = '103 104 103 ' ] || fail "the way was $way" ;;
 soak)
     limit=$(( ${argument:-60} * 4 + 600 )) laps=$(( ${argument:-60} / 10 )) lines=('level')
     for ((n = 1; n <= laps; ++n)); do # a lap has 144 steps, ten seconds of the game
@@ -114,14 +123,14 @@ full-disk) # a tiny file system of its own, in a user namespace
     [ ! -s "$work/left" ] || fail "half a saved game was left: $(cat "$work/left")" ;;
 missing)
     script "${play[@]}"
-    for file in SCRIPT.GOB Objects.gob MISC.GOB prog.fnt levels sound IJWIN.EXE; do
-        farm; rm "$work/farm/$file"
+    for file in SCRIPT.GOB OBJECTS.GOB MISC.GOB PROG.FNT levels sound; do
+        farm; find "$work/farm/" -maxdepth 1 -iname "$file" -delete
         run --level 302 && fail "it runs without $file"
-        case $file in
-        SCRIPT.GOB) has 'PROCS\.SCR' ;; Objects.gob) has 'OBJECTS' ;; MISC.GOB) has 'MISC' ;; IJWIN.EXE) has 'not supported' ;; levels) has 'LEVEL\.TXT' ;; *) has "$file" ;;
-        esac
+        [ "$file" != levels ] || file='LEVEL\.TXT'
+        has "$file"
     done
-    farm; rm -f "$work/farm/music" "$work/farm/VIDEOS" "$work/farm/SAVE" # a copy without them can be played
+    farm; rm -f "$work/farm/music" "$work/farm/VIDEOS" "$work/farm/SAVE" # a copy without them can be played, and without the original program
+    find "$work/farm/" -maxdepth 1 \( -iname '*.exe' -o -iname '*.dll' \) -delete
     run --level 302 || fail "exit status $?"
     has 'script: played' ;;
 damaged)

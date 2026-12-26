@@ -179,5 +179,5 @@ constexpr Function kFunctions[] = {
      }, .variations = 1000, .prove = kProve},
 };
 } // namespace
-std::span<const Function> store_functions() { return kFunctions; }
+Functions store_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::medium

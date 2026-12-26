@@ -267,5 +267,5 @@ constexpr Function kFunctions[] = {
     {.where = 0x419408, .name = "free the scripts", .run = [](Call&) { free_scripts(); }, .prologue = 9, .result = 0},
 };
 } // namespace
-std::span<const Function> script_functions() { return kFunctions; }
+Functions script_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::level

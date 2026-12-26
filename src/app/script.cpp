@@ -6,7 +6,7 @@
 #include "input/keys.h"
 #include "input/virtual_pad.h"
 #include "runtime/guest.h"
-#include "win32/host.h"
+#include "host/host.h"
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_keyboard.h>
 #include <algorithm>
@@ -57,15 +57,15 @@ ScriptResult run_script(const fs::path& file, const fs::path& out, FrameStore& f
         const auto button = [&] { std::string b; s >> b; return b == "right" ? 1 : 0; };
         const auto key = [&]() -> std::optional<uint32_t> { std::string n; if (s >> std::ws && s.peek() == '"') { s.get(); std::getline(s, n, '"'); } else s >> n; return input::dik_from_name(n); };
         if (op == "wait") { s >> x; sleep(x); }
-        else if (op == "move") { s >> x >> y; win32::feed_mouse_motion(x, y); sleep(40); }
-        else if (op == "press" || op == "release") { win32::feed_mouse_button(button(), op == "press"); sleep(40); }
-        else if (op == "click") { const int b = button(); win32::feed_mouse_button(b, true); sleep(100); win32::feed_mouse_button(b, false); sleep(60); }
+        else if (op == "move") { s >> x >> y; host::feed_mouse_motion(x, y); sleep(40); }
+        else if (op == "press" || op == "release") { host::feed_mouse_button(button(), op == "press"); sleep(40); }
+        else if (op == "click") { const int b = button(); host::feed_mouse_button(b, true); sleep(100); host::feed_mouse_button(b, false); sleep(60); }
         else if (op == "key" || op == "hold" || op == "let") {
             const auto k = key();
             if (!k) return wrong("unknown key in: " + line);
-            if (op != "let") win32::feed_key(*k, true);
+            if (op != "let") host::feed_key(*k, true);
             if (op == "key") { if (!(s >> x)) x = 100; sleep(x); seen(*k, true); }
-            if (op != "hold") { win32::feed_key(*k, false); sleep(40); seen(*k, false); }
+            if (op != "hold") { host::feed_key(*k, false); sleep(40); seen(*k, false); }
         }
         else if (op == "keyboard") {
             s >> a;
@@ -85,13 +85,13 @@ ScriptResult run_script(const fs::path& file, const fs::path& out, FrameStore& f
             for (const auto end = clock::now() + std::chrono::milliseconds(x); input::look_at_game().screen != input::Screen(n - names); sleep(10))
                 if (clock::now() > end || guest::has_exited()) return wrong("the game does not show: " + a);
         }
-        else if (op == "ticks") { s >> x; for (const uint64_t end = win32::clock_ticks() + uint64_t(x); win32::clock_ticks() < end && !guest::has_exited();) std::this_thread::sleep_for(1ms); }
+        else if (op == "ticks") { s >> x; for (const uint64_t end = host::clock_ticks() + uint64_t(x); host::clock_ticks() < end && !guest::has_exited();) std::this_thread::sleep_for(1ms); }
         else if (op == "level") { // leaves loading pictures and dialogs until a level runs
             const uint64_t before = game::level_steps();
             const auto space = *input::to_dik(SDL_SCANCODE_SPACE);
             for (int n = 0; game::level_steps() < before + 3; ++n) {
                 if (n > 240 || guest::has_exited()) return wrong("no level began");
-                if (n % 2 == 0) { win32::feed_key(space, true); sleep(150); win32::feed_key(space, false); }
+                if (n % 2 == 0) { host::feed_key(space, true); sleep(150); host::feed_key(space, false); }
                 sleep(250);
             }
         }
@@ -100,6 +100,7 @@ ScriptResult run_script(const fs::path& file, const fs::path& out, FrameStore& f
             const uint64_t end = game::level_steps() + uint64_t(x);
             for (int ms = 0; game::level_steps() < end && !guest::has_exited(); ms += 2) { if (ms > 900000) return wrong("no level is running"); sleep(2); }
         }
+        else if (op == "place") { double at[3]{}; if (!(s >> at[0] >> at[1] >> at[2] >> x)) return wrong("place X Y Z DIRECTION"); game::place_hero(at[0], at[1], at[2], int(x)); }
         else if (op == "change") { s >> x; if (!frames.wait_change(frames.changed(), std::chrono::milliseconds(x))) return wrong("the picture did not change"); }
         else if (op == "stable") {
             s >> x >> y;
@@ -109,7 +110,7 @@ ScriptResult run_script(const fs::path& file, const fs::path& out, FrameStore& f
         }
         else if (op == "film_end") {
             s >> x;
-            for (const auto end = clock::now() + std::chrono::milliseconds(x); win32::film_playing() && !guest::has_exited(); sleep(10))
+            for (const auto end = clock::now() + std::chrono::milliseconds(x); host::film_playing() && !guest::has_exited(); sleep(10))
                 if (clock::now() > end) return wrong("the film is still playing");
         }
         else if (op == "shot") {
@@ -117,13 +118,14 @@ ScriptResult run_script(const fs::path& file, const fs::path& out, FrameStore& f
             Picture p;
             if (!frames.take(p)) return wrong("no picture yet");
             if (!save_picture(p, out / a)) return {false, "cannot write " + (out / a).string()};
+            log::info(log::Cat::App, "script: {} taken after level step {}", a, game::level_steps());
         }
         else if (op == "window") { s >> a; if (save_window && !save_window(out / a)) return wrong("cannot save the window picture"); }
-        else if (op == "mark") { std::getline(s >> std::ws, a); log::info(log::Cat::App, "script: {} (tick {}, pictures {}, changed {})", a, win32::clock_ticks(), frames.stored(), frames.changed()); }
+        else if (op == "mark") { std::getline(s >> std::ws, a); log::info(log::Cat::App, "script: {} (tick {}, pictures {}, changed {})", a, host::clock_ticks(), frames.stored(), frames.changed()); }
         else if (op == "copy") { // a file the game wrote, by its Windows path
             std::string to;
             s >> a >> to;
-            const fs::path from = win32::host_path(a, false);
+            const fs::path from = host::host_path(a, false);
             std::error_code ec;
             if (from.empty() || !fs::copy_file(from, out / to, fs::copy_options::overwrite_existing, ec)) return wrong(a + " does not exist");
         }
@@ -132,7 +134,7 @@ ScriptResult run_script(const fs::path& file, const fs::path& out, FrameStore& f
             const auto end = clock::now() + std::chrono::seconds(x ? x : 20);
             while (!guest::has_exited()) if (clock::now() > end) return wrong("the game did not exit"); else std::this_thread::sleep_for(20ms);
         }
-        else if (op == "quit") { win32::post_close(); return {true, {}}; }
+        else if (op == "quit") { host::post_close(); return {true, {}}; }
         else return wrong("unknown command " + op);
     }
     return {true, {}};

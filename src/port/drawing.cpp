@@ -174,7 +174,7 @@ template <guest::Handler Run, int Arguments = 0> bool prove_pieces(guest::Call& 
     const guest::Regs entry = c.r;
     std::vector<Placed> ours, theirs;
     {
-        const Rehearsal only_ours;
+        [[maybe_unused]] const Rehearsal only_ours;
         auto* const before = std::exchange(g_rehearsed, &ours);
         Run(c);
         g_rehearsed = before;
@@ -399,5 +399,5 @@ void draw_level_map(int x, int y, const Map& map) { draw_map(x, y, map); }
 void draw_level_objects() { draw_objects(kPainter); }
 void paint_picture() { paint(); }
 void empty_picture() { reset(); }
-std::span<const Function> drawing() { return kFunctions; }
+Functions drawing() { return listed<kFunctions>(); }
 } // namespace ijh::port

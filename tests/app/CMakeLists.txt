@@ -1,6 +1,6 @@
 add_executable(ijh_app_tests options_test.cpp program_test.cpp scene_view_test.cpp)
 target_include_directories(ijh_app_tests PRIVATE ${CMAKE_SOURCE_DIR}/tests)
-target_link_libraries(ijh_app_tests PRIVATE ijh_app GTest::gtest_main)
+target_link_libraries(ijh_app_tests PRIVATE ijh_own ijh_app GTest::gtest_main)
 target_compile_options(ijh_app_tests PRIVATE -Wno-missing-field-initializers) # {.x = …} zeroes the rest
 ijh_discover_tests(ijh_app_tests app)
 
@@ -16,6 +16,7 @@ foreach(scenario walk shoot)
     ijh_game_test(views_${scenario} views ${scenario})
 endforeach()
 ijh_game_test(restarts restarts 8)
+ijh_game_test(exits exits)
 ijh_game_test(soak soak 60)
 ijh_game_test(startups startups 6)
 foreach(case no-audio no-display no-memory full-disk missing damaged killed)

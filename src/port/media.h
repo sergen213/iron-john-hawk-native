@@ -113,5 +113,5 @@ uint32_t write_store(Store&, const uint8_t* from, uint32_t size, uint32_t count)
 uint32_t read_store(Store&, uint8_t* to, uint32_t size, uint32_t count); // [0x419198]
 void delete_store(const char* name);      // [0x41926c]
 
-std::span<const Function> sound_functions(), music_functions(), film_functions(), keyboard_functions(), start_functions(), store_functions();
+Functions sound_functions(), music_functions(), film_functions(), keyboard_functions(), start_functions(), store_functions();
 } // namespace ijh::port::medium

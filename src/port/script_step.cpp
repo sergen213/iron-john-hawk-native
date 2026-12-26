@@ -82,5 +82,5 @@ double volume_at(int x, int y) {          // of a place on the map picture; 100 
     const double v = 2500.0 / (d ? d : 1);
     return std::min(v * v, 100.0);
 }
-std::span<const Function> step_functions() { return kFunctions; }
+Functions step_functions() { return listed<kFunctions>(); }
 } // namespace ijh::port::script

@@ -5,15 +5,15 @@
 #include <string>
 #include <vector>
 
-namespace ijh::win32 { class Host; }
+namespace ijh::host { class Application; }
 namespace ijh::game {
 struct SaveOptions {
     std::filesystem::path save_dir, backup_dir;
     int autosaves = 0;                                      // see Settings; 0 also keeps the original load dialog
     int load_slot = -1;                                     // start in this saved game; -1: intro and main menu
 };
-// After win32::install and mapping the program. Fails when load_slot cannot be read.
-bool install_saves(const SaveOptions&, win32::Host&, std::string& error);
+// After host::install and mapping the program. Fails when load_slot cannot be read.
+bool install_saves(const SaveOptions&, host::Application&, std::string& error);
 
 // The part that only knows files. `root` is the folder SAVE.
 namespace saves {

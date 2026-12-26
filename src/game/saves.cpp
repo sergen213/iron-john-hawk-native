@@ -3,7 +3,7 @@
 #include "core/paths.h"
 #include "formats/save.h"
 #include "runtime/guest.h"
-#include "win32/host.h"
+#include "host/host.h"
 #include <algorithm>
 #include <array>
 #include <cerrno>
@@ -225,7 +225,7 @@ struct GuestMemory {
 };
 
 SaveOptions g_options;
-win32::Host* g_host = nullptr;
+host::Application* g_host = nullptr;
 GuestMemory* g_memory = nullptr;
 addr g_save = 0, g_load = 0, g_enter = 0, g_step = 0, g_load_dialog = 0, g_run_dialog = 0, g_draw_dialog = 0, g_film = 0;
 int g_start_slot = -1;                                      // until the program has taken it
@@ -237,7 +237,7 @@ std::thread g_writer;                                       // puts an automatic
 
 int local(uint32_t n) { return ref<int16_t>(kLocals + n * 2); }
 int global(uint32_t n) { return ref<int16_t>(kGlobals + n * 2); }
-fs::path save_root() { return win32::host_path(ptr<char>(kSavePath), true); }
+fs::path save_root() { return host::host_path(ptr<char>(kSavePath), true); }
 void finish_writing() { if (g_writer.joinable()) g_writer.join(); }
 Surface picture_of(uint8_t* pixels) { return {1, kSide, kSide, 0, 0, 1, {}, kPictureBytes, to_guest(pixels), 0}; }
 
@@ -262,7 +262,7 @@ std::string write_slot(const Regs& arguments, const fs::path& staging) {
     fs::remove_all(staging, ec);
     fs::create_directories(staging, ec);
     if (ec) return ec.message();
-    const fs::path level_files = win32::host_path(ptr<char>(kLevelPath), false);
+    const fs::path level_files = host::host_path(ptr<char>(kLevelPath), false);
     if (!has_space(staging, level_files, why)) return why;
     std::array<char, 260> path;
     std::memcpy(path.data(), ptr(kSavePath), path.size());
@@ -300,7 +300,7 @@ bool may_save() {
     return g_steps >= 5 && ref<uint32_t>(kPictures) >= 2 && !ref<uint32_t>(kSaveWanted) && !ref<uint32_t>(kLoadWanted) && !ref<uint32_t>(kNextLevel) && !ref<uint32_t>(kQuitWanted)
         && ref<uint32_t>(kHero) && local(9) > 0 && local(44) == -1            // health; counts down while he dies
         && global(300) == 0 && global(302) == 0 && global(310) != 0           // hero held by a scene, help, inventory allowed
-        && ref<int32_t>(kDialogs) == 0 && ref<int32_t>(kPointers) == 0 && !win32::film_playing();
+        && ref<int32_t>(kDialogs) == 0 && ref<int32_t>(kPointers) == 0 && !host::film_playing();
 }
 void save_automatically() {
     finish_writing();
@@ -309,7 +309,7 @@ void save_automatically() {
     const int slot = next_automatic(present, g_options.autosaves), level = ref<uint16_t>(kLevel);
     const std::string name = automatic_name(level);
     std::strcpy(g_memory->name, name.c_str());
-    if (const win32::Frame f = win32::back_buffer(); f.pixels) // like 0x430054
+    if (const host::Frame f = host::back_buffer(); f.pixels) // like 0x430054
         for (uint32_t y = 0; y < kSide; ++y)
             for (uint32_t x = 0; x < kSide; ++x)
                 std::memcpy(&g_memory->pixels[(y * kSide + x) * 2], f.pixels + y * uint32_t(f.height) / kSide * uint32_t(f.pitch) + x * uint32_t(f.width) / kSide * 2, 2);
@@ -346,7 +346,7 @@ void on_step(Call& c) { // 0x42b11c, one step of the level
 void on_load(Call& c) { finish_writing(); g_entered = false; c.r.eax = call_with(g_load, c.r); }
 
 std::vector<uint8_t> read_slot(int slot, std::string& why) { // of the player or the disc; empty when it cannot be loaded
-    const fs::path file = win32::host_path(std::string(ptr<char>(kSavePath)) + "\\" + slot_name(slot) + "\\SAVE.SAV", false);
+    const fs::path file = host::host_path(std::string(ptr<char>(kSavePath)) + "\\" + slot_name(slot) + "\\SAVE.SAV", false);
     if (file.empty()) { why = "it does not exist"; return {}; }
     auto data = read_file(file);
     if (!formats::parse_saved_game(data, why)) data.clear();
@@ -434,13 +434,13 @@ void on_draw_dialog(Call& c) { if (g_start_slot < 0) c.r.eax = call_with(g_draw_
 void on_film(Call& c) { if (g_start_slot < 0) c.r.eax = call_with(g_film, c.r); }
 } // namespace
 
-bool install_saves(const SaveOptions& options, win32::Host& host, std::string& error) {
+bool install_saves(const SaveOptions& options, host::Application& host, std::string& error) {
     g_options = options;
     g_options.autosaves = std::clamp(options.autosaves, 0, max_automatic);
     g_host = &host;
     recover(options.save_dir);
     if (options.load_slot >= 0) {
-        const fs::path file = win32::host_path("SAVE\\" + slot_name(options.load_slot) + "\\SAVE.SAV", false);
+        const fs::path file = host::host_path("SAVE\\" + slot_name(options.load_slot) + "\\SAVE.SAV", false);
         std::string why = "it does not exist";
         if (file.empty() || !formats::parse_saved_game(read_file(file), why)) {
             error = std::format("Saved game {} cannot be loaded: {}", options.load_slot, why);

@@ -1,3 +1,4 @@
+#include "reference/runtime/program.h"
 #include "port/media_trial.h"
 #include "core/log.h"
 #include "port/media.h"
@@ -615,30 +616,12 @@ bool prove_clock_start(Call& c, addr original) {
     ref<uint32_t>(0x50e8d4) = 0;
     return compare(f, c, original, nullptr) && equal;
 }
+uint32_t ask(addr where, const Regs& r, std::initializer_list<uint32_t> stack) {
+    uint32_t v[Stack + 8] = {r.eax, r.edx, r.ebx, r.ecx, r.esi};
+    std::ranges::copy(stack, v + Stack);
+    return answer(where, v);
+}
+uint32_t ask_library(addr entry, std::initializer_list<uint32_t> arguments) { return answer(entry, arguments.begin()); }
 } // namespace trial
 
-namespace medium {
-uint32_t call(addr function, const Registers& r, std::initializer_list<uint32_t> stack) {
-    if (!trial::t_paper) return guest::call_with(function, r, stack);
-    uint32_t v[trial::Stack + 8] = {r.eax, r.edx, r.ebx, r.ecx, r.esi};
-    std::ranges::copy(stack, v + trial::Stack);
-    return trial::answer(function, v);
-}
-uint32_t imported(addr entry, std::initializer_list<uint32_t> arguments) {
-    return trial::t_paper ? trial::answer(entry, arguments.begin()) : guest::call(ref<addr>(entry), arguments);
-}
-addr take_memory(uint32_t bytes) { return call(0x40b898, {.eax = bytes}); }
-void give_back(addr& memory) { // through a cell of the guest, because the address may be a variable of ours
-    const engine::Shared<addr> cell(memory);
-    call(0x40b8f8, {.eax = cell.at()});
-    memory = *cell;
-}
-void give_up(std::string_view why) {
-    const engine::Scratch format(4), text(uint32_t(why.size()) + 1);
-    std::strcpy(ptr<char>(format.at()), "%s");
-    std::ranges::copy(why, ptr<char>(text.at()));
-    ptr<char>(text.at())[why.size()] = 0;
-    call(0x406a7c, {}, {format.at(), text.at()});
-}
-} // namespace medium
 } // namespace ijh::port

@@ -1,6 +1,6 @@
 #include "input/input.h"
 #include "core/log.h"
-#include "win32/host.h"
+#include "host/host.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cmath>
@@ -9,8 +9,8 @@
 namespace ijh::input {
 namespace {
 struct Game final : Program {
-    void feed(Code c, bool down) override { if (c < 256) win32::feed_key(uint32_t(c), down); else win32::feed_mouse_button(c - kButtonLeft, down); }
-    void feed_motion(int dx, int dy) override { win32::feed_mouse_motion(dx, dy); }
+    void feed(Code c, bool down) override { if (c < 256) host::feed_key(uint32_t(c), down); else host::feed_mouse_button(c - kButtonLeft, down); }
+    void feed_motion(int dx, int dy) override { host::feed_mouse_motion(dx, dy); }
     bool seen(Code c, bool down) const override { return game_has_seen(c, down); }
 };
 int mouse_press(uint8_t button) {

@@ -200,5 +200,5 @@ void everything_of(const ObjectType&, Outputs&); // that freeing it changes
 // The list of loaded sounds, which animations add to.
 inline Function::Output sounds() { return {ref<addr>(0x50e814), ref<addr>(0x50e814) ? ref<uint32_t>(0x50e81c) * 16 : 0}; }
 
-std::span<const Function> memory_functions(), archive_functions(), disc_functions(), file_functions(), picture_functions(), animation_functions(), level_functions(), type_functions();
+Functions memory_functions(), archive_functions(), disc_functions(), file_functions(), picture_functions(), animation_functions(), level_functions(), type_functions();
 } // namespace ijh::port::resource
