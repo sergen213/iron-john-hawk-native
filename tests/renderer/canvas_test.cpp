@@ -1,5 +1,6 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#include <SDL3/SDL_opengl.h>
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <cstdlib>
@@ -11,6 +12,20 @@
 
 using namespace ijh;
 using namespace ijh::test;
+
+// The linker sends the renderer's calls of SDL_GL_SwapWindow here (--wrap), because the content of the buffer is undefined after the swap.
+static Picture g_window_buffer(0, 0);
+extern "C" bool __real_SDL_GL_SwapWindow(SDL_Window*);
+extern "C" bool __wrap_SDL_GL_SwapWindow(SDL_Window* window) {
+    int w = 0, h = 0;
+    SDL_GetWindowSizeInPixels(window, &w, &h);
+    Picture bottom_up(w, h);
+    reinterpret_cast<PFNGLBINDFRAMEBUFFERPROC>(SDL_GL_GetProcAddress("glBindFramebuffer"))(GL_FRAMEBUFFER, 0);
+    reinterpret_cast<decltype(&glReadPixels)>(SDL_GL_GetProcAddress("glReadPixels"))(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, bottom_up.px.data());
+    g_window_buffer = Picture(w, h);
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) g_window_buffer.at(x, y) = bottom_up.at(x, h - 1 - y) | 0xff000000u;
+    return __real_SDL_GL_SwapWindow(window);
+}
 
 namespace {
 struct Mode { const char* name; Backend backend; const char* env; };
@@ -633,6 +648,34 @@ TEST_P(CanvasTest, ReleasesAllMemory) {
     EXPECT_LE(canvas->stats().texture_bytes, memory);
 }
 
+// Mesa once drew upside down whatever came right after a change of the frame buffer and a clear: the window's own buffer, which read_window does not
+// look at, and new layers. So each round goes from a layer to the window and from there to a new layer.
+TEST_P(CanvasTest, ChangesBetweenWindowAndLayersKeepTheDirection) {
+    if (GetParam().backend != Backend::OpenGL) GTEST_SKIP() << "Vulkan keeps the image of the window to itself";
+    for (int round = 0; round < 8; ++round) {
+        SCOPED_TRACE(round);
+        pump();
+        int w = 0, h = 0;
+        SDL_GetWindowSizeInPixels(window, &w, &h);
+        Layer model(160, 100, 1 + round % 3);
+        const LayerId id = noisy_layer(model);
+        const SpriteDraw light{.dest = {20, 10, 90, 40}, .color = 0xff80c0ffu, .blend = Blend::Additive, .light_x = 40, .light_y = 15, .light_range = 12};
+        model.draw(light, nullptr);
+        canvas->draw(id, {&light, 1});
+        const PresentQuad quad{.layer = id, .source = {10, 7, 120.5f, 80.25f}, .dest = {0, 0, float(w), float(h)}, .filter = round % 2 ? Filter::Smooth : Filter::Nearest};
+        g_window_buffer = Picture(0, 0);
+        canvas->present({&quad, 1});
+        ASSERT_EQ(g_window_buffer.w, w);
+        int got_w = 0, got_h = 0;
+        const auto got = canvas->read_window(got_w, got_h);
+        EXPECT_TRUE(same(got, got_w, got_h, g_window_buffer, 1)) << "window";
+        EXPECT_TRUE(layer_is(id, model, 2)) << "layer";
+        canvas->present({&quad, 1});                              // again, with nothing before it
+        EXPECT_TRUE(same(got, got_w, got_h, g_window_buffer, 1)) << "window, second time";
+        canvas->destroy_layer(id);
+    }
+}
+
 // The compositor's own picture of a full-screen window must equal what read_window reports: proves the way through the
 // swapchain, its format and its orientation, with values passed through unchanged.
 TEST_P(CanvasTest, TheScreenShowsWhatReadWindowReports) {
@@ -655,6 +698,7 @@ TEST_P(CanvasTest, TheScreenShowsWhatReadWindowReports) {
         pump();
         SDL_GetWindowSizeInPixels(c.window, &w, &h);
         const PresentQuad q{.layer = id, .source = {0, 0, 320, 200}, .dest = {0, 0, float(w), float(h)}};
+        if (i % 2) c.canvas->upload_layer(id, {0, 0, 320, 200}, px.data(), 1280, PixelFormat::RGBA8, false); // with and without a pass before the window's
         c.canvas->present({&q, 1});
         if (i == 30) { ASSERT_TRUE(shot = SDL_CreateProcess(args, false)) << SDL_GetError(); }
         int status = 0;

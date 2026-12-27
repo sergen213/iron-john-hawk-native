@@ -65,6 +65,9 @@ last row and the rectangles of shadows and added images ([docs/rendering-analysi
 | Test | Result |
 |---|---|
 | NVIDIA with Vulkan and OpenGL | PASS. The driver reset several times on 2026-12-24 while programs of several projects used the card; the cause is not known |
+| OpenGL on Mesa 26.3.3 with its software renderer, after the fix of the upside-down picture (2026-12-26): direction of window and layers, Wayland, X11, scale 1.5 | PASS |
+| The other renderer tests there | PASS but for two: an edge differs by 1 of 255 (also before the fix), and with X11 this driver has no vsync |
+| OpenGL on NVIDIA after that fix | UNVERIFIED |
 | AMD, Intel | BLOCKED |
 | Steam Deck | BLOCKED |
 | Controllers | BLOCKED; only a virtual one |

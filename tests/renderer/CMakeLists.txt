@@ -3,6 +3,7 @@ get_filename_component(headless ../../scripts/headless.sh ABSOLUTE)
 
 add_executable(ijh_renderer_tests canvas_test.cpp)
 target_link_libraries(ijh_renderer_tests PRIVATE ijh_renderer GTest::gtest)
+target_link_options(ijh_renderer_tests PRIVATE -Wl,--wrap=SDL_GL_SwapWindow) # a test looks at the buffer before it is shown
 target_compile_definitions(ijh_renderer_tests PRIVATE IJH_HEADLESS_SCRIPT="${headless}")
 target_compile_options(ijh_renderer_tests PRIVATE -Wno-missing-field-initializers)
 foreach(mode Vulkan VulkanRenderPasses OpenGL OpenGLNoPersistent)

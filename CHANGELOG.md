@@ -6,6 +6,9 @@
 - The game is now a native Linux program of its own. It no longer needs `IJWIN.EXE` or the DLLs of the disc, only the game's data: levels, pictures, texts, sounds,
   films and music
 
+**Fixed**
+- With OpenGL on Mesa, the usual driver for AMD and Intel graphics, the picture was upside down. This has been so since 0.1.0; Vulkan, which is tried first, was right
+
 **The same as before**
 - Your saved games, all 22 levels and all options
 - The rules, speed and look of the game. They were compared with the original; sound and music have not been checked by ear yet

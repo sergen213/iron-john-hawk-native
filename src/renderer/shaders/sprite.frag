@@ -4,11 +4,14 @@
 // Destination alpha is left alone: targets are opaque. Images hold premultiplied, display-referred values.
 #ifdef VULKAN
 #define FLAT(n) layout(location = n) flat
+#define PIXEL gl_FragCoord.xy
 layout(set = 0, binding = 0) uniform sampler2D images[15];
 layout(std430, set = 0, binding = 1) readonly buffer Pixels { uint pixels[]; };
 uint word(uint i) { return pixels[i]; }
 #else
 #define FLAT(n) flat
+noperspective in vec2 v_pixel; // see sprite.vert
+#define PIXEL (floor(v_pixel) + 0.5)
 uniform sampler2D images[15];
 uniform usamplerBuffer pixels;
 uint word(uint i) { return texelFetch(pixels, int(i)).r; }
@@ -119,7 +122,7 @@ vec3 graded(vec3 c) {
 }
 
 void main() {
-    position = v_map.xy + gl_FragCoord.xy * v_map.zw;
+    position = v_map.xy + PIXEL * v_map.zw;
     kind = (v_data.x >> 4) & 7u;
     uint blend = (v_data.x >> 7) & 3u;
     vec4 c = kind == SOLID    ? vec4(1.0)
@@ -128,7 +131,7 @@ void main() {
                               : vec4(stream_smooth(), 1.0);
     if ((v_data.x & 0x10000u) != 0u) c.rgb = graded(c.rgb);
     if ((v_data.x & 0x800u) != 0u) { // the program's own falloff, r / (r + d) out to d = 5 r, brought down to zero there
-        float d = distance(gl_FragCoord.xy, v_extra.xy);
+        float d = distance(PIXEL, v_extra.xy);
         c *= max(v_extra.z / (v_extra.z + d) - 1.0 / 6.0, 0.0) * 1.2;
     }
     if (blend != OPAQUE) c *= vec4(v_tint.rgb * v_tint.a, v_tint.a);
