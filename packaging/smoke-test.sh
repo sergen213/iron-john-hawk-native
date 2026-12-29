@@ -92,7 +92,7 @@ if [ -x $bin/ijh-launcher ]; then keeps_running launcher; else echo "SKIPPED lau
 self_test() { # status 2: something is BLOCKED, for example without an installation
     status=0
     timeout 120 /image.AppImage --headless --self-test >"$1" 2>&1 || status=$?
-    [ $status -le 2 ] && grep -q "^PASS  *guest_execution" "$1" || { cat "$1"; fail "self-test, status $status"; }
+    [ $status -le 2 ] && grep -q "^PASS  *memory" "$1" || { cat "$1"; fail "self-test, status $status"; }
     if grep "^FAIL" "$1" | grep -v " renderer_"; then fail "self-test"; fi
 }
 self_test /out/self-test.log

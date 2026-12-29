@@ -67,7 +67,8 @@ struct Listed {
 };
 #endif
 using Functions = std::span<const Listed>;
-template <const auto& All> Functions listed() {
+// `static`, because GCC 14 otherwise shares `own` between files, although each `All` belongs to one file; the linker then keeps only one list of several.
+template <const auto& All> static Functions listed() {
     static constexpr auto own = [] { std::array<Listed, std::size(All)> a{}; for (size_t n = 0; n < a.size(); ++n) a[n] = All[n]; return a; }();
     return own;
 }
