@@ -117,7 +117,7 @@ constexpr Entry kEntries[] = {
     {8, step_by<1>}, {9, step_by<-1>}, {10, move},
     {11, change<[](int a, int b) { return a + b; }>}, {12, change<[](int a, int b) { return a - b; }>}, {13, change<[](int a, int b) { return a * b; }>},
     {14, change<[](int a, int b) { return a / b; }>}, {15, change<[](int a, int b) { return a & b; }>}, {16, change<[](int a, int b) { return a | b; }>},
-    {17, change<[](int a, int b) { return a ^ b; }>}, {18, change<[](int a, int b) { return a << (b & 31); }>}, {19, change<[](int a, int b) { return a >> (b & 31); }>},
+    {17, change<[](int a, int b) { return a ^ b; }>}, {18, change<[](int a, int b) { return a << (b & 31); }>}, {19, change<[](int a, int b) { return (a >> (b & 31)); }>},    // GCC 14 needs the outer brackets
     {20, swap}, {21, absolute}, {22, random_below}, {23, change<[](int a, int b) { return a % b; }>},
     {24, local_procedure}, {25, global_procedure}, {26, event}, {27, target_event}, {28, object_event},
     {64, set_target_local}, {65, get_target_local}, {66, number_of_variable}, {67, set_game_variable}, {68, get_game_variable},
