@@ -22,6 +22,23 @@ PASS, FAIL, SKIPPED, BLOCKED (cannot be run here), UNVERIFIED (not run). How to 
 | Sound and music by ear; one play from the first level to the end | UNVERIFIED |
 | Wine comparison (`scripts/reference/ijhref.py`) with `ijh-reference` | UNVERIFIED since the port |
 
+### The packages of 0.2.0, 2026-12-28
+
+These are the published files. They are built with GCC 14, unlike the tests above.
+
+| Test | Result |
+|---|---|
+| The 556 tests without a graphics card, GCC and Clang | 555 PASS, 1 SKIPPED (needs the Turkish locale), each |
+| The 10 tests with a graphics card, on Mesa's software drivers for Vulkan and OpenGL | 1 PASS, 1 SKIPPED, 8 FAIL for the two reasons known from this driver: an edge differs by 1 of 255, and no vsync with X11 |
+| Clean Ubuntu 24.04 without a display: import from CUE and RAR, check, play, start again | PASS |
+| Recorded input in 22 levels, without `IJWIN.EXE`: state of all objects after every step equal to the original's | PASS, 22 of 22, up to 12,941 steps |
+| An installation and a saved game of 0.1.2 used by 0.2.0: same state and picture after loading | PASS |
+| No code of the original, no EXE or DLL and no switch to 32-bit code in the package | PASS |
+| On a real graphics card, in a window on a desktop | UNVERIFIED |
+
+The first packages ended at their start, which no other test had shown: GCC 14 had merged the lists of functions of several files. This was corrected before the
+release.
+
 The results below are those of version 0.1.2, which runs the original program.
 
 ## Without the game
