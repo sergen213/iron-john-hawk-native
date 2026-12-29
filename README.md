@@ -6,9 +6,8 @@ opens the original EXE or a DLL.
 
 **No game files are included.** You need the original disc or a copy of it.
 
-> The port is in the development state and not released yet. **The released version 0.1.2 still runs the original program from your disc.** Both are early
-> versions: the game starts and can be played; nobody has played all levels through yet. See [COMPATIBILITY.md](COMPATIBILITY.md) and
-> [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+> This is an early version: the game starts and can be played; nobody has played all levels through yet, and nobody has checked the sound by ear. See
+> [COMPATIBILITY.md](COMPATIBILITY.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md). **Version 0.1.2 and older ran the original program from your disc; use 0.2.0 or newer.**
 
 ## What you need
 
@@ -21,7 +20,7 @@ Only an image with a `.cue` sheet, or the CD, brings the music along.
 
 ## Installation
 
-1. Get `iron-john-hawk-native-….AppImage` from the [releases](https://github.com/sergen213/iron-john-hawk-native/releases), make it executable and start it. That is 0.1.2; for the port, [build it yourself](BUILDING.md).
+1. Get `iron-john-hawk-native-….AppImage` from the [releases](https://github.com/sergen213/iron-john-hawk-native/releases), make it executable and start it.
 2. The launcher asks for your disc, image or folder. Choose it and wait for the import. Your copy is only read, never changed.
 3. Press **Play**.
 

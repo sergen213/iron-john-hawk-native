@@ -1,7 +1,7 @@
 # Program versions
 
 `ijh-native` needs no `IJWIN.EXE` and never opens it to play. An installation counts as the known version when the data files that the game needs are there with
-the right sizes. (The released version 0.1.2 still runs the program and needs the original one.) The program file matters only to developers: the port was
+the right sizes. (Version 0.1.2 and older run the program and need the original one.) The program file matters only to developers: the port was
 written after it, and `ijh-reference` runs it for comparisons ([testing.md](testing.md#comparison-with-the-original)).
 
 That program is `IJWIN.EXE` of the 1998 CD, byte for byte. It is a 32-bit PE file of 337,920 bytes with image base `0x400000`, linked on 1998-08-06.

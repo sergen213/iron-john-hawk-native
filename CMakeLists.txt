@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.30)
-project(ijh_native VERSION 0.1.2
+project(ijh_native VERSION 0.2.0
     DESCRIPTION "Native Linux host for Iron John Hawk: The Shards of Power (bring your own disc)"
     LANGUAGES C CXX ASM)
 

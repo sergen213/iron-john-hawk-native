@@ -4,7 +4,7 @@ Each entry: what was decided, why, and what was rejected.
 
 ## 0. Rewrite the game as native source (2026-12-24, replaces decision 1)
 
-**Reached for `ijh-native` on 2026-12-26**, in the development state; the released 0.1.2 still follows decision 1. The whole game is our own C++ source
+**Reached for `ijh-native` on 2026-12-26**, released as 0.2.0; 0.1.2 and older follow decision 1. The whole game is our own C++ source
 (`src/port`). `ijh-native` reads the user's data files, opens neither `IJWIN.EXE` nor a DLL, and contains no PE loader, no 32-bit code segment and no
 imitation of Win32 and DirectX.
 

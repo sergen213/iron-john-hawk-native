@@ -5,8 +5,8 @@ Proton at run time, no game files in the repository. `goal.md` (not tracked) is 
 
 ## Direction (user, 2026-12-24)
 The goal is a true Linux port: the game itself as our own C++ source. Finished means that it plays from start to end without `IJWIN.EXE`, reads only the
-user's data files, and ships no PE loader, no 32-bit code segment and no Win32, DirectX or COM layer. `ijh-native` is built that way now; the released
-version 0.1.2 still runs the original program, and documents must say so plainly.
+user's data files, and ships no PE loader, no 32-bit code segment and no Win32, DirectX or COM layer. `ijh-native` is built that way since 0.2.0; version
+0.1.2 and older run the original program, and documents must say so plainly.
 - The original runs only in `ijh-reference`, a development tool that is never shipped. A changed function is proven there against the original with the
   same inputs and state. Rules, timing, random numbers, x87 rounding and the format of saved games stay equal.
 - Not allowed: static recompilation, pasted or machine-translated decompiler output, embedded original code, stubs, guessed behaviour.

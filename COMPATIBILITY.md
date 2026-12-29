@@ -32,7 +32,7 @@ The table with one line per level is in [docs/level-compatibility.md](docs/level
 | Steam Deck | UNVERIFIED, see [docs/steam-deck.md](docs/steam-deck.md) |
 | Ubuntu 24.04, AppImage in a container without a display | see [TEST_RESULTS.md](TEST_RESULTS.md) |
 | Other processors than x86-64 | does not work |
-| Kernels or sandboxes that forbid `modify_ldt` | version 0.1.2 does not work; not needed any more since |
+| Kernels or sandboxes that forbid `modify_ldt` | not needed since 0.2.0; version 0.1.2 and older do not work there |
 
 ## Saved games
 

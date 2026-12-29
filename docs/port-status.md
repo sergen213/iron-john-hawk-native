@@ -1,7 +1,7 @@
 # State of the native port
 
 The whole game is our own C++ source ([decision 0](architecture-decisions.md)). **`ijh-native` runs without `IJWIN.EXE`**: it has no PE loader, no 32-bit code
-and no Win32 or DirectX layer, and opens no EXE or DLL. This state is not released: version 0.1.2 still runs the original program.
+and no Win32 or DirectX layer, and opens no EXE or DLL. This is so since version 0.2.0; version 0.1.2 and older run the original program.
 The original runs only in the development tool `ijh-reference`, next to our functions, to compare both.
 
 <!-- counts: scripts/port-status.py -->

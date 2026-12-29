@@ -7,8 +7,8 @@
   <summary>Run your own copy of Iron John Hawk: The Shards of Power without Wine</summary>
   <description>
     <p>
-      A native Linux host for the 1998 isometric action game Iron John Hawk: The Shards of Power. It runs the program from
-      your own copy of the game and replaces the Windows services it needs with native ones.
+      A native Linux port of the 1998 isometric action game Iron John Hawk: The Shards of Power. The game is rewritten in C++
+      and compared with the original; it needs only the levels, pictures, sounds and films of your own copy.
     </p>
     <p>
       No game files are included. You need the original disc, an image or archive of it, or an installed copy of the game;

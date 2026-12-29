@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## 0.2.0 (2026-12-28)
+
+First version without the original program.
 
 **Changed**
 - The game is now a native Linux program of its own. It no longer needs `IJWIN.EXE` or the DLLs of the disc, only the game's data: levels, pictures, texts, sounds,
